@@ -85,6 +85,18 @@ function bakeReflections(renderer, look) {
   return reflections;
 }
 
+// Every car reflects the same room, so each look is baked once and shared.
+// (Baked per car, the next car's, loaded in the background for V, held up the
+// drive for 30–60 ms if you had set off by then.)
+const rooms = new Map();
+function reflectionsOf(renderer, look) {
+  if (!rooms.has(look)) rooms.set(look, bakeReflections(renderer, look));
+  return rooms.get(look);
+}
+// After a lost graphics context the baked rooms are gone (a render target's
+// pixels don't survive): forget them, then relight every car.
+export function forgetReflections() { for (const room of rooms.values()) room.dispose(); rooms.clear(); }
+
 // Blender owns the geometry, materials, wheel origins and static draw batching.
 // The simulation continues to own the pose and collision dimensions in metres.
 // kind: 'atlas' (with its boat and plane clips and propeller) or 'roadster'
@@ -123,7 +135,7 @@ export async function loadVehicleModel(renderer, kind = 'atlas', look = 'studio'
   const lampShutters = roadster ? required('Lamp_Shutters') : null;
   const materials = new Map(), reflective = new Set();
   let triangles = 0, meshes = 0;
-  let reflections = bakeReflections(renderer, look);
+  let reflections = reflectionsOf(renderer, look);
   model.traverse(node => {
     if (!node.isMesh) return;
     meshes++;
@@ -138,13 +150,12 @@ export async function loadVehicleModel(renderer, kind = 'atlas', look = 'studio'
   const headMat = materials.get(cycle ? 'Ice white headlamp' : 'Headlamp');
   const brakeMat = materials.get(cycle ? 'Brake lamp' : 'Brake_Lamp');
   if (!headMat || !brakeMat) throw new Error('Vehicle asset is missing its working lamp materials');
-  // After a lost graphics context the baked reflections are gone (a render
-  // target's pixels don't survive): bake them again. With a look, reflect
-  // that instead (if it isn't already).
+  // Take up the baked room again (after forgetReflections). With a look,
+  // reflect that instead (if it isn't already).
   function relight(next = null) {
     if (next === look) return;
     look = next ?? look;
-    reflections.dispose(); reflections = bakeReflections(renderer, look);
+    reflections = reflectionsOf(renderer, look);
     for (const material of reflective) { material.envMap = reflections.texture; material.needsUpdate = true; }
   }
   // How strongly the paint and glass reflect, as a share of the studio's

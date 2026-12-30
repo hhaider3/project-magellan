@@ -1,8 +1,8 @@
 import { cycleState, stepCycle, cycleCarve, skimWorld, CYCLE_BOOST_SPEED, CYCLE_WATER_GAP } from './cycle-motion.mjs?v=review-1';
 // Shared, deterministic world and vehicle simulation. No browser or renderer required.
 import { createLakes, lakeRadius } from './lakes.mjs?v=review-1';
-import { createRoads, ROAD_HALF, ROAD_CELL } from './roads.mjs?v=ditch-1';
-import { createRivers } from './rivers.mjs?v=review-1';
+import { createRoads, ROAD_HALF, ROAD_CELL } from './roads.mjs?v=smooth-1';
+import { createRivers } from './rivers.mjs?v=smooth-1';
 import { stepAmphibious } from './amphibious-motion.mjs?v=review-1';
 import { controlAxis } from './controls.mjs?v=slider-1';
 import { stepFlight, wingStrikes } from './flight-motion.mjs?v=review-1';
@@ -49,7 +49,7 @@ export function createWorld(seed) {
   // Rivers feed the seas (rivers.mjs); roads cross them where they are narrow.
   const rivers = createRivers({ seed, ground: natural, wet, seasNear: lakes.seasNear, mountainAt: land.mountainAt });
   const riverCost = (x, z) => { const r = rivers.riverAt(x, z); return r && r.d < r.width / 2 + 12 ? 6 : 0; };
-  const roads = createRoads({ seed, ground: natural, mountainAt: land.mountainAt, woodlandAt, wet, riverCost, riverAt: rivers.riverAt });
+  const roads = createRoads({ seed, ground: natural, mountainAt: land.mountainAt, woodlandAt, wet, riverCost, riverAt: rivers.riverAt, prepareRivers: rivers.prepare });
   const roadAt = roads.roadAt;
   // The first road runs north from the start; the first ramps stand beside it.
   const starterRoad = roads.edgesFrom(0, 0).find(e => e.id === '0,0>0,1');
@@ -330,6 +330,31 @@ export function createWorld(seed) {
   function footOfSlope(x, z, slope = Math.hypot(gradient(x, z).x, gradient(x, z).z)) {
     return smoothstep(.6, 3, hollow(x, z)) * smoothstep(.12, .3, slope) * (1 - smoothstep(.55, .8, slope));
   }
+  // Works out the roads (and rivers) within r metres, for up to ms
+  // milliseconds a call. True once they are all ready; it then answers at
+  // once until the point has moved 40 m.
+  let roadsReady = null;
+  function prepareRoads(x, z, r, ms) {
+    if (roadsReady && r <= roadsReady.r && Math.hypot(x - roadsReady.x, z - roadsReady.z) < 40) return true;
+    const ready = rivers.prepare(x, z, r + 3 * ROAD_CELL, ms / 2) && roads.prepare(x, z, r, ms / 2);
+    roadsReady = ready ? { x, z, r } : null;
+    return ready;
+  }
+  // The same for every lookup at one place, however far off (a distant
+  // landmark's site and ground, within half metres each way): the roads and
+  // mountain tracks around the cell or cells it lies in.
+  const placesReady = new Set();
+  function prepareAt(x, z, half, ms) {
+    const cell = v => Math.floor(v / ROAD_CELL);
+    for (let i = cell(x - half); i <= cell(x + half); i++) for (let j = cell(z - half); j <= cell(z + half); j++) {
+      const key = `${i},${j}`, cx = (i + .5) * ROAD_CELL, cz = (j + .5) * ROAD_CELL;
+      if (placesReady.has(key)) continue;
+      if (!(rivers.prepare(cx, cz, 4 * ROAD_CELL, ms / 2) && roads.prepare(cx, cz, 1, ms / 2))) return false;
+      if (placesReady.size > 500) placesReady.clear();
+      placesReady.add(key);
+    }
+    return true;
+  }
   function woodlandAt(x, z) { return noise(x * .0031 - 13, z * .0031 + 27, seed + 87); }
   // Which stretches of shore have cherries (they grow only along the water).
   function blossomAt(x, z) { return noise(x * .0055 + 51, z * .0055 - 8, seed + 141); }
@@ -477,7 +502,7 @@ export function createWorld(seed) {
     }
     return list.filter(p => !p.empty && !brokenProps.has(p.id));
   }
-  return { seed, height, surface, groundSurface, gradient, hollow, footOfSlope, mountainAt, woodlandAt, blossomAt, shoreAt, desertAt, frostAt, roadAt, roadsNear: roads.roadsNear, prepareRoads: (x, z, r, ms) => rivers.prepare(x, z, r + 3 * ROAD_CELL, ms / 2) && roads.prepare(x, z, r, ms / 2), riversNear: rivers.riversNear, riverAt: rivers.riverAt, roadMap: roads.roadMap, alongRoad: roads.along, junctionAt: roads.junctionAt, roadEnds: roads.endsOf, startHeading: starterRoad ? roads.along(starterRoad, 0).heading : 0, props, featuresNear, rampLift, rampAt, reserved, starterRamp, twistRamp, waterAt, iceAt, frozen, lakeAt: lakes.lakeAt, lakesNear: lakes.near, seasNear: lakes.seasNear, starterLake: lakes.starter, starterSea: lakes.starterSea, brokenProps, breakProp, drainBreakEvents: () => breakEvents.splice(0), wind: { x: 0, z: 0, turbulence: 0 }, setSynthwave: on => { synthwave = on; }, isSynthwave: () => synthwave };
+  return { seed, height, surface, groundSurface, gradient, hollow, footOfSlope, mountainAt, woodlandAt, blossomAt, shoreAt, desertAt, frostAt, roadAt, roadsNear: roads.roadsNear, prepareRoads, prepareAt, riversNear: rivers.riversNear, riverAt: rivers.riverAt, roadMap: roads.roadMap, alongRoad: roads.along, junctionAt: roads.junctionAt, roadEnds: roads.endsOf, startHeading: starterRoad ? roads.along(starterRoad, 0).heading : 0, props, featuresNear, rampLift, rampAt, reserved, starterRamp, twistRamp, waterAt, iceAt, frozen, lakeAt: lakes.lakeAt, lakesNear: lakes.near, seasNear: lakes.seasNear, starterLake: lakes.starter, starterSea: lakes.starterSea, brokenProps, breakProp, drainBreakEvents: () => breakEvents.splice(0), wind: { x: 0, z: 0, turbulence: 0 }, setSynthwave: on => { synthwave = on; }, isSynthwave: () => synthwave };
 }
 
 export function featureLocal(feature, x, z) {

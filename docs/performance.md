@@ -8,6 +8,29 @@ The audit did find a spatial mismatch before the correction: linear interpolatio
 
 These measurements establish pose/terrain alignment for the sampled routes, not the absence of every visible jitter or GPU/compositor stall. The probe adds raycasting and diagnostic work, so use the separate frame-timing harness for performance measurements. Unit regressions also cover synthetic ridges/valleys, the previously failing desert path, preserved flight/transformation interpolation, clearance and world resets.
 
+## No more slow frames in between
+
+The average frame was fine; a few were far slower, up to a 50 ms freeze. What they were doing, and what changed:
+
+- **Roads and rivers ahead.** Working them out was sliced, but some steps still built whole roads on the spot (a mountain track beside a junction whose roads weren't ready, or a sea's rivers met while routing). Every step now waits for what it needs and builds that in slices too. Each call resumes where the last one stopped and always gets at least one step further, so a slow phone can't get stuck.
+- **Distant landmarks.** Their sites and ground are found a cell at a time, once the roads there are ready, and the stand-ins are built in smaller steps.
+- **The minimap** keeps the squares of land it already has and reads only those that come into view.
+- **Jobs no longer pile up.** Installing new land, the roads ahead and freeing the land behind share 2.5 ms a frame. Crossing into a new chunk, the minimap and the HUD each get a frame of their own, and none of them takes one that redraws the distant shadows.
+- **Things that never move** (land, props, landmarks) are left out of three.js's round of working out where everything stands.
+- **The start of a drive.** Every car shares one baked reflection of its surroundings: the next car's, baked in the background, held up a drive just begun by 30–60 ms. The shaders for rivers, bridges, rain, snow, sand and each kind of shadow are now first drawn while loading.
+
+Apple M2, headless Chromium with ANGLE Metal, High, 2448×1530, FPS meter on, 20 s along the roads at 301 km/h, old and new builds in turn. CPU time per frame, milliseconds:
+
+| | Before (58a0b55) p95 / p99 / max | After p95 / p99 / max |
+| --- | ---: | ---: |
+| Seed 3, median of three drives | 5.9 / 7.0 / 10.0 | 4.9 / 5.6 / 6.4 |
+| Seed 11 | 6.2 / 7.2 / 9.3 | 4.9 / 5.7 / 6.5 |
+| Seed 100003 | 6.2 / 8.5 / 17.2 | 5.1 / 6.4 / 10.1 |
+
+(Seed 100003's freeze, 50 ms in the first recording, comes and goes with timing: replayed offline, that call took 35 ms before and none takes over 1.6 ms after.) Both builds kept to the screen's 60 frames a second in these drives, apart from that freeze and one drive of the new build with five late frames within a third of a second, when every part of the frame ran two to three times slower at once (most likely other programs; three more drives there had none). GPU time did not change: its p95 and p99 are the same driving as parked.
+
+The roads, rivers and ground of four seeds are identical to before, and the pictures match to within 1 in 255 (day, dusk, snow, synthwave and an emulated phone, by the method below). The minimap's squares now stay put on the land as you drive over it, instead of being drawn afresh around the car.
+
 ## Less GPU work per frame, and a shorter load
 
 Four changes that leave the picture as it was:

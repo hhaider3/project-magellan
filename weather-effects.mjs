@@ -213,6 +213,12 @@ export function createWeatherEffects(scene) {
     setLight(color) { light.value.copy(color); },
     // The colour of the blowing sand (the desert's own).
     setSandColor(color) { sandColor.value.copy(color); },
+    // Shown (on) while the game draws its warm-up frame at load, a drop or a
+    // grain each: the first of each weather otherwise set up its shader mid-drive.
+    warm(on) {
+      for (const mesh of [rain, snow, grit, billows]) mesh.visible = on;
+      if (on) { rainGeometry.setDrawRange(0, 2); snowGeometry.setDrawRange(0, 1); gritGeometry.setDrawRange(0, 2); }
+    },
     get counts() { return { rain: rain.visible ? rainGeometry.drawRange.count / 2 : 0, snow: snow.visible ? snowGeometry.drawRange.count : 0, sand: grit.visible ? gritGeometry.drawRange.count / 2 : 0, billows: billows.visible ? billowGeometry.drawRange.count : 0 }; },
   };
 }

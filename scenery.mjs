@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { featurePoint, hash } from './world.mjs?v=ditch-1';
+import { featurePoint, hash } from './world.mjs?v=smooth-1';
 
 // Three.js BufferGeometry.clone() shares userData with its source. Detach it
 // before marking ownership, or the shared template becomes disposable too.
@@ -43,6 +43,13 @@ function getDeckMaterial(twist = 0) {
 }
 
 export function buildLandmark(feature, world) {
+  const steps = landmarkSteps(feature, world);
+  let step; while (!(step = steps.next()).done);
+  return step.value;
+}
+// The same, a little at a time: a ramp's deck reads the ground at every metre
+// of it (up to 3 ms in one go).
+function* landmarkSteps(feature, world) {
   const group = new THREE.Group(), buckets = new Map();
   const baseY = world.surface(feature.x, feature.z);
   group.position.set(feature.x, baseY, feature.z); group.rotation.y = feature.heading;
@@ -65,6 +72,7 @@ export function buildLandmark(feature, world) {
     for (let j = 0; j <= alongSteps; j++) for (let i = 0; i <= acrossSteps; i++) {
       const x = (i / acrossSteps - .5) * feature.width, z = j / alongSteps * feature.length;
       positions.push(x, ground(x, z) + .075, z); uv.push(i / acrossSteps, j / alongSteps);
+      if (i === acrossSteps) yield;
     }
     for (let j = 0; j < alongSteps; j++) for (let i = 0; i < acrossSteps; i++) {
       const a = j * (acrossSteps + 1) + i, b = a + 1, c = a + acrossSteps + 1;
@@ -143,7 +151,7 @@ export function buildLandmarkStandins(features, world, terrain, origin) {
   let step; while (!(step = steps.next()).done);
   return step.value;
 }
-// The same, a little at a time: it yields between pieces and every 128
+// The same, a little at a time: it yields between pieces and every 16
 // vertices of a large one, and returns the geometry. Built in one go, a
 // lookout's stand-in took up to 6 ms of a frame (each vertex samples the
 // coarse and horizon terrain beneath it).
@@ -160,14 +168,14 @@ export function* landmarkStandinSteps(features, world, terrain, origin) {
     return d;
   };
   for (const feature of features) {
-    const group = buildLandmark(feature, world); group.updateMatrixWorld(true);
+    const group = yield* landmarkSteps(feature, world); group.updateMatrixWorld(true);
     yield;
     const at = landmarkSwapDistance(feature);
     const push = function* (geometry, matrix, tint, groundAt) {
       normals.getNormalMatrix(matrix);
       const p = geometry.getAttribute('position'), q = geometry.getAttribute('normal');
       for (let i = 0; i < p.count; i++) {
-        if (i && i % 128 === 0) { yield; normals.getNormalMatrix(matrix); }
+        if (i && i % 16 === 0) { yield; normals.getNormalMatrix(matrix); }
         v.fromBufferAttribute(p, i).applyMatrix4(matrix); n.fromBufferAttribute(q, i).applyMatrix3(normals).normalize();
         position.push(v.x - origin.x, v.y, v.z - origin.z); normal.push(n.x, n.y, n.z); color.push(tint.r, tint.g, tint.b);
         ground.push(...(groundAt ?? deltas(v.x, v.z))); swap.push(at); center.push(feature.x, feature.z);
@@ -180,7 +188,7 @@ export function* landmarkStandinSteps(features, world, terrain, origin) {
           v.setFromMatrixPosition(m);
           const at = m.clone(); // (m is reused if this piece pauses)
           yield* push(box, at, child.material.color, deltas(v.x, v.z)); // boxes stay rigid, as the real ones do
-          if (k % 8 === 7) yield;
+          yield;
         }
       } else if (child.isMesh) {
         yield* push(child.geometry.index ? child.geometry.toNonIndexed() : child.geometry, child.matrixWorld, DECK_COLORS[feature.twist ? 1 : 0]);

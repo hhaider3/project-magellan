@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
-import { cloneOwnedGeometry } from '../scenery.mjs';
+import { cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from '../scenery.mjs';
 import { createTerrain, ULTRA_GRID } from '../terrain.mjs';
 import { ultraIndices, ultraCoverage, FAR_SIZE, ULTRA_SIZE, FAR_VIEW, ULTRA_BLEND_END } from '../streaming-layout.mjs';
 import { createWorld } from '../world.mjs';
@@ -15,6 +15,21 @@ test('chunk geometry owns its metadata and instance attributes independently', (
   let disposed = 0; b.addEventListener('dispose', () => disposed++); template.addEventListener('dispose', () => disposed++);
   a.dispose(); assert.equal(disposed, 0); assert.equal(b.getAttribute('groundDelta').count, 3);
   b.dispose(); template.dispose();
+});
+test('a landmark’s stand-in is built in small steps, reading little of the ground in each', () => {
+  const world = createWorld(3), terrain = createTerrain(world), features = world.featuresNear(0, 0, 1200), surface = world.surface;
+  let reads = 0, most = 0, steps = 0, step;
+  // (The ramp's deck paints its boards on a canvas.)
+  const pen = new Proxy({}, { get: () => () => {}, set: () => true });
+  globalThis.document ??= { createElement: () => ({ getContext: () => pen }) };
+  const counted = { ...world, surface: (...at) => { reads++; return surface(...at); } };
+  for (const type of ['ramp', 'camp', 'lookout']) {
+    const feature = features.find(f => f.type === type); assert.ok(feature, type);
+    const building = landmarkStandinSteps([feature], counted, terrain, { x: 0, y: 0, z: 0 });
+    do { reads = 0; step = building.next(); steps++; most = Math.max(most, reads); } while (!step.done);
+    assert.equal(step.value.getAttribute('swapAt').getX(0), Math.fround(landmarkSwapDistance(feature)), type); step.value.dispose();
+  }
+  assert.ok(most <= 40, `at most ${most} ground reads in a step, of ${steps} steps`);
 });
 test('synthwave terrain skips the land colours, and switching back brings them back', () => {
   const world = createWorld(100003), terrain = createTerrain(world);

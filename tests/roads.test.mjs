@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createWorld, createVehicle, stepVehicle, FIXED_DT, CHUNK, ROAD_HALF } from '../world.mjs';
 import { createTerrain } from '../terrain.mjs';
 import { createLandforms } from '../landforms.mjs';
+import { createRoads } from '../roads.mjs';
 import { buildRoadside as buildRoadsideWith } from '../roadside-data.mjs';
 import { loadRoadsideModels } from '../roadside-models.mjs';
 import { readFile } from 'node:fs/promises';
@@ -176,6 +177,24 @@ test('roads and rivers worked out a slice at a time match those worked out at on
   assert.deepEqual(strip(roadsOf(sliced)), strip(roadsOf(worlds[0])));
   const rivers = world => world.riversNear(0, 0, RADIUS).map(({ id, points, level }) => ({ id, points, level })).sort((a, b) => a.id < b.id ? -1 : 1);
   assert.deepEqual(rivers(sliced), rivers(worlds[0]));
+});
+
+// (Counted, not timed. Here a mountain track leaves its road beside a
+// junction whose other roads weren't ready yet: built on the spot, they read
+// the ground 15,000 times in one step, a 50 ms freeze.)
+test('the look-ahead never works out a whole road or mountain track in one step', () => {
+  const land = createLandforms(100003); let reads = 0, most = 0, calls = 0, done = false;
+  const roads = createRoads({ seed: 100003, ground: (x, z) => { reads++; return land.sample(x, z).height; }, mountainAt: land.mountainAt, wet: () => false });
+  // With no time to spare, each call still gets one step further.
+  while (!done) { reads = 0; done = roads.prepare(-121, 1634, RADIUS, 0); most = Math.max(most, reads); assert.ok(++calls < 200000, 'it finishes'); }
+  assert.ok(most <= 250, `at most ${most} ground reads in a step`);
+});
+
+test('a distant landmark’s surroundings, prepared a slice at a time, match those worked out at once', () => {
+  const sliced = createWorld(3), at = [5200, -4300]; let calls = 0;
+  while (!sliced.prepareAt(...at, 144, .5)) calls++;
+  assert.ok(calls > 3, `spread over ${calls + 1} calls`);
+  assert.deepEqual(sliced.featuresNear(...at, 400), createWorld(3).featuresNear(...at, 400));
 });
 
 test('road maps paint each road where the physics puts it', () => {

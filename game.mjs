@@ -1,45 +1,45 @@
 import { createCycleTrail, createWaterSpray } from './cycle-trail.mjs?v=realism-1';
 import { skimWorld, CYCLE_MAX_LEAN } from './cycle-motion.mjs?v=review-1';
-import { createTerrain } from './terrain.mjs?v=ditch-1';
+import { createTerrain } from './terrain.mjs?v=smooth-1';
 import { createWater } from './water.mjs?v=review-1';
-import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=ditch-1';
-import { loadVehicleModel, poseRoadsterWing, VEHICLE_NAMES } from './vehicle-model.mjs?v=review-1';
-import { createShowroom } from './garage.mjs?v=review-1';
+import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=smooth-1';
+import { forgetReflections, loadVehicleModel, poseRoadsterWing, VEHICLE_NAMES } from './vehicle-model.mjs?v=smooth-1';
+import { createShowroom } from './garage.mjs?v=smooth-1';
 import { vehicleOrder, vehicleForTheme, VEHICLE_SPECS, PREVIEWS } from './vehicle-specs.mjs?v=flight-2';
 import { createProfiler } from './profiling.mjs?v=timing-1';
-import { createDebris } from './debris.mjs?v=ditch-1';
+import { createDebris } from './debris.mjs?v=smooth-1';
 import { createDust } from './dust.mjs?v=review-1';
 import { createThrusterPlumes, createVapour } from './thrusters.mjs?v=roadster-1';
 import { ROADSTER, hoverWorld } from './roadster-motion.mjs?v=review-1';
 import { createVehiclePresentation } from './vehicle-presentation.mjs?v=flight-2';
 import { followTarget, followValue } from './camera-motion.mjs?v=review-1';
 import { createTreeBreakage } from './tree-breakage.mjs?v=realism-1';
-import { loadNatureLibrary, palmMaterial } from './nature-models.mjs?v=ditch-1';
-import { keepCoverage } from './sakura-model.mjs?v=ditch-1';
+import { loadNatureLibrary, palmMaterial } from './nature-models.mjs?v=smooth-1';
+import { keepCoverage } from './sakura-model.mjs?v=smooth-1';
 import { createBreakAudio } from './break-audio.mjs?v=review-1';
 import { createVehicleAudio } from './vehicle-audio.mjs?v=review-1';
 import { createMusic, volumeGain } from './music.mjs?v=review-1';
 import { installSunShadowFade, separateVehicleShadow } from './shadow-fade.mjs?v=headroom-1';
-import { createGrass } from './grass.mjs?v=ditch-1';
+import { createGrass } from './grass.mjs?v=smooth-1';
 import { createPerfMeter, createGpuTimer } from './perf-meter.mjs?v=perf-2';
 import { QUALITY_PRESETS, qualityLevels, presetLevel, autoStartLevel, createAutoQuality } from './quality.mjs?v=blur-1';
 import { controlAxis, steerAxis } from './controls.mjs?v=slider-1';
 import { readTilt, tiltAxes } from './tilt.mjs?v=tilt-1';
 import { toggleFlight, flightAxes, TAKEOFF_SPEED, STALL_SPEED } from './flight-motion.mjs?v=review-1';
 import { toggleCycleFlight, CYCLE_LAUNCH_SPEED, CYCLE_STALL_SPEED } from './cycle-flight.mjs?v=review-1';
-import { createClouds } from './clouds.mjs?v=ditch-1';
-import { weatherAt, regionWeights } from './weather.mjs?v=ditch-1';
+import { createClouds } from './clouds.mjs?v=smooth-1';
+import { weatherAt, regionWeights } from './weather.mjs?v=smooth-1';
 import { createSky, installAerialHaze } from './sky.mjs?v=review-1';
 import { SYNTHWAVE, GRID_CELL, GRID_LINE, SYNTH_GRID_GLSL, synthwaveLight } from './synthwave.mjs?v=synth-1';
 import { daylight, advanceClock, clockLabel, startHour } from './daylight.mjs?v=realism-1';
-import { createWeatherEffects, toneMappedHorizon } from './weather-effects.mjs?v=review-1';
+import { createWeatherEffects, toneMappedHorizon } from './weather-effects.mjs?v=smooth-1';
 import { createLightning, createThunder } from './storm.mjs?v=review-1';
 import { createPetals, TREES as PETAL_TREES } from './petals.mjs?v=review-1';
 import * as THREE from 'three';
-import { CHUNK, GRID, ROAD_HALF, FIXED_DT, featurePoint, clamp, mix, smoothstep, hash, createWorld, createVehicle, stepVehicle, recoverVehicle, groundAt, VARIANT, SAKURA_HEIGHT } from './world.mjs?v=ditch-1';
+import { CHUNK, GRID, ROAD_HALF, FIXED_DT, FEATURE_SPACING, featurePoint, clamp, mix, smoothstep, hash, createWorld, createVehicle, stepVehicle, recoverVehicle, groundAt, VARIANT, SAKURA_HEIGHT } from './world.mjs?v=smooth-1';
 import { SNOW_LINE } from './landforms.mjs?v=climate-1';
-import { ROAD_MAP } from './roads.mjs?v=ditch-1';
-import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=ditch-1';
+import { ROAD_MAP } from './roads.mjs?v=smooth-1';
+import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=smooth-1';
 import { createMotionBlur } from './motion-blur.mjs?v=blur-5';
 import { BAYER, createSixteenBit, pixelGrid } from './sixteen-bit.mjs?v=16bit-1';
 
@@ -198,6 +198,11 @@ $('game').append(renderer.domElement);
 // The FPS meter's GPU time, where the browser can measure it.
 let gpuTimer = createGpuTimer(renderer.getContext());
 const scene = new THREE.Scene();
+// Land, props and landmarks never move once placed, so three.js need not work
+// out where each of some 1,700 objects stands again every frame: the scene
+// itself stays put, and settle() leaves a finished group out of that round.
+scene.matrixAutoUpdate = false;
+const settle = object => { object.updateMatrixWorld(true); object.matrixWorldAutoUpdate = false; };
 // Water fades with the same (altitude-dependent) fog distances as terrain.
 const fogUniforms = { uFogNear: { value: 350 }, uFogFar: { value: 1450 } }, streamCenterUniform = { value: new THREE.Vector2() };
 // The water reflects the same sky and sun the scene is lit by (see the sky
@@ -282,6 +287,9 @@ const vehicleShadow = separateVehicleShadow(vehicleSun.shadow.camera);
 farSun.shadow.autoUpdate = false;
 const farShadowAt = new THREE.Vector3(Infinity, 0, 0);
 let farShadowFrames = 0;
+// This frame will redraw the distant shadows, about a millisecond more work
+// than the others: jobs that can wait leave it alone.
+const farShadowDue = () => farSun.castShadow && farShadowFrames >= 2;
 function setFarShadow(size) {
   farSun.castShadow = size > 0; farSun.shadow.needsUpdate = true;
   vehicleSun.castShadow = vehicleShadow.active = size > 0;
@@ -1070,7 +1078,7 @@ function buildChunk({ cx, cz, ground: groundData, roadMap, roadInfo, river, brid
     // Placed at the origin; the group's offset is undone so its world-space vertices stay put.
     mesh.position.set(-cx * CHUNK, 0, -cz * CHUNK); group.add(mesh);
   }
-  scene.add(group); chunks.set(`${cx},${cz}`, { cx, cz, group, ground, grassMesh, riverMesh, props, barriers: roadside?.obstacles || [], signs, features, propInstances, propMeshes });
+  settle(group); scene.add(group); chunks.set(`${cx},${cz}`, { cx, cz, group, ground, grassMesh, riverMesh, props, barriers: roadside?.obstacles || [], signs, features, propInstances, propMeshes });
 }
 // Signs knocked over: each is thrown about 20° over at once, the way the car
 // was going, then falls faster and faster about its foot, flat in 0.4 s.
@@ -1079,7 +1087,7 @@ function updateFallingSigns(dt) {
   for (let i = fallingSigns.length - 1; i >= 0; i--) {
     const fall = fallingSigns[i]; fall.t += dt;
     const k = Math.min(1, fall.t / .4);
-    fall.mesh.quaternion.setFromAxisAngle(fall.axis, SIGN_KICK + (SIGN_DOWN - SIGN_KICK) * k * k);
+    fall.mesh.quaternion.setFromAxisAngle(fall.axis, SIGN_KICK + (SIGN_DOWN - SIGN_KICK) * k * k); fall.mesh.updateMatrixWorld();
     if (k >= 1) fallingSigns.splice(i, 1);
   }
 }
@@ -1107,11 +1115,20 @@ function processBreakage() {
     if (!muted && audio) { audio.breaks.play(prop.type, Math.hypot(prop.vx, prop.vz), panAt(prop.x, prop.z)); audio.music.dip(prop.type === 'boulder' || prop.type === 'tree' ? .45 : .25); }
   }
 }
+// Land left behind leaves the scene at once; its buffers and textures (nearly
+// 300 a crossing) are freed over the next frames, up to half a millisecond each.
+const leftBehind = [];
+function freeLeftBehind(deadline) {
+  while (leftBehind.length && performance.now() < deadline) leftBehind.shift()();
+}
 function disposeChunk(chunk) {
-  scene.remove(chunk.group);
+  scene.remove(chunk.group); if (chunk.riverMesh) scene.remove(chunk.riverMesh);
+  leftBehind.push(() => freeChunk(chunk));
+}
+function freeChunk(chunk) {
   chunk.group.traverse(o => { if (o.geometry?.userData.owned) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
   disposeSurface(chunk.ground.material);
-  if (chunk.riverMesh) { scene.remove(chunk.riverMesh); chunk.riverMesh.geometry.dispose(); }
+  chunk.riverMesh?.geometry.dispose();
 }
 // Distant scenery: far tiles carry simple stand-ins for every tree, cactus,
 // rock, boulder and bush the near chunks will place, at the same seeded spots. Each
@@ -1475,7 +1492,7 @@ function buildImpostors(tile, props) {
     const box = new THREE.Box3(new THREE.Vector3(minX - 30, minY - 5, minZ - 30), new THREE.Vector3(maxX + 30, maxY + 40, maxZ + 30));
     mesh.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); mesh.boundingBox = box;
     mesh.visible = impostorsEnabled; mesh.name = palm ? `Distant ${palm.name}s` : `Distant ${shape}s`;
-    tile.add(mesh); meshes.push(mesh);
+    tile.add(mesh); mesh.updateMatrixWorld(); meshes.push(mesh);
   }
   const entry = tile.userData.impostors ??= { meshes: [], ids: new Map() };
   entry.meshes.push(...meshes); for (const [id, ref] of ids) entry.ids.set(id, ref);
@@ -1506,7 +1523,18 @@ const landmarkQueue = [];
 function stepLandmarkStandin(tile, deadline) {
   const job = tile.userData.landmarkJob ??= (() => {
     const x0 = tile.position.x, z0 = tile.position.z;
-    return { features: world.featuresNear(x0 + FAR_SIZE / 2, z0 + FAR_SIZE / 2, FAR_SIZE * .75).filter(f => f.x >= x0 && f.x < x0 + FAR_SIZE && f.z >= z0 && f.z < z0 + FAR_SIZE), steps: null, parts: [] };
+    // (Where the landmarks near it stand is worked out a cell at a time.)
+    const find = function* () {
+      const cell = v => Math.floor(v / FEATURE_SPACING), from = -FAR_SIZE * .25, to = FAR_SIZE * 1.25;
+      for (let i = cell(x0 + from); i <= cell(x0 + to); i++) for (let j = cell(z0 + from); j <= cell(z0 + to); j++) {
+        const x = (i + .5) * FEATURE_SPACING, z = (j + .5) * FEATURE_SPACING;
+        while (!loading && !world.prepareAt(x, z, FEATURE_SPACING / 2, .3)) yield; // (roads and tracks there first, in slices)
+        world.featuresNear(x, z, 1); yield;
+      }
+      job.features = world.featuresNear(x0 + FAR_SIZE / 2, z0 + FAR_SIZE / 2, FAR_SIZE * .75).filter(f => f.x >= x0 && f.x < x0 + FAR_SIZE && f.z >= z0 && f.z < z0 + FAR_SIZE);
+    };
+    const job = { features: [], steps: find(), parts: [] };
+    return job;
   })();
   while (performance.now() < deadline) {
     if (!job.steps) { const feature = job.features.shift(); if (!feature) break; job.steps = landmarkStandinSteps([feature], world, terrain, tile.position); }
@@ -1518,7 +1546,7 @@ function stepLandmarkStandin(tile, deadline) {
   if (!job.parts.length) return true;
   const geometry = mergeStandinParts(job.parts);
   const mesh = new THREE.Mesh(geometry, landmarkStandinMaterial); mesh.name = 'Distant landmarks'; mesh.visible = impostorsEnabled;
-  tile.add(mesh);
+  tile.add(mesh); mesh.updateMatrixWorld();
   (tile.userData.impostors ??= { meshes: [], ids: new Map() }).meshes.push(mesh);
   return true;
 }
@@ -1539,8 +1567,11 @@ function buildPendingStandins() {
   for (const tile of farTiles.values()) if (tile.userData.pendingStandins) { const props = tile.userData.pendingStandins; delete tile.userData.pendingStandins; buildImpostors(tile, props); }
 }
 function disposeTile(tile) {
-  scene.remove(tile); tile.geometry.dispose(); disposeSurface(tile.material);
-  if (tile.userData.river) { scene.remove(tile.userData.river); tile.userData.river.geometry.dispose(); }
+  scene.remove(tile); if (tile.userData.river) scene.remove(tile.userData.river);
+  leftBehind.push(() => freeTile(tile));
+}
+function freeTile(tile) {
+  tile.geometry.dispose(); disposeSurface(tile.material); tile.userData.river?.geometry.dispose();
   for (const mesh of tile.userData.impostors?.meshes ?? []) { mesh.geometry.dispose(); if (mesh.isInstancedMesh) mesh.dispose(); } // landmark stand-ins are plain meshes
 }
 function refreshUltraTile(tile) {
@@ -1567,9 +1598,11 @@ function desired(job) {
   return job.kind === 'near' ? Math.max(Math.abs(job.cx - cx), Math.abs(job.cz - cz)) <= view + 1
     : Math.max(Math.abs(job.cx - Math.floor(vehicle.x / FAR_SIZE)), Math.abs(job.cz - Math.floor(vehicle.z / FAR_SIZE))) <= FAR_VIEW;
 }
+// Loads what has come into range and drops what has left it, on crossing into
+// a new chunk. True when it did.
 function streamWorld(force = false) {
   const cx = Math.floor(vehicle.x / CHUNK), cz = Math.floor(vehicle.z / CHUNK);
-  if (!force && cx === lastCX && cz === lastCZ) return;
+  if (!force && cx === lastCX && cz === lastCZ) return false;
   const syncStarted = performance.now();
   lastCX = cx; lastCZ = cz;
   const waterJobs = profiler.measure('waterSync', () => waterSystem.sync(world, vehicle.x, vehicle.z));
@@ -1616,6 +1649,7 @@ function streamWorld(force = false) {
   }
   jobs.sort((a, b) => a.priority - b.priority);
   profiler.record('streamSync', performance.now() - syncStarted);
+  return true;
 }
 function worldReady() {
   for (let dx = -view; dx <= view; dx++) for (let dz = -view; dz <= view; dz++) if (!chunks.has(`${lastCX + dx},${lastCZ + dz}`)) return false;
@@ -1633,7 +1667,7 @@ function processStreaming() {
   const budgetStart = performance.now();
   // Worker messages are installed within a frame budget, rather than all at
   // once. At most two jobs per worker are in flight, keeping memory and upload work bounded.
-  while (nature && completed.length && performance.now() - budgetStart < 4) {
+  while (nature && completed.length && performance.now() - budgetStart < (loading ? 4 : 2)) {
     const job = completed.shift(); pending.delete(job.id);
     if (job.generation !== generation || !desired(job)) continue;
     if (job.kind === 'water') {
@@ -1648,24 +1682,24 @@ function processStreaming() {
       const tile = new THREE.Mesh(geometryFromData(job.ground), terrainSurface(job.roadMap, ULTRA_SIZE, job.roadInfo));
       tile.position.set(job.cx * ULTRA_SIZE, 0, job.cz * ULTRA_SIZE);
       tile.userData = { cx: job.cx, cz: job.cz, split: job.ground.split };
-      ultraTiles.set(`${job.cx},${job.cz}`, tile); refreshUltraTile(tile); scene.add(tile);
+      ultraTiles.set(`${job.cx},${job.cz}`, tile); refreshUltraTile(tile); settle(tile); scene.add(tile);
     } else {
       const tile = new THREE.Mesh(geometryFromData(job.ground), terrainSurface(job.roadMap, FAR_SIZE, job.roadInfo));
       tile.position.set(job.cx * FAR_SIZE, 0, job.cz * FAR_SIZE);
       tile.userData = { cx: job.cx, cz: job.cz, split: job.ground.split }; tile.receiveShadow = true;
       if (job.river) { tile.userData.river = waterSystem.riverMesh(job.river); scene.add(tile.userData.river); }
-      farTiles.set(`${job.cx},${job.cz}`, tile); refreshFarTile(job.cx, job.cz); scene.add(tile);
+      farTiles.set(`${job.cx},${job.cz}`, tile); refreshFarTile(job.cx, job.cz); settle(tile); scene.add(tile);
       profiler.measure('propStandins', () => buildImpostors(tile, job.trees));
       landmarkQueue.push(tile); // built in a later frame with time to spare
       const parent = ultraTiles.get(`${Math.floor(job.cx / 4)},${Math.floor(job.cz / 4)}`); if (parent) refreshUltraTile(parent);
     }
   }
   // Landmark stand-ins for newly arrived far tiles: only when this frame's
-  // installs left time, and stopping when 2.5 ms of it are gone.
-  while (landmarkQueue.length && performance.now() - budgetStart < 1.5) {
+  // installs left time, and stopping when 1.5 ms of it are gone (2.5 while loading).
+  while (landmarkQueue.length && !farShadowDue() && performance.now() - budgetStart < (loading ? 1.5 : 1)) {
     const tile = landmarkQueue[0];
     if (farTiles.get(`${tile.userData.cx},${tile.userData.cz}`) !== tile) { landmarkQueue.shift(); continue; } // already unloaded
-    if (profiler.measure('landmarkStandins', () => stepLandmarkStandin(tile, budgetStart + 2.5))) landmarkQueue.shift();
+    if (profiler.measure('landmarkStandins', () => stepLandmarkStandin(tile, budgetStart + (loading ? 2.5 : 1.5)))) landmarkQueue.shift();
     break;
   }
   profiler.record('streamInstall', performance.now() - budgetStart);
@@ -1701,22 +1735,34 @@ function processStreaming() {
 // shader the first time it is drawn, stalling that frame for 10–50 ms.
 // Rivers and bridges are often out of sight at the start: their shaders are
 // built at load with everything else.
-const bridgeWarmup = new THREE.Mesh(new THREE.BufferGeometry(), bridgeMaterial);
+const emptyTriangle = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+const bridgeWarmup = new THREE.Mesh(emptyTriangle, bridgeMaterial);
 bridgeWarmup.castShadow = bridgeWarmup.receiveShadow = true;
-const roadsideWarmup = new THREE.Mesh(new THREE.BufferGeometry(), roadsideMaterial);
+const roadsideWarmup = new THREE.Mesh(emptyTriangle, roadsideMaterial);
 roadsideWarmup.castShadow = true;
 // Every scenery model's material (and the far cherry's and palm's), as one zero-size instance each: a world
 // with no cherry grove near the start would otherwise set up the textured
 // cherry's shaders in the frame the first grove streams in (about 300 ms).
 function natureWarmup() {
-  const group = new THREE.Group(), seen = new Set();
-  for (const variants of Object.values(nature.variants)) for (const model of variants) for (const { geometry, material, depthMaterial } of model.parts ?? [model]) {
-    if (seen.has(material)) continue;
-    seen.add(material); softenScenery(material, 'swap');
+  const group = new THREE.Group(), seen = new Set(), solid = {};
+  const one = (geometry, material, depthMaterial) => {
     const mesh = new THREE.InstancedMesh(geometry, material, 1);
     if (depthMaterial) mesh.customDepthMaterial = depthMaterial;
     mesh.setMatrixAt(0, new THREE.Matrix4().makeScale(0, 0, 0));
     mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
+  };
+  for (const variants of Object.values(nature.variants)) for (const model of variants) for (const { geometry, material, depthMaterial } of model.parts ?? [model]) {
+    if (seen.has(material)) continue;
+    seen.add(material); softenScenery(material, 'swap');
+    one(geometry, material, depthMaterial);
+    if (!depthMaterial && !material.map) solid[material.side] ??= [geometry, material];
+  }
+  // Every solid thing's shadow shares one material, which three.js gives a new
+  // shader only as the draws go from single meshes to instanced ones or back,
+  // for whichever side comes next: go through all four here.
+  for (const [single, side] of [[[...chunks.values()][0].ground.material, THREE.DoubleSide], [roadsideMaterial, THREE.FrontSide]]) {
+    const mesh = new THREE.Mesh(emptyTriangle, single); mesh.frustumCulled = false; mesh.castShadow = true; group.add(mesh);
+    if (solid[side]) one(...solid[side]);
   }
   for (const [geometry, material] of [[standinShapes.blossom, blossomStandinMaterial], [nature.variants.tree[nature.palms.first].standin, palmStandinMaterial], [standinShapes.rock, glowStandinMaterial]]) {
     const standin = new THREE.InstancedMesh(geometry, material, 1);
@@ -1730,7 +1776,8 @@ function precompileShaders() {
   const natureWarm = nature && natureWarmup();
   if (natureWarm) scene.add(natureWarm);
   renderer.compile(scene, camera);
-  for (const warmup of [grass.warmup, waterSystem.riverWarmup, bridgeWarmup, roadsideWarmup]) renderer.compile(warmup, camera, scene);
+  const warmups = [grass.warmup, waterSystem.riverWarmup, bridgeWarmup, roadsideWarmup];
+  for (const warmup of warmups) renderer.compile(warmup, camera, scene);
   if (theme !== '16bit') motionBlur.compile();
   // Compiling isn't all: each shader finishes setting up on its first real
   // draw, which waits for the GPU (about 50 ms in all). So draw one frame now
@@ -1740,11 +1787,14 @@ function precompileShaders() {
   const wasStarted = started; started = true;
   updateDesiredCamera(); camera.position.copy(desiredCamera); camera.lookAt(look); camera.updateMatrixWorld();
   if (plumes) for (const group of Object.values(plumes.groups)) for (const mesh of group.plumes) mesh.visible = true;
-  lightning.warm(true); petals.warm(true); cycleTrail.warm(true);
+  lightning.warm(true); petals.warm(true); cycleTrail.warm(true); weatherFx.warm(true);
+  // (Rivers, bridges, roadside and grass, out of sight or not, as one empty triangle each.)
+  for (const warmup of warmups) { warmup.geometry = emptyTriangle; warmup.frustumCulled = false; scene.add(warmup); }
   const direct = screenMultisampled && !(settings.motionBlur && !blurShed);
   present(scene, camera, car, !direct);
   if (direct) motionBlur.release(); // (its shaders are built; its full-size targets wait until it's turned on)
-  plumes?.update({}, 1, 0); lightning.warm(false); petals.warm(false); cycleTrail.warm(false);
+  plumes?.update({}, 1, 0); lightning.warm(false); petals.warm(false); cycleTrail.warm(false); weatherFx.warm(false);
+  for (const warmup of warmups) scene.remove(warmup);
   if (natureWarm) { scene.remove(natureWarm); natureWarm.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); }
   started = wasStarted; resetCamera();
   if (!testMode && !muted) initAudio(false); // (test modes start muted)
@@ -1760,7 +1810,7 @@ function beginWorldLoad(continueDriving = false) {
   for (const tile of ultraTiles.values()) disposeTile(tile); ultraTiles.clear();
   terrain = createTerrain(world);
   waterSystem.clear(); distantAt = { x: Infinity, z: Infinity }; distantReady = false;
-  workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=ditch-1', import.meta.url), { type: 'module' }));
+  workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=smooth-1', import.meta.url), { type: 'module' }));
   const failed = message => { streamError = message; running = false; $('loadError').hidden = false; $('startBtn').firstElementChild.textContent = 'Unable to prepare the world'; };
   const received = ({ data }) => {
     if (data.generation !== generation) return;
@@ -2560,25 +2610,38 @@ function syncOrientation() {
 landscape.addEventListener('change', syncOrientation); syncOrientation();
 
 const mapContext = $('minimap').getContext('2d');
+// The land under the map, as squares about 12 pixels wide that lie at fixed
+// places in the world. A redraw keeps those it already has and reads only the
+// ones that have come into view, a few dozen of about 500: reading them all
+// again took 2–4 ms of a frame, three times a second.
+let mapLand = { squares: new Map() };
+function mapColour(x, z) {
+  // (Always a 4 m grid point, whose height is cached.)
+  const neon = mapLand.neon, elev = world.height(x, z);
+  if (world.waterAt(x, z)) return neon ? '#b02a74' : '#548c99';
+  if (world.iceAt(x, z)) return neon ? '#e07ab4' : '#a8cad6';
+  // Lighter with height; the square root keeps plains varied and peaks below white.
+  const band = Math.floor(Math.sqrt(Math.max(0, elev)) * 1.2);
+  if (neon) return `hsl(${mix(272, 195, smoothstep(8, 22, band))} 55% ${8 + band * 1.1}%)`;
+  const frost = world.frostAt(x, z), sand = world.desertAt(x, z, elev);
+  return frost > .5 ? `hsl(205 ${8 + band * .3}% ${58 + band * 1.2}%)` : `hsl(${mix(89 - band * 1.5, 40, sand)} ${mix(16, 38, sand)}% ${25 + band * 1.7 + sand * 13}%)`;
+}
 function drawMap() {
   const mapStarted = performance.now();
   // The map zooms out as the plane climbs, so the view below stays useful.
   const altitude = Math.max(0, vehicle.y - world.surface(vehicle.x, vehicle.z));
-  const ctx = mapContext, w = 288, h = 240, range = 155 * (1 + Math.min(1.6, altitude / 120)), scale = w / (2 * range), step = 12;
+  const ctx = mapContext, w = 288, h = 240, range = 155 * (1 + Math.min(1.6, altitude / 120)), scale = w / (2 * range);
   // Synthwave draws it in neon: dark violet land, teal on the heights, pink water and cyan roads.
-  const neon = synthwave.on, water = neon ? '#b02a74' : '#548c99', ice = neon ? '#e07ab4' : '#a8cad6';
-  ctx.fillStyle = neon ? '#140726' : '#32493b'; ctx.fillRect(0, 0, w, h);
-  for (let iy = 0; iy < h; iy += step) for (let ix = 0; ix < w; ix += step) {
-    // Sampled at the nearest 4 m grid point, whose height is cached: between
-    // grid points every sample was a full terrain evaluation (480 a redraw).
-    // Sampled at the nearest 4 m grid point, whose height is cached: between
-    // grid points every sample was a full terrain evaluation (480 a redraw).
-    const x = Math.round((vehicle.x - (ix - w / 2) / scale) / GRID) * GRID, z = Math.round((vehicle.z - (iy - h / 2) / scale) / GRID) * GRID, elev = world.height(x, z);
-    // Lighter with height; the square root keeps plains varied and peaks below white.
-    const band = Math.floor(Math.sqrt(Math.max(0, elev)) * 1.2), sand = neon ? 0 : world.desertAt(x, z, elev);
-    const frost = world.frostAt(x, z);
-    ctx.fillStyle = world.waterAt(x, z) ? water : world.iceAt(x, z) ? ice : !neon && frost > .5 ? `hsl(205 ${8 + band * .3}% ${58 + band * 1.2}%)` : neon ? `hsl(${mix(272, 195, smoothstep(8, 22, band))} 55% ${8 + band * 1.1}%)` : `hsl(${mix(89 - band * 1.5, 40, sand)} ${mix(16, 38, sand)}% ${25 + band * 1.7 + sand * 13}%)`; ctx.fillRect(ix, iy, step + 1, step + 1);
+  const neon = synthwave.on, water = neon ? '#b02a74' : '#548c99';
+  const size = Math.round(12 / scale / GRID) * GRID, side = Math.ceil(size * scale) + 1;
+  if (mapLand.world !== world || mapLand.neon !== neon || mapLand.size !== size) mapLand = { world, neon, size, squares: new Map() };
+  const kept = new Map(), halfX = w / 2 / scale, halfZ = h / 2 / scale;
+  for (let j = Math.round((vehicle.z - halfZ) / size); j <= Math.round((vehicle.z + halfZ) / size); j++) for (let i = Math.round((vehicle.x - halfX) / size); i <= Math.round((vehicle.x + halfX) / size); i++) {
+    const key = i * 1e7 + j, colour = mapLand.squares.get(key) ?? mapColour(i * size, j * size);
+    kept.set(key, colour); ctx.fillStyle = colour;
+    ctx.fillRect(Math.floor(w / 2 - ((i + .5) * size - vehicle.x) * scale), Math.floor(h / 2 - ((j + .5) * size - vehicle.z) * scale), side, side);
   }
+  mapLand.squares = kept;
   const toMap = (x, z) => [w / 2 - (x - vehicle.x) * scale, h / 2 - (z - vehicle.z) * scale];
   // Rivers beneath the roads, as wide as they are (at least a line).
   ctx.strokeStyle = water; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -3020,9 +3083,16 @@ function frame(now) {
   // Work out the roads ahead a little at a time (the workers have their own
   // copies), so driving into new country never waits on routing. Loading
   // waits for those within 1.6 km (with more time a frame for them).
-  roadsReady = profiler.measure('roadPrep', () => loading ? world.prepareRoads(vehicle.x, vehicle.z, 1600, 30) : world.prepareRoads(vehicle.x, vehicle.z, 3000, 1.5));
+  if (loading) roadsReady = profiler.measure('roadPrep', () => world.prepareRoads(vehicle.x, vehicle.z, 1600, 30));
   const wasLoading = loading;
   processStreaming();
+  // While driving, the jobs that can wait share one small allowance a frame,
+  // rather than all landing in the same one: land that has just arrived comes
+  // first, then the roads ahead, then what is left of the land behind.
+  const crossing = Math.floor(vehicle.x / CHUNK) !== lastCX || Math.floor(vehicle.z / CHUNK) !== lastCZ;
+  const allowed = frameStarted + (crossing || farShadowDue() ? 1 : 2.5), spare = allowed - performance.now();
+  if (!loading) profiler.measure('roadPrep', () => world.prepareRoads(vehicle.x, vehicle.z, 3000, clamp(spare, .3, 1.5)));
+  freeLeftBehind(Math.min(allowed, performance.now() + .5));
   // Loading completion resets the clock; do not apply this frame’s old delta.
   if (wasLoading && !loading) { render(0); return; }
   if (!running && !garage.open) { if (now - idleRenderAt < (loading ? 100 : 200)) return; idleRenderAt = now; }
@@ -3066,9 +3136,11 @@ function frame(now) {
       reportedLanding = vehicle.landings;
       if (vehicle.airDistance > 25) toast(`${vehicle.airRoll > Math.PI ? 'Barrel roll! · ' : ''}${Math.round(vehicle.airDistance)} m jump · ${vehicle.airtime.toFixed(1)} seconds of air`);
     }
-    streamWorld(); uiTime += dt; mapTime += dt;
-    if (uiTime > .12) { uiTime = 0; updateHUD(); }
-    if (!coarse && mapTime > .3) { mapTime = 0; drawMap(); } // phones have no minimap
+    // One of these a frame: the others are as good a frame or two later.
+    uiTime += dt; mapTime += dt;
+    if (farShadowDue() || streamWorld());
+    else if (!coarse && mapTime > .3) { mapTime = 0; drawMap(); } // phones have no minimap
+    else if (uiTime > .12) { uiTime = 0; updateHUD(); }
   }
   render(running ? dt : 0);
   const frameCPU = performance.now() - frameStarted;
@@ -3086,6 +3158,7 @@ renderer.domElement.addEventListener('webglcontextrestored', () => {
   contextLost = false;
   gpuTimer = createGpuTimer(renderer.getContext());
   if (standinsNeedBake && nature) bakeStandins(nature);
+  forgetReflections();
   for (const loading of vehicleAssets.values()) loading.then(asset => asset.relight()).catch(() => {});
   motionBlur.reset(); render(0);
   toast('Graphics restored · pick up where you left off');

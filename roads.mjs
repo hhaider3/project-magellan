@@ -41,7 +41,7 @@ const gcd = (a, b) => b ? gcd(b, a % b) : a;
 const MOVES = [];
 for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) if ((dx || dz) && gcd(Math.abs(dx), Math.abs(dz)) === 1) MOVES.push([dx, dz]);
 
-export function createRoads({ seed, ground, mountainAt, woodlandAt = () => 0, wet, riverCost = () => 0, riverAt = () => null }) {
+export function createRoads({ seed, ground, mountainAt, woodlandAt = () => 0, wet, riverCost = () => 0, riverAt = () => null, prepareRivers = () => true }) {
   const nodes = new Map(), edges = new Map(), building = new Map(), buckets = new Map();
   const bounded = (map, limit) => { if (map.size > limit) map.delete(map.keys().next().value); };
 
@@ -97,7 +97,7 @@ export function createRoads({ seed, ground, mountainAt, woodlandAt = () => 0, we
     cost[start] = 0; push(0, start);
     const moves = MOVES;
     for (let visited = 1; heap.length; visited++) {
-      if (visited % 24 === 0) yield;
+      if (visited % 4 === 0) yield; // (up to 0.1 ms of new ground to sample each)
       const [, k] = pop();
       if (done[k]) continue;
       done[k] = 1;
@@ -252,6 +252,9 @@ export function createRoads({ seed, ground, mountainAt, woodlandAt = () => 0, we
   const third = n => (n % 3 + 3) % 3 === 0;
   const highwayBetween = (a, b) => (b.i === a.i + 1 && b.j === a.j && third(a.j)) || (b.i === a.i && b.j === a.j + 1 && third(a.i));
   function* build(id, a, b) {
+    // The rivers it may meet come first, a slice at a time too: asked for on
+    // the spot, a sea's were traced in one go (up to 8 ms).
+    while (!prepareRivers((a.x + b.x) / 2, (a.z + b.z) / 2, Math.hypot(Math.abs(a.x - b.x) / 2 + 800, Math.abs(a.z - b.z) / 2 + 800) + 250, .3)) yield;
     if (highwayBetween(a, b)) {
       const path = yield* route(a, b, HIGHWAY_GRADE, 150); yield;
       const highway = path && (yield* finish(id, a, b, path, 'highway'));
@@ -284,6 +287,22 @@ export function createRoads({ seed, ground, mountainAt, woodlandAt = () => 0, we
     return pairs;
   }
   function edgesFrom(i, j) { return pairsFrom(i, j).map(([a, b]) => edge(a, b)).filter(Boolean); }
+  // The same for work done in slices, which must never build a road on the
+  // spot (up to 50 ms): one that isn't ready is built here a step at a time.
+  function* edgesLater(i, j) {
+    const found = [];
+    for (const [a, b] of pairsFrom(i, j)) { let e; while ((e = edge(a, b, 0)) === undefined) yield; if (e) found.push(e); }
+    return found;
+  }
+  // Every road that the junctions at a road's ends, or a lookup (roadAt)
+  // within 60 m of a point, will ask for.
+  function* readyEnds(e) {
+    if (!e.ends) for (const id of e.id.split('>')) { const [i, j] = id.split(',').map(Number); for (let a = i - 1; a <= i; a++) for (let b = j - 1; b <= j; b++) yield* edgesLater(a, b); }
+  }
+  function* readyAround(x, z) {
+    const cell = (v, pad) => Math.floor(Math.floor((v + pad) / BUCKET) * BUCKET / ROAD_CELL);
+    for (let i = cell(x, -60) - 2; i <= cell(x, 60) + 1; i++) for (let j = cell(z, -60) - 2; j <= cell(z, 60) + 1; j++) yield* edgesLater(i, j);
+  }
 
   // Junctions: a waypoint where three or more roads meet, or two at a sharp
   // angle. The straightest pair through it is the main road; the others are
@@ -547,14 +566,17 @@ export function createRoads({ seed, ground, mountainAt, woodlandAt = () => 0, we
   // to 16%), above the snow line where the land allows.
   // Routed a slice at a time ahead of the car (prepare), like the network.
   const tracks = new Map();
-  function summitOf(i, j) {
+  function* summitOf(i, j) {
     if (hash(i, j, seed + 1620) > .5) return null;
     const spots = [], tops = [];
-    for (let u = .1; u <= .9; u += .05) for (let v = .1; v <= .9; v += .05) {
-      const x = (i + u) * ROAD_CELL, z = (j + v) * ROAD_CELL;
-      if (mountainAt(x, z) < .45) continue;
-      const y = ground(x, z);
-      if (y > 140) spots.push({ x, z, y });
+    for (let u = .1; u <= .9; u += .05) {
+      for (let v = .1; v <= .9; v += .05) {
+        const x = (i + u) * ROAD_CELL, z = (j + v) * ROAD_CELL;
+        if (mountainAt(x, z) < .45) continue;
+        const y = ground(x, z);
+        if (y > 140) spots.push({ x, z, y });
+      }
+      yield;
     }
     // Highest first, flat enough to end on, and apart.
     for (const spot of spots.sort((a, b) => b.y - a.y)) {
@@ -566,16 +588,16 @@ export function createRoads({ seed, ground, mountainAt, woodlandAt = () => 0, we
     return tops.length ? tops : null;
   }
   function* buildTrack(id, i, j) {
-    const tops = summitOf(i, j), summit0 = tops?.[0];
-    yield;
+    const tops = yield* summitOf(i, j), summit0 = tops?.[0];
     if (!summit0) return null;
     // From the nearest point of the roads around its cell, clear of their junctions and bridges.
     let start = null, best = Infinity;
     for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
-      for (const e of edgesFrom(a, b)) {
+      for (const e of yield* edgesLater(a, b)) {
         // (Its junctions are only worked out for a road that comes near enough.)
         const [x0, z0, x1, z1] = e.box, near = Math.hypot(Math.max(x0 - summit0.x, 0, summit0.x - x1), Math.max(z0 - summit0.z, 0, summit0.z - z1));
         if (near >= Math.min(best, 2200)) continue;
+        yield* readyEnds(e);
         const unit = e.length / (e.count - 1);
         let ends = null;
         for (let k = 0; k < e.count; k++) {
@@ -602,6 +624,7 @@ export function createRoads({ seed, ground, mountainAt, woodlandAt = () => 0, we
     if (!e) return null;
     const lx = Math.cos(start.at.heading), lz = -Math.sin(start.at.heading);
     e.spur = { parent: start.parent.id, s: start.at.s, side: Math.sign((summit.x - a.x) * lx + (summit.z - a.z) * lz) || 1, slipway: false, track: true };
+    yield* readyAround(start.at.x, start.at.z);
     return withTee(e, start.parent, start.at);
   }
   function trackEdge(i, j, until = Infinity) {
@@ -726,14 +749,28 @@ export function createRoads({ seed, ground, mountainAt, woodlandAt = () => 0, we
   }
   // Work the network out ahead, a little at a time, so a car or plane never
   // waits on routing: returns true once every road near the point is ready.
+  // Each call does at least one step and the next carries on where it stopped
+  // (going over the finished cells again could use up a small budget by itself).
+  const rounds = new Map();
   function prepare(x, z, radius, budgetMs) {
-    const until = performance.now() + budgetMs, ci = Math.floor(x / ROAD_CELL), cj = Math.floor(z / ROAD_CELL), reach = Math.ceil(radius / ROAD_CELL) + 1;
+    const until = performance.now() + budgetMs, ci = Math.floor(x / ROAD_CELL), cj = Math.floor(z / ROAD_CELL), reach = Math.ceil(radius / ROAD_CELL) + 1, id = `${ci},${cj}:${reach}`;
+    let round = rounds.get(id);
+    if (!round) { bounded(rounds, 8); rounds.set(id, round = prepareRound(ci, cj, reach)); }
+    for (let step = round.next(until); !step.done; step = round.next(until)) if (performance.now() > until) return false;
+    rounds.delete(id);
+    return true;
+  }
+  // A generator, sent the time to stop by with each step.
+  function* prepareRound(ci, cj, reach) {
+    let until = yield;
     // (A ring further than the tracks below need, so the junctions they
     // start beside have all their roads.)
     for (let r = 0; r <= reach + 1; r++) for (let i = ci - r; i <= ci + r; i++) for (let j = cj - r; j <= cj + r; j++) {
       if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r) continue;
-      if (performance.now() > until) return false;
-      for (const [a, b] of pairsFrom(i, j)) if (edge(a, b, until) === undefined) return false;
+      // (Its waypoints one by one: each looks over the ground in its cell.)
+      for (const [a, b] of [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]]) if (!nodes.has(`${a},${b}`)) { nodeAt(a, b); until = yield; }
+      for (const [a, b] of pairsFrom(i, j)) while (edge(a, b, until) === undefined) until = yield;
+      until = yield;
     }
     // Then the mountain tracks, nearest first, within the roads (and
     // junctions) already worked out. A road lookup asks for the tracks of the
@@ -742,9 +779,9 @@ export function createRoads({ seed, ground, mountainAt, woodlandAt = () => 0, we
     // out (a distant landmark's ground) routes a track on the spot.
     for (let r = 0; r < reach; r++) for (let i = ci - r; i <= ci + r; i++) for (let j = cj - r; j <= cj + r; j++) {
       if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r) continue;
-      if (performance.now() > until || trackEdge(i, j, until) === undefined) return false;
+      while (trackEdge(i, j, until) === undefined) until = yield;
+      until = yield;
     }
-    return true;
   }
   return { roadAt, levelAround, networkAt: (x, z) => roadAt(x, z, true), trackDistance, roadsNear, nearestRoad, along, roadMap, prepare, nodeAt, edgesFrom, junctionAt, endsOf, setSpurs };
 }

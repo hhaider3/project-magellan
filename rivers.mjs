@@ -45,7 +45,7 @@ export function createRivers({ seed, ground, wet, seasNear, mountainAt }) {
     }
     return list;
   }
-  // A generator, pausing every few steps.
+  // A generator, pausing every other step.
   function* trace(id, sea, angle, length, siblings) {
     let ox = Math.sin(angle), oz = Math.cos(angle), x = sea.x, z = sea.z;
     // Walk out from the middle of the sea to its shore: the river's mouth.
@@ -55,7 +55,7 @@ export function createRivers({ seed, ground, wet, seasNear, mountainAt }) {
     const xs = [x], zs = [z];
     let dx = ox, dz = oz;
     for (let k = 1; k * STEP < length; k++) {
-      if (k % 8 === 0) yield;
+      if (k % 2 === 0) yield;
       // Upstream climbs the broad slope, keeps heading away from the sea, and wanders.
       const gx = (broad(x + 40, z) - broad(x - 40, z)) / 80, gz = (broad(x, z + 40) - broad(x, z - 40)) / 80, g = Math.hypot(gx, gz) || 1;
       dx = dx * .62 + gx / g * .23 + ox * .15; dz = dz * .62 + gz / g * .23 + oz * .15;
@@ -86,6 +86,7 @@ export function createRivers({ seed, ground, wet, seasNear, mountainAt }) {
     const points = new Float32Array(count * 2), level = new Float32Array(count), width = new Float32Array(count), depth = new Float32Array(count);
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (let k = count - 1; k >= 0; k--) {
+      if (k % 48 === 0) yield;
       const h = ground(xs[k], zs[k]);
       // Inside the sea's shore band the estuary stays at sea level; upstream
       // it rises at most 3%, never above the ground.
@@ -147,7 +148,7 @@ export function createRivers({ seed, ground, wet, seasNear, mountainAt }) {
   }
   function prepare(x, z, radius, budgetMs) {
     const until = performance.now() + budgetMs;
-    for (const sea of seasNear(x, z, radius + SEA_REACH)) if (performance.now() > until || riversOf(sea, until) === undefined) return false;
+    for (const sea of seasNear(x, z, radius + SEA_REACH)) if (riversOf(sea, until) === undefined) return false; // (at least a step a call)
     return true;
   }
   return { riverAt, riversNear, carve, prepare };
