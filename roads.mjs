@@ -404,6 +404,21 @@ export function createRoads({ seed, ground, mountainAt, woodlandAt = () => 0, we
       level: be.level[bk] + (be.level[bk + 1] - be.level[bk]) * bt, s: (bk + bt) * be.length / (be.count - 1), id: be.id, slipway: Boolean(be.spur?.slipway), bridge: span, approach,
       od: Math.max(0, second), olevel: se ? se.level[sk] + (se.level[sk + 1] - se.level[sk]) * st : 0 };
   }
+  // The level of all the road within ROAD_REACH of a point, the nearest
+  // counting most. Unlike the nearest road's own level it never jumps where
+  // another road, or another bend of the same one, becomes the nearest.
+  function levelAround(x, z) {
+    const list = bucket(Math.floor(x / BUCKET), Math.floor(z / BUCKET));
+    let sum = 0, total = 0;
+    for (let n = 0; n < list.length; n += 2) {
+      const e = list[n], k = list[n + 1], p = e.points, ax = p[k * 2], az = p[k * 2 + 1], dx = p[k * 2 + 2] - ax, dz = p[k * 2 + 3] - az, len2 = dx * dx + dz * dz || 1;
+      const t = clamp(((x - ax) * dx + (z - az) * dz) / len2, 0, 1), ex = ax + dx * t - x, ez = az + dz * t - z, d = Math.sqrt(ex * ex + ez * ez) - e.extra;
+      if (d >= ROAD_REACH) continue;
+      const near = Math.max(d, 1), fade = 1 - near / ROAD_REACH, w = Math.sqrt(len2) * fade * fade / (near * near * near);
+      sum += (e.level[k] + (e.level[k + 1] - e.level[k]) * t) * w; total += w;
+    }
+    return total ? sum / total : 0;
+  }
   // Roads near a point, as polylines (minimap, roadside posts, road maps),
   // with the spurs off them unless network is set.
   function roadsNear(x, z, radius, network = false) {
@@ -731,5 +746,5 @@ export function createRoads({ seed, ground, mountainAt, woodlandAt = () => 0, we
     }
     return true;
   }
-  return { roadAt, networkAt: (x, z) => roadAt(x, z, true), trackDistance, roadsNear, nearestRoad, along, roadMap, prepare, nodeAt, edgesFrom, junctionAt, endsOf, setSpurs };
+  return { roadAt, levelAround, networkAt: (x, z) => roadAt(x, z, true), trackDistance, roadsNear, nearestRoad, along, roadMap, prepare, nodeAt, edgesFrom, junctionAt, endsOf, setSpurs };
 }

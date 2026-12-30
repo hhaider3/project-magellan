@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, createVehicle, stepVehicle, FIXED_DT, CHUNK, ROAD_HALF } from '../world.mjs';
 import { createTerrain } from '../terrain.mjs';
+import { createLandforms } from '../landforms.mjs';
 import { buildRoadside as buildRoadsideWith } from '../roadside-data.mjs';
 import { loadRoadsideModels } from '../roadside-models.mjs';
 import { readFile } from 'node:fs/promises';
@@ -53,6 +54,31 @@ test('the land is cut and filled to each road, and rivers carve their valleys wi
       worst = Math.max(worst, Math.abs(world.surface(p.x, p.z) - here.level));
     }
     assert.ok(worst < 1, `seed ${world.seed}: the ground strays ${worst.toFixed(2)} m from a road's level`);
+  }
+});
+
+test('no ditches beside roads: the land runs evenly from a road back to the hills, never below both and never in a sudden step', () => {
+  for (const world of worlds) {
+    const land = createLandforms(world.seed); let checked = 0, deepest = 0, step = 0, where = '', stepAt = '';
+    for (const road of networkOf(world)) for (let s = 40; s < road.length - 40; s += 40) for (const side of [-1, 1]) {
+      const foot = world.alongRoad(road, s), ramps = [world.starterRamp, world.twistRamp, ...world.featuresNear(foot.x, foot.z)];
+      let before = null;
+      for (let d = 6; d <= 64; d++) {
+        const p = world.alongRoad(road, s, side * d), here = world.roadAt(p.x, p.z), river = world.riverAt(p.x, p.z);
+        // Lakes, rivers, bridges and ramps shape the land their own way.
+        if (world.lakeAt(p.x, p.z) || river && river.d < river.width / 2 + 70 || here.bridge || here.approach || ramps.some(ramp => world.rampLift(ramp, p.x, p.z) > 0)) { before = null; continue; }
+        const h = world.height(p.x, p.z), lowest = Math.min(land.sample(p.x, p.z, 0).height, land.sample(p.x, p.z, 1).height, here.level, here.od < 80 ? here.olevel : Infinity);
+        checked++;
+        if (lowest - h > deepest) { deepest = lowest - h; where = `${p.x.toFixed(0)}, ${p.z.toFixed(0)}, ${here.d.toFixed(0)} m from ${here.id}`; }
+        // (Nearer in, the bank between a tight hairpin's own legs may be a wall.)
+        if (here.d > 10 && before !== null && Math.abs(h - before) > step) { step = Math.abs(h - before); stepAt = `${p.x.toFixed(0)}, ${p.z.toFixed(0)}, ${here.d.toFixed(0)} m from ${here.id}`; }
+        before = h;
+      }
+    }
+    assert.ok(checked > 20000, `${checked} places beside roads`);
+    assert.ok(deepest < 1, `seed ${world.seed}: a ditch ${deepest.toFixed(1)} m below both the road and the land at ${where}`);
+    // (Steepest where a mountain track runs 40 m above a road just 50 m away.)
+    assert.ok(step < 4.5, `seed ${world.seed}: the land steps ${step.toFixed(1)} m in 1 m at ${stepAt}`);
   }
 });
 

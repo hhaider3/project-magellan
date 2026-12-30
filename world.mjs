@@ -1,7 +1,7 @@
 import { cycleState, stepCycle, cycleCarve, skimWorld, CYCLE_BOOST_SPEED, CYCLE_WATER_GAP } from './cycle-motion.mjs?v=review-1';
 // Shared, deterministic world and vehicle simulation. No browser or renderer required.
 import { createLakes, lakeRadius } from './lakes.mjs?v=review-1';
-import { createRoads, ROAD_HALF, ROAD_REACH, ROAD_CELL } from './roads.mjs?v=seams-1';
+import { createRoads, ROAD_HALF, ROAD_CELL } from './roads.mjs?v=ditch-1';
 import { createRivers } from './rivers.mjs?v=review-1';
 import { stepAmphibious } from './amphibious-motion.mjs?v=review-1';
 import { controlAxis } from './controls.mjs?v=slider-1';
@@ -204,6 +204,7 @@ export function createWorld(seed) {
       return f.type === 'ramp' ? Math.abs(p.across) < f.width / 2 + 9 && p.along > -30 && p.along < f.length + 220 : Math.hypot(p.across, p.along) < 18;
     });
   }
+  const CUT_REACH = 50; // m: the widest a cutting or embankment spreads past the shoulder
   function baseHeight(x, z, road = roadAt(x, z)) {
     // Plains, hills, mountain ranges, dunes and mesas (landforms.mjs); the
     // small rollers calm down under roads.
@@ -211,14 +212,16 @@ export function createWorld(seed) {
     // Roads are cut and filled to their own smooth profile: level across the
     // road and its shoulders, then a cutting or embankment back to the land,
     // wider the deeper it is. Where two roads run side by side (leaving the
-    // same junction up one valley) the land meets both, so they share one
-    // level where they overlap. Under a bridge the land is left to the river.
-    if (road.d < ROAD_REACH && !road.bridge) {
-      // How firmly each road holds the land here, and (more gently, so roads
-      // drawing together ease toward one level) how much its level counts.
-      const reach = (level, d) => 1 - smoothstep(8, 9 + clamp(Math.abs(level - h) * 2.2, 3, 50), d), weight = d => 1 - smoothstep(4, 20, d);
-      const near = road.od < ROAD_REACH, other = near ? weight(road.od) : 0, own = weight(road.d);
-      h += ((road.level * own + road.olevel * other) / (own + other || 1) - h) * Math.max(reach(road.level, road.d), near ? reach(road.olevel, road.od) : 0);
+    // same junction up one valley) they share one level where they overlap.
+    // Off the tarmac the land eases toward the level of all the road
+    // nearby, so between two roads, or a hairpin's legs, it slopes evenly from
+    // one to the other. Under a bridge the land is left to the river.
+    if (road.d < 9 + CUT_REACH && !road.bridge) {
+      const beside = smoothstep(ROAD_HALF, 10, road.d), weight = d => 1 - smoothstep(4, 20, d);
+      let level = road.level;
+      if (beside < 1 && road.od < 20) { const own = weight(road.d), other = weight(road.od); level = (level * own + road.olevel * other) / (own + other); }
+      if (beside > 0) level = mix(level, roads.levelAround(x, z), beside);
+      h += (level - h) * (1 - smoothstep(8, 9 + clamp(Math.abs(level - h) * 2.2, 3, CUT_REACH), road.d));
     }
     // Dirt tracks are bumpy: up to 15 cm of rise and fall every 10 m or so.
     if (road.kind === 'dirt' && road.d < ROAD_HALF + 2) h += (noise(x * .1, z * .1, seed + 4400) - .5) * .32 * (1 - smoothstep(ROAD_HALF - 1, ROAD_HALF + 2, road.d));
