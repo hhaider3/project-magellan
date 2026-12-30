@@ -29,8 +29,9 @@ export function lakeRadius(lake, x, z) {
 export function lakeExtent(lake) { return Math.max(lake.rx, lake.rz) * (1 + lake.shape.reduce((sum, [, a]) => sum + a, 0)); }
 
 // baseHeight: the natural land (roads route around the lakes, so lakes never
-// depend on roads); roadAt: lets the shoreline reshaping spare nearby roads.
-export function createLakes(seed, baseHeight, roadAt) {
+// depend on roads); roadAt: lets the shoreline reshaping spare nearby roads;
+// perched: true on canyon walls and mesa tops, where no pond could stand.
+export function createLakes(seed, baseHeight, roadAt, perched = () => false) {
   const ponds = new Map(), seas = new Map();
   function rimLevel(lake) {
     // Keep the water below every natural rim. A basin on a mountainside must
@@ -90,7 +91,7 @@ export function createLakes(seed, baseHeight, roadAt) {
       lo = Math.min(lo, h); hi = Math.max(hi, h);
     }
     let pond = null;
-    if (clear && (starter || (hi - lo < 14 && hash(cx, cz, seed + 1806) < .65))) {
+    if (clear && (starter || (hi - lo < 14 && hash(cx, cz, seed + 1806) < .65 && !perched(x, z)))) {
       pond = { id: `lake:${key}`, x, z, shape: [], rx: starter ? 96 : 100 + hash(cx, cz, seed + 1803) * 28,
         rz: starter ? 108 : 104 + hash(cx, cz, seed + 1804) * 30,
         level: baseHeight(x, z) - 1.5, depth: 8 + hash(cx, cz, seed + 1805) * 4,

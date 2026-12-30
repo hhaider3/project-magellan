@@ -1,18 +1,19 @@
 import { cycleState, stepCycle, cycleCarve, skimWorld, CYCLE_BOOST_SPEED, CYCLE_WATER_GAP } from './cycle-motion.mjs?v=review-1';
 // Shared, deterministic world and vehicle simulation. No browser or renderer required.
-import { createLakes, lakeRadius } from './lakes.mjs?v=review-1';
-import { createRoads, ROAD_HALF, ROAD_CELL } from './roads.mjs?v=regions-1';
-import { createRivers } from './rivers.mjs?v=regions-1';
-import { stepAmphibious } from './amphibious-motion.mjs?v=review-1';
+import { createLakes, lakeRadius } from './lakes.mjs?v=canyons-1';
+import { createRoads, ROAD_HALF, ROAD_CELL } from './roads.mjs?v=canyons-1';
+import { createRivers } from './rivers.mjs?v=canyons-1';
+import { stepAmphibious } from './amphibious-motion.mjs?v=canyons-1';
 import { controlAxis } from './controls.mjs?v=slider-1';
-import { stepFlight, wingStrikes } from './flight-motion.mjs?v=regions-1';
-import { stepCycleFlight, CYCLE_FRAME } from './cycle-flight.mjs?v=regions-1';
+import { stepFlight, wingStrikes } from './flight-motion.mjs?v=canyons-1';
+import { stepCycleFlight, CYCLE_FRAME } from './cycle-flight.mjs?v=canyons-1';
 import { ROADSTER, SUCTION, hoverWorld, overWater, roadsterAcceleration, roadsterDrag, fireThrusters, roadsterState } from './roadster-motion.mjs?v=regions-1';
 import { clamp, mix, smoothstep, hash, random, noise } from './noise.mjs?v=regions-1';
-import { createLandforms, TREELINE } from './landforms.mjs?v=regions-1';
-import { REGIONS, presence, regionsOf, regionHere } from './regions.mjs?v=regions-1';
-import { PROP_TYPES, VARIANT, SAKURA_HEIGHT, propSize } from './prop-types.mjs?v=regions-1';
-import { createPlanting } from './planting.mjs?v=regions-1';
+import { createLandforms, TREELINE } from './landforms.mjs?v=canyons-1';
+import { REGIONS, presence, regionsOf, regionHere } from './regions.mjs?v=canyons-1';
+import { PROP_TYPES, VARIANT, SAKURA_HEIGHT, propSize } from './prop-types.mjs?v=canyons-1';
+import { ARCHES, createRocks, reachOf } from './arches.mjs?v=canyons-1';
+import { createPlanting } from './planting.mjs?v=canyons-1';
 export { clamp, mix, smoothstep, hash, random, noise, VARIANT, SAKURA_HEIGHT };
 export const CHUNK = 96;
 export const GRID = 4;
@@ -43,8 +44,12 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
   let synthwave = false;
   // The natural land, before roads and ramps shape it: lakes sit in it and
   // roads are routed over it (roads.mjs), so neither depends on the other.
-  const natural = (x, z) => land.sample(x, z, 1).height;
-  const lakes = createLakes(seed, natural, (x, z) => roadAt(x, z));
+  let sampled = { x: NaN, z: NaN, wall: 0 };
+  const natural = (x, z) => { const { height, wall } = land.sample(x, z, 1); sampled = { x, z, wall }; return height; };
+  // How much a point is canyon wall or the plateau above it (landforms.mjs).
+  // (Roads ask just after the height there, so it's nearly always at hand.)
+  const wallAt = (x, z) => { if (sampled.x !== x || sampled.z !== z) natural(x, z); return sampled.wall; };
+  const lakes = createLakes(seed, natural, (x, z) => roadAt(x, z), (x, z) => wallAt(x, z) > .3);
   const wet = (x, z) => { const lake = lakes.lakeAt(x, z); return Boolean(lake && lakeRadius(lake, x, z) < 1.1); };
   // Where a country road is a dirt track. Roads are routed before the finished
   // land is known, so this goes by the regions' places alone.
@@ -55,7 +60,7 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
   // Rivers feed the seas (rivers.mjs); roads cross them where they are narrow.
   const rivers = createRivers({ seed, ground: natural, wet, seasNear: lakes.seasNear, mountainAt: land.mountainAt });
   const riverCost = (x, z) => { const r = rivers.riverAt(x, z); return r && r.d < r.width / 2 + 12 ? 6 : 0; };
-  const roads = createRoads({ seed, ground: natural, mountainAt: land.mountainAt, wildAt, wet, riverCost, riverAt: rivers.riverAt, prepareRivers: rivers.prepare });
+  const roads = createRoads({ seed, ground: natural, mountainAt: land.mountainAt, wallAt, wildAt, wet, riverCost, riverAt: rivers.riverAt, prepareRivers: rivers.prepare });
   const roadAt = roads.roadAt;
   // The first road runs north from the start; the first ramps stand beside it.
   const starterRoad = roads.edgesFrom(0, 0).find(e => e.id === '0,0>0,1');
@@ -211,6 +216,9 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
     });
   }
   const CUT_REACH = 50; // m: the widest a cutting or embankment spreads past the shoulder
+  // Through standing rock (regions with cuts) a cutting's walls stay steep.
+  const steepCuts = regions.filter(region => region.cuts !== null);
+  const cutReach = (x, z) => steepCuts.reduce((reach, region) => mix(reach, region.cuts, land.regionMask(region.id, x, z)), CUT_REACH);
   function baseHeight(x, z, road = roadAt(x, z)) {
     // Plains, hills, mountain ranges, dunes and mesas (landforms.mjs); the
     // small rollers calm down under roads.
@@ -227,7 +235,8 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
       let level = road.level;
       if (beside < 1 && road.od < 20) { const own = weight(road.d), other = weight(road.od); level = (level * own + road.olevel * other) / (own + other); }
       if (beside > 0) level = mix(level, roads.levelAround(x, z), beside);
-      h += (level - h) * (1 - smoothstep(8, 9 + clamp(Math.abs(level - h) * 2.2, 3, CUT_REACH), road.d));
+      const reach = h > level && steepCuts.length ? cutReach(x, z) : CUT_REACH;
+      h += (level - h) * (1 - smoothstep(8, 9 + clamp(Math.abs(level - h) * 2.2, 3, reach), road.d));
     }
     // Dirt tracks are bumpy: up to 15 cm of rise and fall every 10 m or so.
     if (road.kind === 'dirt' && road.d < ROAD_HALF + 2) h += (noise(x * .1, z * .1, seed + 4400) - .5) * .32 * (1 - smoothstep(ROAD_HALF - 1, ROAD_HALF + 2, road.d));
@@ -295,20 +304,17 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
   }
   // Chunk boundaries revisit most of the same terrain samples. Retain those
   // heights so a faster car doesn't rebuild the whole horizon every 96 m.
-  // Eviction is bounded; cache contents never affect procedural generation.
-  // Once full, each new sample evicts the oldest, kept in a ring of keys so
-  // finding it costs nothing (asking the Map for its first key would skip
-  // every deleted entry still at its front). Dropping 16,000 at once cost a
-  // frame up to a millisecond every 16,000 samples.
-  const HEIGHT_CACHE = 120000, heightCache = new Map(), heightOrder = new Array(HEIGHT_CACHE);
-  let heightNext = 0;
+  // Cache contents never affect procedural generation. Kept by place, in flat
+  // arrays: each spot has its slot (2 km of the 4 m grid each way before they
+  // come round again) and takes it over from whatever was there, so a lookup
+  // builds no key and nothing is ever swept out.
+  const HEIGHT_SLOTS = 1 << 18, slotX = new Int32Array(HEIGHT_SLOTS).fill(0x7fffffff), slotZ = new Int32Array(HEIGHT_SLOTS), slotHeight = new Float64Array(HEIGHT_SLOTS);
   function height(x, z) {
     if (!Number.isInteger(x) || !Number.isInteger(z)) return computeHeight(x, z);
-    const key = `${x},${z}`;
-    if (heightCache.has(key)) return heightCache.get(key);
+    const slot = (x >> 2 & 511) | (z >> 2 & 511) << 9;
+    if (slotX[slot] === x && slotZ[slot] === z) return slotHeight[slot];
     const h = computeHeight(x, z);
-    if (heightCache.size >= HEIGHT_CACHE) heightCache.delete(heightOrder[heightNext]);
-    heightCache.set(key, h); heightOrder[heightNext] = key; heightNext = (heightNext + 1) % HEIGHT_CACHE;
+    slotX[slot] = x; slotZ[slot] = z; slotHeight[slot] = h;
     return h;
   }
   // Exactly the same triangles as the rendered 4 m terrain grid. This avoids
@@ -438,10 +444,12 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
   function props(cx, cz) {
     const rng = random((hash(cx, cz, seed + 101) * 4294967296) >>> 0), list = [];
     const tries = planting.triesFor(cx * CHUNK, cz * CHUNK, CHUNK);
+    const stones = rocksIn(cx * CHUNK - 40, cz * CHUNK - 40, (cx + 1) * CHUNK + 40, (cz + 1) * CHUNK + 40).map(rock => ({ ...rock, reach: reachOf(rock) }));
     for (let i = 0; i < tries; i++) {
       const x = cx * CHUNK + 9 + rng() * (CHUNK - 18), z = cz * CHUNK + 9 + rng() * (CHUNK - 18);
       const chance = rng(), size = .8 + rng() * .65, turn = rng() * Math.PI * 2;
       if (Math.hypot(x, z) < 24 || roadAt(x, z).d < 12 || waterAt(x, z) || iceAt(x, z) || reserved(x, z)) continue;
+      if (stones.some(rock => Math.hypot(rock.x - x, rock.z - z) < rock.reach + 2)) continue;
       const g = gradient(x, z), slope = Math.hypot(g.x, g.z), y = surface(x, z);
       const near = (metres, only) => list.some(p => (!only || only(p)) && Math.hypot(p.x - x, p.z - z) < metres);
       const grown = planting.growAt(i, { x, z, y, slope, chance, here: planting.presences(x, z), near });
@@ -468,9 +476,33 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
     }
     return list.filter(p => !p.empty && !brokenProps.has(p.id));
   }
+  // The natural arches and towers of rock whose middles are in a rectangle
+  // (arches.mjs), in the regions that have them.
+  const rocky = regions.filter(region => region.arches);
+  const rocks = rocky.length ? createRocks({ seed, here: (x, z) => rocky.reduce((most, region) => Math.max(most, regionAt(region.id, x, z)), 0), world: { surface, roadAt, waterAt, reserved, featuresNear }, roads, roadHalf: ROAD_HALF, openStart: OPEN_START }) : null;
+  const rocksIn = (x0, z0, x1, z1) => rocks ? rocks.inside(x0, z0, x1, z1) : [];
+  // On a road 130 m short of the nearest arch over one, or level with the
+  // nearest arch beside one, within 900 m; null if there's none.
+  function beforeArch({ x, z }, region) {
+    const near = rocks.near(x, z, 900).filter(rock => ARCHES.includes(rock.form)).map(rock => ({ rock, d: Math.hypot(rock.x - x, rock.z - z) - (rock.form === 'gate' ? 1000 : 0) })).sort((a, b) => a.d - b.d);
+    for (const { rock } of near) {
+      const beside = roads.nearestRoad(rock.x, rock.z, 90), e = beside && roads.roadsNear(beside.x, beside.z, 20, true).find(({ id }) => id === beside.id);
+      if (!e) continue;
+      let s = 0, best = Infinity;
+      for (let t = 0; t <= e.length; t += 4) { const p = roads.along(e, t), d = Math.hypot(p.x - rock.x, p.z - rock.z); if (d < best) { best = d; s = t; } }
+      for (const way of [1, -1]) {
+        const from = s - way * 130;
+        if (from < 30 || from > e.length - 30) continue;
+        const p = roads.along(e, from), here = roadAt(p.x, p.z);
+        if (!here.bridge && !waterAt(p.x, p.z) && !iceAt(p.x, p.z) && regionHere(world, p.x, p.z).id === region.id) return { x: p.x, z: p.z, heading: way > 0 ? p.heading : p.heading + Math.PI };
+      }
+    }
+    return null;
+  }
   // Where a drive in this region starts (?region= links): on the nearest road
   // to its nearest broad part (well inside it, if it's one the climate
   // places), or on open ground there if no road is near.
+  // In arch country, facing one: under a gate's road if there's one nearby.
   // Null if there's none of it within reach (m). Searched by the bare land,
   // before any road is worked out: the roads of 12 km all round would take
   // many seconds.
@@ -490,7 +522,7 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
         if (broad && ![[broad, 0], [-broad, 0], [0, broad], [0, -broad]].every(([dx, dz]) => inside(x + dx, z + dz))) continue;
         if (tried.some(t => Math.hypot(t.x - x, t.z - z) < 500)) continue;
         const road = roads.nearestRoad(x, z, 250);
-        if (road && regionHere(world, road.x, road.z).id === region.id && !roadAt(road.x, road.z).bridge && !waterAt(road.x, road.z) && !iceAt(road.x, road.z)) return { x: road.x, z: road.z, heading: road.heading };
+        if (road && regionHere(world, road.x, road.z).id === region.id && !roadAt(road.x, road.z).bridge && !waterAt(road.x, road.z) && !iceAt(road.x, road.z)) return region.arches && beforeArch(road, region) || { x: road.x, z: road.z, heading: road.heading };
         const slope = gradient(x, z);
         if (!fallback && regionHere(world, x, z).id === region.id && !waterAt(x, z) && !iceAt(x, z) && Math.hypot(slope.x, slope.z) < .35) fallback = { x, z, heading: 0 };
         tried.push({ x, z });
@@ -501,7 +533,7 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
     }
     return fallback;
   }
-  const world = { seed, regions, regionAt, startIn, height, surface, groundSurface, gradient, hollow, footOfSlope, mountainAt, woodlandAt, blossomAt, shoreAt, desertAt, frostAt, roadAt, roadsNear: roads.roadsNear, prepareRoads, prepareAt, riversNear: rivers.riversNear, riverAt: rivers.riverAt, roadMap: roads.roadMap, alongRoad: roads.along, junctionAt: roads.junctionAt, roadEnds: roads.endsOf, startHeading: starterRoad ? roads.along(starterRoad, 0).heading : 0, props, featuresNear, rampLift, rampAt, reserved, starterRamp, twistRamp, waterAt, iceAt, frozen, lakeAt: lakes.lakeAt, lakesNear: lakes.near, seasNear: lakes.seasNear, starterLake: lakes.starter, starterSea: lakes.starterSea, brokenProps, breakProp, drainBreakEvents: () => breakEvents.splice(0), wind: { x: 0, z: 0, turbulence: 0 }, setSynthwave: on => { synthwave = on; }, isSynthwave: () => synthwave };
+  const world = { seed, regions, regionAt, startIn, rocksIn, height, surface, groundSurface, gradient, hollow, footOfSlope, mountainAt, woodlandAt, blossomAt, shoreAt, desertAt, frostAt, roadAt, roadsNear: roads.roadsNear, prepareRoads, prepareAt, riversNear: rivers.riversNear, riverAt: rivers.riverAt, roadMap: roads.roadMap, alongRoad: roads.along, junctionAt: roads.junctionAt, roadEnds: roads.endsOf, startHeading: starterRoad ? roads.along(starterRoad, 0).heading : 0, props, featuresNear, rampLift, rampAt, reserved, starterRamp, twistRamp, waterAt, iceAt, frozen, lakeAt: lakes.lakeAt, lakesNear: lakes.near, seasNear: lakes.seasNear, starterLake: lakes.starter, starterSea: lakes.starterSea, brokenProps, breakProp, drainBreakEvents: () => breakEvents.splice(0), wind: { x: 0, z: 0, turbulence: 0 }, setSynthwave: on => { synthwave = on; }, isSynthwave: () => synthwave };
   const planting = createPlanting(world, seed);
   return world;
 }

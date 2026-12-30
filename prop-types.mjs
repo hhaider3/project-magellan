@@ -11,7 +11,8 @@
 //
 // models    the everyday ones first: a prop with no variant is one of the
 //           first `everyday` of them (all, if unset), picked by its place.
-//           A model may have its own radius, height or far shape.
+//           A model may have its own radius, height or far shape, or be
+//           another's (`of`) in a color of its own, needing no file.
 // scale     how many times the prop's rolled size the model is drawn at
 // radius    what a car hits, and height, both × the rolled size (m)
 // low       a height that doesn't grow with size (m)
@@ -46,8 +47,8 @@ export const PROP_TYPES = {
     debris: { count: 12, color: '#63824b', tall: 2.4 },
   },
   rock: {
-    models: [{ name: 'Rock_Granite', as: 'granite' }, { name: 'Rock_Shale', as: 'shale' }],
-    radius: 0, height: .65, bump: .55, footprint: [.9, .18], far: 'rock', shade: [.6, .35],
+    models: [{ name: 'Rock_Granite', as: 'granite' }, { name: 'Rock_Shale', as: 'shale' }, { name: 'Rock_Redstone', as: 'redstone', of: 'Rock_Shale', color: '#b9683f' }],
+    everyday: 2, radius: 0, height: .65, bump: .55, footprint: [.9, .18], far: 'rock', shade: [.6, .35],
     breaks: 18, sound: 'rock', dip: .25, wing: { reach: .55, scrub: .95, yaw: .1, roll: .14 },
     debris: STONE_PIECES,
   },

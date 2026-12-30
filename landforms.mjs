@@ -7,7 +7,7 @@
 // flat plains, rising through hills to mountains near 1. Ranges follow long,
 // warped belts, so they read as chains of peaks rather than round blobs.
 import { noise, fbm, rotate, smoothstep, clamp, mix } from './noise.mjs?v=regions-1';
-import { REGIONS, SNOW_LINE, TREELINE } from './regions.mjs?v=regions-1';
+import { REGIONS, SNOW_LINE, TREELINE } from './regions.mjs?v=canyons-1';
 export { SNOW_LINE, TREELINE };
 
 // Ridged multifractal, 0–1: sharp crests, and each octave's detail weighted by
@@ -63,14 +63,19 @@ export function createLandforms(seed, regions = REGIONS) {
   // leave. The last point's are kept, as it's asked about each region in turn.
   const placed = regions.filter(region => region.place), order = new Map(placed.map((region, i) => [region.id, i]));
   const shares = new Float64Array(placed.length), shaped = placed.map((region, i) => ({ region, i })).filter(({ region }) => region.shape || Object.keys(region.relief).some(key => region.relief[key] !== PLAIN[key]));
+  const elsewhere = new Float64Array(placed.length);
   let sharesX = NaN, sharesZ = NaN;
   function sharesAt(x, z) {
     if (x === sharesX && z === sharesZ) return shares;
-    const climate = climateAt(x, z);
-    let left = 1;
-    for (let i = 0; i < placed.length; i++) { shares[i] = placed[i].place(climate) * left; left -= shares[i]; }
-    sharesX = x; sharesZ = z;
+    shareOut(x, z, shares); sharesX = x; sharesZ = z;
     return shares;
+  }
+  // (Some keep away from the start: startsBeyond.)
+  function shareOut(x, z, into) {
+    const climate = climateAt(x, z), out = Math.hypot(x, z);
+    let left = 1;
+    for (let i = 0; i < placed.length; i++) { const { startsBeyond: far } = placed[i]; into[i] = placed[i].place(climate) * (far ? smoothstep(far * .45, far, out) : 1) * left; left -= into[i]; }
+    return into;
   }
   const regionMask = (id, x, z) => order.has(id) ? sharesAt(x, z)[order.get(id)] : 0;
   // Everything about the land at a point. offroad (0 on a road, 1 away from
@@ -97,11 +102,16 @@ export function createLandforms(seed, regions = REGIONS) {
       const high = smoothstep(.12, .45, crest) * mountain;
       if (high > 0) h += (ridged(x / 95 + wx * 4, z / 95 + wz * 4, seed + 424, 2) - .32) * 16 * high;
     }
+    let wall = 0;
     for (const { region, i } of shaped) {
       const share = here[i] * (1 - mountain);
-      if (region.shape && share > .01) h = region.shape(h, { x, z, seed, share, hills, offroad });
+      if (!region.shape || share <= .01) continue;
+      const site = { x, z, seed, share, hills, offroad, wall: 0, shareAt: (px, pz) => shareOut(px, pz, elsewhere)[i] * (1 - mountainOf(landType(px, pz))) };
+      h = region.shape(h, site); wall = Math.max(wall, site.wall);
     }
-    return { height: h, type, mountain, hills };
+    // wall: how much this is ground roads keep off, 0-1: canyon walls and the
+    // plateaus above them.
+    return { height: h, type, mountain, hills, wall };
   }
   return { sample, landType, climateAt, regionMask, mountainAt: (x, z) => mountainOf(landType(x, z)), hillsAt: (x, z) => hillsOf(landType(x, z)) };
 }

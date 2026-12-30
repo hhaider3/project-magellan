@@ -1,12 +1,13 @@
-import { createWorld, CHUNK, GRID } from './world.mjs?v=regions-1';
-import { createTerrain, ULTRA_GRID } from './terrain.mjs?v=regions-1';
-import { FAR_TYPES } from './prop-types.mjs?v=regions-1';
-import { buildGrass } from './grass-data.mjs?v=regions-1';
-import { buildWaterData, buildDistantWater, buildRiverWater } from './water-data.mjs?v=review-1';
+import { createWorld, CHUNK, GRID } from './world.mjs?v=canyons-1';
+import { createTerrain, FAR_GRID, ULTRA_GRID } from './terrain.mjs?v=canyons-1';
+import { FAR_TYPES } from './prop-types.mjs?v=canyons-1';
+import { buildGrass } from './grass-data.mjs?v=canyons-1';
+import { buildWaterData, buildDistantWater, buildRiverWater } from './water-data.mjs?v=canyons-1';
 import { buildBridges } from './bridge-data.mjs?v=classes-2';
-import { buildRoadside } from './roadside-data.mjs?v=regions-1';
+import { buildRoadside } from './roadside-data.mjs?v=canyons-1';
 import { loadRoadsideModels } from './roadside-models.mjs?v=field-1';
-import { FAR_SIZE, ULTRA_SIZE } from './streaming-layout.mjs?v=regions-1';
+import { buildRocks, rockObstacles } from './arches.mjs?v=canyons-1';
+import { FAR_SIZE, ULTRA_SIZE } from './streaming-layout.mjs?v=canyons-1';
 let world, terrain;
 // The roadside's models (roadside-models.mjs), fetched lazily only by the
 // worker lane that builds near chunks (Worker 1 handles far/horizon/water and
@@ -34,7 +35,7 @@ self.onmessage = async ({ data: job }) => {
     }
     const size = job.kind === 'near' ? CHUNK : job.kind === 'ultra' ? ULTRA_SIZE : FAR_SIZE;
     const wx = job.cx * size, wz = job.cz * size;
-    const ground = terrain.build(wx, wz, size, job.kind === 'near' ? GRID : job.kind === 'ultra' ? ULTRA_GRID : 24);
+    const ground = terrain.build(wx, wz, size, job.kind === 'near' ? GRID : job.kind === 'ultra' ? ULTRA_GRID : FAR_GRID);
     // The tile's road maps, for the ground shader to paint its roads from
     // (classes, solid lines, dips, junctions), and its river water (near
     // chunks and far tiles).
@@ -42,9 +43,16 @@ self.onmessage = async ({ data: job }) => {
     const result = { ...job, ground, roadMap: maps.map, roadInfo: maps.info };
     if (job.kind !== 'ultra') result.river = buildRiverWater(world, terrain, wx, wz, size, job.kind === 'near' ? 0 : 1, job.kind === 'near' ? 1 : 3);
     if (job.kind === 'near') result.bridges = buildBridges(world, wx, wz, size);
+    // Natural arches and towers of rock: what is drawn of them, and (near) what is solid.
+    if (job.kind !== 'ultra') {
+      const rocks = world.rocksIn(wx, wz, wx + size, wz + size);
+      result.rocks = buildRocks(rocks, terrain, wx, wz, job.kind === 'near'); result.rocksAt = rocks.map(({ x, z, form }) => ({ x, z, form }));
+      if (job.kind === 'near') result.rockObstacles = rockObstacles(rocks);
+    }
     if (job.kind === 'near') {
       if (!job.synthwave) result.grass = buildGrass(world, job.cx, job.cz, ground); // synthwave's grid lies bare
-      result.props = world.props(job.cx, job.cz);
+      // (settle: how far each prop's ground moves as it turns into the far tier's.)
+      result.props = world.props(job.cx, job.cz).map(p => ({ ...p, settle: terrain.coarseHeight(p.x, p.z) - world.surface(p.x, p.z) }));
       result.features = world.featuresNear(wx + CHUNK / 2, wz + CHUNK / 2, 100).filter(f => Math.floor(f.x / CHUNK) === job.cx && Math.floor(f.z / CHUNK) === job.cz);
       // Marker posts, guardrails, chevrons and signs (roadside-data.mjs).
       result.roadside = buildRoadside(world, terrain, job.cx, job.cz, models);
@@ -65,6 +73,6 @@ self.onmessage = async ({ data: job }) => {
       result.trees = trees;
     }
     result.workMs = performance.now() - start;
-    self.postMessage(result, [...Object.values(ground), ...Object.values(result.grass || {}), ...Object.values(result.river || {}), ...Object.values(result.bridges || {}), ...Object.values(result.roadside?.mesh || {}), ...Object.values(result.roadside?.signs || {}).filter(v => ArrayBuffer.isView(v)), result.roadMap, result.roadInfo].map(array => array.buffer));
+    self.postMessage(result, [...Object.values(ground), ...Object.values(result.grass || {}), ...Object.values(result.river || {}), ...Object.values(result.bridges || {}), ...Object.values(result.rocks || {}), ...Object.values(result.roadside?.mesh || {}), ...Object.values(result.roadside?.signs || {}).filter(v => ArrayBuffer.isView(v)), result.roadMap, result.roadInfo].map(array => array.buffer));
   } catch (error) { self.postMessage({ id: job.id, generation: job.generation, error: error.message }); }
 };

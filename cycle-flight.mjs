@@ -15,7 +15,7 @@
 // speed doing it, and no sharp stall, only more and more drag.
 // Deterministic fixed steps, shared by the game and the tests.
 import { rotate, attitudeFromEuler, setAttitude, qMul, qAxis, airDensity, airMotion, groundEffect, flightAxes, simpleAxes, climbOutAngle,
-  FLIGHT_TRANSFORM_SECONDS, SAFE_ALTITUDE, TAKEOFF_GRACE } from './flight-motion.mjs?v=regions-1';
+  FLIGHT_TRANSFORM_SECONDS, SAFE_ALTITUDE, TAKEOFF_GRACE } from './flight-motion.mjs?v=canyons-1';
 import { stepCycle, CYCLE_MAX_LEAN } from './cycle-motion.mjs?v=review-1';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

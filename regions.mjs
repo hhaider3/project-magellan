@@ -17,7 +17,8 @@
 // on each. Regions earlier in the table come first: a later one only gets
 // what they leave, so no region has to know about the others.
 import { fbm, mix, noise, smoothstep } from './noise.mjs?v=regions-1';
-import { PROP_TYPES, VARIANT } from './prop-types.mjs?v=regions-1';
+import { canyonLand } from './canyons.mjs?v=canyons-1';
+import { PROP_TYPES, VARIANT } from './prop-types.mjs?v=canyons-1';
 
 // Snow lies above SNOW_LINE (metres above sea level), on the upper third of
 // the peaks, and trees give way to alpine meadow and rock around TREELINE.
@@ -30,6 +31,10 @@ export function slot({ cold, dry }, soft = .02) {
   return climate => within(cold, climate.cold) * within(dry, climate.dry);
 }
 
+// How much of a desert the climate makes: drier ground, the easier the hotter
+// it is, and none in the cold. The Sandlands lie above about .56 of it.
+const aridity = ({ cold, dry }) => dry + (.32 * (1 - smoothstep(.29, .41, cold)) - .45 * smoothstep(.41, .56, cold));
+
 // What an entry gets if it doesn't say.
 const defaults = {
   // Other words a ?region= link finds it by (its id and name always do).
@@ -40,13 +45,17 @@ const defaults = {
   lowland: [150, 200],
   // The land's own shape: how tall its swells are (m), and how much of the
   // hills and small rollers it keeps; shape(height, site) then changes it.
+  // (One that sets site.wall, 0-1, keeps roads off the ground where it does.)
   relief: { swell: 7, hills: 1, rollers: 1 }, shape: null,
   // The ground: null leaves it grass. `color` and what it `is` made of (grass,
   // sand, snow, rock: shares that add up to 1; roads, verges and the ground's
   // fine texture go by it, never by its colour). style: 'patches' breaks up
   // at the edges into tongues and islands, 'drifts' lies over everything as
   // snow does, 'tint' colours the grass. rock: its bare rock, light and dark.
-  // hollows: how much of the usual shade its hollows get.
+  // spread: how much sooner than usual its patches run together (1: they
+  // still leave grass at three quarters of the way in).
+  // hollows: how much of the usual shade its hollows get. beds: true for rock
+  // in level beds of many colours (strata.mjs) on its steep faces.
   ground: null,
   // Grass blades stop above this much of it (until), or thin out over a range
   // of it (over); null: as its ground does (none where it isn't grass).
@@ -72,6 +81,13 @@ const defaults = {
   light: '#747552', bank: null,
   // The dust off its dirt tracks (null: earth), or none above noDust of it.
   dust: null, noDust: null,
+  // How far the walls of a road's cutting reach past its shoulders at most (m;
+  // null: as elsewhere, a broad slope). Low for rock that stands steep.
+  cuts: null,
+  // arches: true where natural arches and towers of rock stand (arches.mjs).
+  arches: false,
+  // How far from a world's start it keeps (m), so drives begin in open country.
+  startsBeyond: 0,
   // Tyres off the road sound as on sand above this much of it.
   sandy: null,
   // How slippery its ground is, of packed snow's slip (snowy regions: synthwave
@@ -110,7 +126,7 @@ const table = [
     // Broad, warped dry regions: commoner in the hot half of the climate, and
     // fading out well before the cold.
     id: 'desert', name: 'THE SANDLANDS', also: ['sand', 'dunes'], field: 'desertAt',
-    place: ({ cold, dry }) => smoothstep(.5, .62, dry + (.32 * (1 - smoothstep(.29, .41, cold)) - .45 * smoothstep(.41, .56, cold))),
+    place: climate => smoothstep(.5, .62, aridity(climate)),
     relief: { swell: 4, hills: .5, rollers: 0 },
     shape(h, { x, z, seed, share, hills, offroad }) {
       // Dunes: long ridges across a slowly turning wind, gentle to windward
@@ -135,6 +151,24 @@ const table = [
     weather: { falls: 'rain', chance: .03, cloudy: .1, storm: 'sandstorm' },
     light: '#a68a62', bank: '#a08660', dust: [.74, .64, .46], sandy: 0,
     map: { hue: 40, sat: 38, lift: 13 },
+  },
+  {
+    // High, dry country of red rock: canyons, mesas and buttes (canyons.mjs),
+    // with natural arches here and there (arches.mjs). On the chart they lie
+    // between the desert and the greener country: temperate, and drier than
+    // most. Their borders are broad, for the plateaus to wear away across.
+    id: 'canyons', name: 'THE CANYONS', also: ['canyon', 'arches', 'arch', 'mesa', 'buttes', 'redrock'],
+    place: ({ cold, dry }) => smoothstep(.3, .4, cold) * (1 - smoothstep(.57, .65, cold)) * smoothstep(.43, .53, dry) * (1 - smoothstep(.56, .68, aridity({ cold, dry }))),
+    relief: { swell: 3, hills: .25, rollers: .35 }, shape: canyonLand,
+    ground: { style: 'patches', color: '#c2744a', spread: 1.75, is: { sand: .8, rock: .2 }, rock: ['#c4703f', '#8a4229'], hollows: .4, beds: true },
+    stone: { outcrop: 'sandstone', boulder: 'sandstone', rock: 'redstone' },
+    plants: { from: .5, stones: .2, list: [
+      { under: .52, type: 'bush', variant: 'desert', height: .9 }, { under: .74, type: 'bush', variant: 'juniper', height: .7 }, { under: .8, type: 'tree', variant: 'dead' }, { under: 1, type: 'rock', scale: .8, height: .5 },
+    ] },
+    fringe: { deadTrees: .3, bush: ['desert', .35], cherries: .05 },
+    weather: { falls: 'rain', chance: .08, cloudy: .2 },
+    light: '#a5684a', bank: '#a3664a', dust: [.74, .47, .32], sandy: .3, dirtRoads: .82, cuts: 11, arches: true, startsBeyond: 1200,
+    map: { hue: 18, sat: 42, lift: 9 },
   },
   // ——— New regions go here: they take their slot from the woods and meadows. ———
   {
@@ -180,7 +214,7 @@ export function defineRegions(entries) {
       const { is, style = 'patches' } = region.ground, made = MAKEUP.reduce((sum, kind) => sum + (is?.[kind] ?? 0), 0);
       if (!['patches', 'drifts', 'tint'].includes(style)) wrong(`${style} isn’t a way to lay ground`);
       if (Math.abs(made - 1) > 1e-6 || Object.keys(is).some(kind => !MAKEUP.includes(kind))) wrong(`its ground must be made of ${MAKEUP.join(', ')}, adding up to 1`);
-      region.ground = { hollows: 1, over: [.2, .8], by: 1, ...region.ground, style };
+      region.ground = { hollows: 1, over: [.2, .8], by: 1, spread: 1, ...region.ground, style };
       // (Grass stops where such ground can first show: terrain.mjs.)
       if (!region.grass && style !== 'tint' && !(is.grass >= .5)) region.grass = { until: style === 'drifts' ? .3 : .12 };
     }

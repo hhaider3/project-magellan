@@ -1,8 +1,8 @@
 // Arcade flight for the transforming ATLAS: deterministic fixed-step motion
 // shared by the game and the tests, with no renderer required.
-import { waterWave } from './lakes.mjs?v=review-1';
+import { waterWave } from './lakes.mjs?v=canyons-1';
 import { controlAxis } from './controls.mjs?v=slider-1';
-import { PROP_TYPES } from './prop-types.mjs?v=regions-1';
+import { PROP_TYPES } from './prop-types.mjs?v=canyons-1';
 export const FLIGHT_TRANSFORM_SECONDS = 1.6;
 export const TAKEOFF_SPEED = 32; // m/s, 115 km/h: the propeller lifts it off here
 export const STALL_SPEED = 26; // m/s; level flight is impossible below this
@@ -518,7 +518,7 @@ export function stepFlight(car, input, world, dt, groundAt) {
 // through the usual breakage events. The struck wing is dragged back: the
 // plane yaws toward that side, drops that wing and loses speed, more for a
 // strike near the tip and for heavier objects (each type's wing entry in
-// prop-types.mjs). An unbroken boulder shoves the
+// prop-types.mjs, or its own: an arch's stone never breaks). An unbroken boulder shoves the
 // plane away. Returns the number of strikes this step.
 function worldPoint(car, q, p, pivot) {
   const r = rotate(q, [p[0], p[1] - pivot, p[2]]);
@@ -533,7 +533,7 @@ export function wingStrikes(car, obstacles, world, frame = ATLAS_FRAME) {
     const root = worldPoint(car, q, wingAt(side * frame.root), frame.pivot), tip = worldPoint(car, q, wingAt(side * span), frame.pivot);
     const dx = tip[0] - root[0], dz = tip[2] - root[2], length2 = dx * dx + dz * dz || 1e-9;
     for (const o of obstacles) {
-      const wing = PROP_TYPES[o.type]?.wing, reach = (wing?.reach ?? 0) * (o.size || 1);
+      const wing = o.wing ?? PROP_TYPES[o.type]?.wing, reach = (wing?.reach ?? 0) * (o.size || 1);
       if (!reach || world.brokenProps?.has(o.id)) continue;
       const t = clamp(((o.x - root[0]) * dx + (o.z - root[2]) * dz) / length2, 0, 1);
       const px = root[0] + dx * t, pz = root[2] + dz * t, py = root[1] + (tip[1] - root[1]) * t;
@@ -542,7 +542,7 @@ export function wingStrikes(car, obstacles, world, frame = ATLAS_FRAME) {
       const gap = Math.hypot(px - o.x, pz - o.z);
       if (gap > canopy || py < o.y - .3 || py > o.y + o.h) continue;
       const speed = Math.hypot(car.vx, car.vy, car.vz), heavy = Boolean(wing.heavy);
-      const broke = speed >= (heavy ? 26 : 12) && Boolean(world.breakProp);
+      const broke = !wing.solid && speed >= (heavy ? 26 : 12) && Boolean(world.breakProp);
       if (broke) world.breakProp(o, car.vx, car.vz);
       const lever = (frame.root + t * (span - frame.root)) / span; // 0 at the body, 1 at the tip
       const scrub = broke ? wing.scrub : Math.min(wing.scrub, .7);

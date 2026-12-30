@@ -32,7 +32,8 @@ const JUNCTION_KINK = .82;   // two roads meeting straighter than about 145° ju
 export const ROAD_REACH = 80; // roadAt is exact within this distance of a road
 export const ROAD_MAP = 128;  // road map texels per terrain tile side
 
-// ground(x, z): the natural land height; mountainAt(x, z): 0–1;
+// ground(x, z): the natural land height; mountainAt(x, z): 0–1; wallAt(x, z):
+// 0–1, canyon walls and the ground above them, which roads go round;
 // wet(x, z): true over lakes and seas; riverCost(x, z): extra cost near a
 // river, so roads cross rivers where they are narrow rather than follow them.
 // Every step a route may take on the lattice: each direction (dx, dz) with
@@ -41,7 +42,7 @@ const gcd = (a, b) => b ? gcd(b, a % b) : a;
 const MOVES = [];
 for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) if ((dx || dz) && gcd(Math.abs(dx), Math.abs(dz)) === 1) MOVES.push([dx, dz]);
 
-export function createRoads({ seed, ground, mountainAt, wildAt = () => false, wet, riverCost = () => 0, riverAt = () => null, prepareRivers = () => true }) {
+export function createRoads({ seed, ground, mountainAt, wallAt = () => 0, wildAt = () => false, wet, riverCost = () => 0, riverAt = () => null, prepareRivers = () => true }) {
   const nodes = new Map(), edges = new Map(), building = new Map(), buckets = new Map();
   const bounded = (map, limit) => { if (map.size > limit) map.delete(map.keys().next().value); };
 
@@ -59,7 +60,7 @@ export function createRoads({ seed, ground, mountainAt, wildAt = () => false, we
       const x = i === 0 && Math.abs(j) === 1 ? (u - .5) * 120 : (i + .2 + .6 * u) * ROAD_CELL;
       const z = (j + .2 + .6 * v) * ROAD_CELL;
       const slope = (Math.abs(ground(x + 24, z) - ground(x - 24, z)) + Math.abs(ground(x, z + 24) - ground(x, z - 24))) / 48;
-      const score = mountainAt(x, z) + slope * 6 + (wet(x, z) ? 100 : 0);
+      const score = mountainAt(x, z) + slope * 6 + (wet(x, z) ? 100 : 0) + wallAt(x, z) * 2;
       if (!best || score < best.score) best = { x, z, score };
     }
     const node = best.score < 3 ? { id: key, i, j, x: best.x, z: best.z, y: ground(best.x, best.z) } : null;
@@ -83,7 +84,7 @@ export function createRoads({ seed, ground, mountainAt, wildAt = () => false, we
     const at = k => {
       if (Number.isNaN(heights[k])) {
         const x = x0 + (k % nx) * LATTICE, z = z0 + Math.floor(k / nx) * LATTICE;
-        heights[k] = ground(x, z); penalty[k] = wet(x, z) ? 400 : 1 + .8 * mountainAt(x, z) + riverCost(x, z);
+        heights[k] = ground(x, z); penalty[k] = (wet(x, z) ? 400 : 1 + .8 * mountainAt(x, z) + riverCost(x, z)) + wallAt(x, z) * 3;
       }
       return k;
     };
@@ -349,11 +350,19 @@ export function createRoads({ seed, ground, mountainAt, wildAt = () => false, we
       // every road gives way where it meets the ring, round a grass island.
       if (arms.length >= 4 && hash(i, j, seed + 1590) < .2) {
         result.ring = RING;
-        for (const arm of arms) { arm.main = false; arm.ring = true; arm.setback = Math.max(arm.setback, RING + ROAD_HALF + arm.e.extra + 2); arm.island = { x: node.x, z: node.z, r: RING - ROAD_HALF - .3 }; }
+        for (const arm of arms) { arm.main = false; arm.ring = true; arm.setback = Math.max(arm.setback, RING + ROAD_HALF + arm.e.extra + 2); arm.island = { x: node.x, z: node.z, r: RING - ROAD_HALF - .3 };
+          // (A road that curves in is still beside the ring at that length.)
+          while (arm.setback < 45 && !offRing(arm, node)) arm.setback++;
+        }
       }
     }
     bounded(junctions, 4000); junctions.set(id, result);
     return result;
+  }
+  // Whether an arm's stop line, right across the road, is clear of the ring.
+  function offRing(arm, node) {
+    const p = along(arm.e, arm.start ? arm.setback : arm.e.length - arm.setback), w = 4.3 + arm.e.extra, cx = Math.cos(p.heading) * w, cz = -Math.sin(p.heading) * w;
+    return [0, 1, -1].every(side => Math.hypot(p.x + cx * side - node.x, p.z + cz * side - node.z) > RING + ROAD_HALF + .2);
   }
   // Distance from a point to the first 60 m of a junction arm.
   function distanceNear(arm, x, z) {
@@ -552,12 +561,12 @@ export function createRoads({ seed, ground, mountainAt, wildAt = () => false, we
   function withTee(e, parent, at) {
     const points = e.points;
     let t = 3;
-    for (; t < 30; t++) {
+    for (; t < 45; t++) {
       const p = along(e, t), cx = Math.cos(p.heading) * 4.3, cz = -Math.sin(p.heading) * 4.3;
       if ([[p.x, p.z], [p.x + cx, p.z + cz], [p.x - cx, p.z - cz]].every(([x, z]) => roadAt(x, z, true).d > ROAD_HALF + 1)) break;
     }
     const hx = Math.sin(at.heading), hz = Math.cos(at.heading), dx = points[2] - points[0], dz = points[3] - points[1], len = Math.hypot(dx, dz) || 1;
-    e.tee = { id: e.id, tee: true, x: at.x, z: at.z, arms: [{ e, start: true, dx: dx / len, dz: dz / len, main: false, setback: t + 1 },
+    e.tee = { id: e.id, tee: true, x: at.x, z: at.z, arms: [{ e, start: true, dx: dx / len, dz: dz / len, main: t >= 45, merge: t >= 45, setback: t + 1 }, // (still beside it: it merges, as above)
       { e: parent, start: true, dx: hx, dz: hz, main: true, setback: 0 }, { e: parent, start: false, dx: -hx, dz: -hz, main: true, setback: 0 }] };
     return e;
   }

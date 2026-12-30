@@ -1,10 +1,15 @@
 import * as THREE from './vendor/three.module.js';
-import { GRID, smoothstep, clamp, cellWeights, splitsAlongAD } from './world.mjs?v=regions-1';
-// The horizon tier's grid: fine enough (48 m) to keep the ranges' shape, so
-// mountains barely change as they come nearer.
-export const ULTRA_GRID = 48;
-import { lakeRadius } from './lakes.mjs?v=review-1';
-import { SNOW_LINE, TREELINE, MAKEUP, presence, regionsOf } from './regions.mjs?v=regions-1';
+import { GRID, smoothstep, clamp, cellWeights, splitsAlongAD } from './world.mjs?v=canyons-1';
+// The far and horizon tiers' grids: fine enough that mountains and cliffs keep
+// their shape, and the way the light falls on them, as they come nearer (at
+// 24 m and 48 m whole crags and canyon walls moved by up to 30 m).
+export const FAR_GRID = 8, ULTRA_GRID = 24;
+// Their colours, slower to work out than their heights, come from every third
+// or second point, and in the far tier from those between too wherever the
+// land is steep or its cover changes (coversOf).
+const COVER_EVERY = { [FAR_GRID]: 3, [ULTRA_GRID]: 2 };
+import { lakeRadius } from './lakes.mjs?v=canyons-1';
+import { SNOW_LINE, TREELINE, MAKEUP, presence, regionsOf } from './regions.mjs?v=canyons-1';
 import { noise } from './noise.mjs?v=regions-1';
 export function createTerrain(world) {
   const seed = world.seed;
@@ -19,10 +24,13 @@ export function createTerrain(world) {
   // What each region lays on it (ground, regions.mjs), in the table's order.
   const laid = regionsOf(world).filter(region => region.ground || region.beaches).map((region, at) => {
     const own = region.ground;
-    return { region, at, style: own?.style, beaches: region.beaches, ...own && { cover: ground(own.color, own.is), shade: new THREE.Color(own.shade ?? own.color), over: own.over, by: own.by, hollows: own.hollows, rock: own.rock?.map(color => new THREE.Color(color)) } };
+    return { region, at, style: own?.style, beaches: region.beaches, ...own && { cover: ground(own.color, own.is), shade: new THREE.Color(own.shade ?? own.color), over: own.over, by: own.by, spread: own.spread, hollows: own.hollows, rock: own.rock?.map(color => new THREE.Color(color)) } };
   });
   const tints = laid.filter(({ style }) => style === 'tint'), patchy = laid.filter(({ style }) => style === 'patches'), drifting = laid.filter(({ style }) => style === 'drifts');
   const rocky = laid.filter(({ rock }) => rock), sheltered = laid.filter(({ hollows = 1 }) => hollows !== 1), beachless = laid.filter(({ beaches }) => beaches);
+  // Regions whose rock lies in beds of their own colours (strata.mjs), which
+  // the ground shader paints on their steep faces.
+  const bedded = laid.filter(({ region }) => region.ground?.beds);
   const share = new Float64Array(laid.length), made = new Float64Array(MAKEUP.length);
   const tmpColor = new THREE.Color(), rockColor = new THREE.Color(), ownRock = new THREE.Color();
   // Covers part of a point (by, 0-1) with this ground: its colour and its mix.
@@ -33,34 +41,18 @@ export function createTerrain(world) {
   // The midday sun's direction across the ground: slopes facing it are drier
   // and hold less snow.
   const sunX = -.872, sunZ = .489;
-  // Far (24 m) and horizon (96 m) samples are revisited by neighbouring tiles.
-  const sampleCaches = { 24: new Map(), 48: new Map() };
-  // Synthwave's ground shader paints the land itself (game.mjs), so its samples
-  // carry no colours, and everyday ones can't be reused for it or it for them.
-  const NO_COLOR = [0, 0, 0], NOTHING = MAKEUP.map(() => 0);
-  let cachedSynth = false;
-  function remember(cache, key, sample) {
-    if (cache) {
-      if (cache.size >= 30000) cache.delete(cache.keys().next().value);
-      cache.set(key, sample);
-    }
-    return sample;
-  }
-  function terrainSample(x, z, step) {
-    const synth = Boolean(world.isSynthwave?.());
-    if (synth !== cachedSynth) { cachedSynth = synth; for (const stale of Object.values(sampleCaches)) stale.clear(); }
-    const key = `${x},${z}`, cache = sampleCaches[step];
-    if (cache?.has(key)) return cache.get(key);
-    // Shading follows the ground over 8 m (or the tier's own cell); colour
-    // (rock, scree, snow, sunny slopes) follows its lie over 24 m on every
-    // tier, so the small ripples of a mountainside don't stripe it grass and
-    // rock column by column, and colours stay put as the tiers swap.
-    const h = world.height(x, z), delta = Math.max(4, step / 2);
-    const gx = (world.height(x + delta, z) - world.height(x - delta, z)) / (2 * delta);
-    const gz = (world.height(x, z + delta) - world.height(x, z - delta)) / (2 * delta);
-    const length = Math.hypot(gx, 1, gz);
-    if (synth) return remember(cache, key, { height: h, normal: [-gx / length, 1 / length, -gz / length], color: NO_COLOR, made: NOTHING });
-    const wx = (world.height(x + 12, z) - world.height(x - 12, z)) / 24, wz = (world.height(x, z + 12) - world.height(x, z - 12)) / 24;
+  // What covers the ground at a point: its colour, what it is made of, and how
+  // much its rock lies in beds, put in place i of a tile's (coversOf). step:
+  // the tile's grid (m).
+  function cover(x, z, step, { color, made: makeup, beds }, i) {
+    // Colour (rock, scree, snow, sunny slopes) follows the lie of the land over
+    // 24 m on every tier, so the small ripples of a mountainside don't stripe it
+    // grass and rock column by column, and colours stay put as the tiers swap.
+    const h = world.height(x, z), delta = step === GRID ? 4 : step, across = (dx, dz) => world.height(x + dx, z + dz) - world.height(x - dx, z - dz);
+    const gx = across(delta, 0) / (2 * delta), gz = across(0, delta) / (2 * delta);
+    // (On the far tier's 8 m grid the points 12 m off lie between its own: halfway between those 8 and 16 m off is as good.)
+    const over24 = (dx, dz) => (step === FAR_GRID ? (across(dx * 8, dz * 8) + across(dx * 16, dz * 16)) / 2 : across(dx * 12, dz * 12)) / 24;
+    const wx = over24(1, 0), wz = over24(0, 1);
     const slope = Math.hypot(wx, wz), mountain = world.mountainAt(x, z);
     for (const { region, at } of laid) share[at] = presence(world, region, x, z, h);
     // 1 facing the midday sun, -1 facing away (flat ground counts as neither).
@@ -81,7 +73,7 @@ export function createTerrain(world) {
     // patches and lingering in the hollows, rather than fading evenly (none
     // where grass grows: at most .12 of the region).
     const edgeAt = .88 - .62 * smoothstep(.25, .75, patches) - smoothstep(.4, 3, dip) * .06;
-    for (const { at, cover } of patchy) lay(cover, smoothstep(edgeAt - .1, edgeAt + .1, share[at]));
+    for (const { at, cover, spread } of patchy) lay(cover, smoothstep(edgeAt - .1, edgeAt + .1, share[at] * spread));
     // Loose rock on the high, moderately steep mountain slopes, and rubble
     // gathered at the foot of slopes in the ranges and under the mesas.
     const scree = mountain * smoothstep(.3, .5, slope) * smoothstep(TREELINE - 40, TREELINE + 20, h);
@@ -96,7 +88,7 @@ export function createTerrain(world) {
     // The bands climb with height, so on a steep face neighbouring grid points
     // sit far apart in them: where the grid can't follow them they fade to
     // their average, instead of aliasing into blocks.
-    const climb = Math.hypot(gx, gz) * Math.max(step, GRID) * .25, legible = 1 - smoothstep(.9, 1.8, climb);
+    const climb = Math.hypot(gx, gz) * (step === ULTRA_GRID ? 48 : GRID) * .25, legible = 1 - smoothstep(.9, 1.8, climb);
     const bands = .5 + .5 * Math.sin(h * .25 + noise(x / 40, z / 40, seed + 20) * 3) * legible;
     rockColor.copy(granite).lerp(graniteDark, bands * .7);
     for (const { at, rock } of rocky) rockColor.lerp(ownRock.copy(rock[0]).lerp(rock[1], bands), share[at]);
@@ -131,24 +123,80 @@ export function createTerrain(world) {
       rockColor.copy(cover.color).lerp(shade, smoothstep(.4, 3, dip) * .6);
       lay({ color: rockColor, is: cover.is }, smoothstep(edge - .05, edge + .05, share[at]) * (1 - smoothstep(.75, 1.1, slope)) * (.96 - smoothstep(.62, .8, patches) * .22 - Math.max(0, sunny) * .14));
     }
-    return remember(cache, key, { height: h, normal: [-gx / length, 1 / length, -gz / length], color: [tmpColor.r, tmpColor.g, tmpColor.b], made: [...made] });
+    let bedding = 0;
+    for (const { at } of bedded) bedding = Math.max(bedding, smoothstep(.12, .45, share[at]));
+    color[i * 3] = tmpColor.r; color[i * 3 + 1] = tmpColor.g; color[i * 3 + 2] = tmpColor.b; makeup.set(made, i * 4); beds[i] = bedding;
   }
-  // The surface a coarser tier actually draws: its grid triangles, split the
-  // same way as the rendered index buffers (cellWeights).
-  function gridSample(x, z, step) {
-    const ix = Math.floor(x / step) * step, iz = Math.floor(z / step) * step;
-    const u = (x - ix) / step, v = (z - iz) / step, at = [[ix, iz], [ix + step, iz], [ix, iz + step], [ix + step, iz + step]];
-    const samples = at.map(([px, pz]) => terrainSample(px, pz, step)), weights = cellWeights(u, v, ...samples.map(s => s.height));
-    const result = { height: 0, normal: [0,0,0], color: [0,0,0], made: [0,0,0,0] };
-    for (let k = 0; k < 4; k++) {
-      const sample = samples[k], weight = weights[k];
-      if (!weight) continue;
-      result.height += sample.height * weight;
-      for (let i=0; i<3; i++) { result.normal[i] += sample.normal[i]*weight; result.color[i] += sample.color[i]*weight; }
-      for (let i=0; i<4; i++) result.made[i] += sample.made[i]*weight;
+  // The land on a square of n × n cells of step metres: the height at each
+  // corner and which way the ground faces there (over a cell either side).
+  function gridOf(x0, z0, n, step) {
+    const wide = n + 3, around = new Float64Array(wide * wide), heights = new Float64Array((n + 1) ** 2), normals = new Float32Array((n + 1) ** 2 * 3);
+    for (let iz = 0; iz < wide; iz++) for (let ix = 0; ix < wide; ix++) {
+      if ((ix % (n + 2) || iz % (n + 2))) around[iz * wide + ix] = world.height(x0 + (ix - 1) * step, z0 + (iz - 1) * step); // (not the four corners outside it)
     }
-    return result;
+    for (let iz = 0, i = 0; iz <= n; iz++) for (let ix = 0; ix <= n; ix++, i++) {
+      const at = (iz + 1) * wide + ix + 1, gx = (around[at + 1] - around[at - 1]) / (2 * step), gz = (around[at + wide] - around[at - wide]) / (2 * step), length = Math.hypot(gx, 1, gz);
+      heights[i] = around[at]; normals[i * 3] = -gx / length; normals[i * 3 + 1] = 1 / length; normals[i * 3 + 2] = -gz / length;
+    }
+    return { x0, z0, n, step, heights, normals };
   }
+  // Where a point lies on a grid, as its triangles are drawn (cellWeights):
+  // the corners of its square and how much of each (corner, weight).
+  const corner = [0, 0, 0, 0];
+  let weight = corner;
+  function locate({ x0, z0, n, step, heights }, x, z) {
+    const u = (x - x0) / step, v = (z - z0) / step, ix = Math.min(n - 1, Math.floor(u)), iz = Math.min(n - 1, Math.floor(v)), a = iz * (n + 1) + ix;
+    corner[0] = a; corner[1] = a + 1; corner[2] = a + n + 1; corner[3] = a + n + 2;
+    weight = cellWeights(u - ix, v - iz, heights[a], heights[a + 1], heights[a + n + 1], heights[a + n + 2]);
+  }
+  // Blends values (size numbers a corner) for the point just located.
+  function blend(values, size, out, at) {
+    for (let k = 0; k < size; k++) out[at + k] = values[corner[0] * size + k] * weight[0] + values[corner[1] * size + k] * weight[1] + values[corner[2] * size + k] * weight[2] + values[corner[3] * size + k] * weight[3];
+  }
+  // The covers at every point of a grid. The coarser tiers' are worked out at
+  // every few points and blended between them; but where a far tile's square of
+  // them is steep, or they differ, at those between too, so that rock and snow
+  // lie as they do in the near chunks and nothing seems to change shape as the
+  // one turns into the other. (Most of the plains is even, and quick.)
+  const emptyCovers = count => ({ color: new Float32Array(count * 3), made: new Float32Array(count * 4), beds: new Float32Array(count) });
+  function coversOf({ x0, z0, n, step, heights }) {
+    const side = n + 1, covers = emptyCovers(side * side), every = COVER_EVERY[step] ?? 1;
+    // (Synthwave's ground shader paints the land itself, game.mjs: it needs none.)
+    if (world.isSynthwave?.()) return covers;
+    const work = (ix, iz) => cover(x0 + ix * step, z0 + iz * step, step, covers, iz * side + ix);
+    for (let iz = 0; iz <= n; iz += every) for (let ix = 0; ix <= n; ix += every) work(ix, iz);
+    if (every === 1) return covers;
+    const { color, made, beds } = covers, known = new Uint8Array(side * side), squares = [];
+    const apart = (values, size, k) => {
+      const a = values[corner[0] * size + k], b = values[corner[1] * size + k], c = values[corner[2] * size + k], d = values[corner[3] * size + k];
+      return Math.max(a, b, c, d) - Math.min(a, b, c, d);
+    };
+    const even = () => {
+      if (apart(heights, 1, 0) > .2 * every * step) return false;
+      for (let k = 0; k < 4; k++) if (apart(made, 4, k) > .12 || k < 3 && apart(color, 3, k) > .04) return false;
+      return true;
+    };
+    const square = (ix, iz) => { const a = iz * side + ix; corner[0] = a; corner[1] = a + every; corner[2] = a + every * side; corner[3] = a + every * side + every; return a; };
+    for (let iz = 0; iz < n; iz += every) for (let ix = 0; ix < n; ix += every) {
+      const a = square(ix, iz);
+      for (const i of corner) known[i] = 1;
+      if (step !== FAR_GRID || even()) { squares.push(ix, iz); continue; }
+      for (let j = 0; j <= every; j++) for (let i = 0; i <= every; i++) { const p = a + j * side + i; if (!known[p]) { known[p] = 1; work(ix + i, iz + j); } }
+    }
+    weight = [0, 0, 0, 0];
+    for (let q = 0; q < squares.length; q += 2) {
+      const a = square(squares[q], squares[q + 1]);
+      for (let j = 0; j <= every; j++) for (let i = 0; i <= every; i++) {
+        const p = a + j * side + i, u = i / every, v = j / every;
+        if (known[p]) continue;
+        known[p] = 1; weight[0] = (1 - u) * (1 - v); weight[1] = u * (1 - v); weight[2] = (1 - u) * v; weight[3] = u * v;
+        blend(color, 3, color, p * 3); blend(made, 4, made, p * 4); blend(beds, 1, beds, p);
+      }
+    }
+    return covers;
+  }
+  // The surface a coarser tier actually draws: its grid's triangles, split the
+  // same way as the rendered index buffers.
   function gridHeight(x, z, step) {
     const ix = Math.floor(x / step) * step, iz = Math.floor(z / step) * step;
     const u = (x - ix) / step, v = (z - iz) / step;
@@ -156,37 +204,45 @@ export function createTerrain(world) {
     const w = cellWeights(u, v, a, b, c, d);
     return a * w[0] + b * w[1] + c * w[2] + d * w[3];
   }
-  const coarseSample = (x, z) => gridSample(x, z, 24), ultraSample = (x, z) => gridSample(x, z, ULTRA_GRID);
-  const coarseHeight = (x, z) => gridHeight(x, z, 24), ultraHeight = (x, z) => gridHeight(x, z, ULTRA_GRID);
-  function terrainGeometry(wx, wz, size, step, exclude = null) {
-    const positions = [], colors = [], normals = [], indices = [], split = [], coarseHeights = [], coarseNormals = [], coarseColors = [], ultraHeights = [], makeup = [], coarseMakeup = [];
-    const n = Math.round(size / step);
-    for (let iz = 0; iz <= n; iz++) for (let ix = 0; ix <= n; ix++) {
-      const x = wx + ix * step, z = wz + iz * step, h = world.height(x, z);
-      positions.push(ix * step, h, iz * step);
-      const fine = terrainSample(x, z, step);
-      normals.push(...fine.normal); colors.push(...fine.color); makeup.push(...fine.made);
-      const distant = step === GRID ? coarseSample(x, z) : fine;
-      coarseHeights.push(distant.height); coarseNormals.push(...distant.normal); coarseColors.push(...distant.color); coarseMakeup.push(...distant.made);
-      // Far tiles blend toward the horizon tier's surface before meeting it.
-      ultraHeights.push(step === 24 ? ultraHeight(x, z) : distant.height);
+  const coarseHeight = (x, z) => gridHeight(x, z, FAR_GRID), ultraHeight = (x, z) => gridHeight(x, z, ULTRA_GRID);
+  // A tile's mesh, with what it blends to with distance: a near chunk to the
+  // far tier's surface (coarse…), a far tile to the horizon tier's (ultra…).
+  function terrainGeometry(wx, wz, size, step) {
+    const n = Math.round(size / step), side = n + 1, count = side * side, near = step === GRID;
+    const own = gridOf(wx, wz, n, step), covers = coversOf(own);
+    const next = near ? FAR_GRID : step === FAR_GRID ? ULTRA_GRID : 0, beyond = next ? gridOf(wx, wz, Math.round(size / next), next) : own;
+    const position = new Float32Array(count * 3), beyondHeight = new Float32Array(count), beyondNormal = next ? new Float32Array(count * 3) : null;
+    // (A near chunk's covers as the far tier has them are its own, at that tier's points.)
+    const distant = next ? emptyCovers(count) : covers, from = near ? emptyCovers(beyond.heights.length) : next ? coversOf(beyond) : null, skip = next / step;
+    if (near) for (let i = 0; i < beyond.heights.length; i++) {
+      const p = Math.floor(i / (beyond.n + 1)) * skip * side + i % (beyond.n + 1) * skip;
+      from.color.set(covers.color.subarray(p * 3, p * 3 + 3), i * 3); from.made.set(covers.made.subarray(p * 4, p * 4 + 4), i * 4); from.beds[i] = covers.beds[p];
+    }
+    for (let iz = 0, i = 0; iz <= n; iz++) for (let ix = 0; ix <= n; ix++, i++) {
+      position[i * 3] = ix * step; position[i * 3 + 1] = own.heights[i]; position[i * 3 + 2] = iz * step;
+      if (!next) { beyondHeight[i] = own.heights[i]; continue; }
+      locate(beyond, wx + ix * step, wz + iz * step);
+      blend(beyond.heights, 1, beyondHeight, i); blend(beyond.normals, 3, beyondNormal, i * 3);
+      blend(from.color, 3, distant.color, i * 3); blend(from.made, 4, distant.made, i * 4); blend(from.beds, 1, distant.beds, i);
     }
     // Which diagonal each square is split along (the far tiers rebuild their
     // index lists as nearer tiles come and go, with this).
-    for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) {
-      const a = iz * (n + 1) + ix, b = a + 1, c = a + n + 1, d = c + 1;
-      split.push(splitsAlongAD(positions[a * 3 + 1], positions[b * 3 + 1], positions[c * 3 + 1], positions[d * 3 + 1]) ? 1 : 0);
+    const split = new Uint8Array(n * n), index = new Uint16Array(n * n * 6);
+    for (let iz = 0, q = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++, q++) {
+      const a = iz * side + ix, b = a + 1, c = a + side, d = c + 1;
+      split[q] = splitsAlongAD(position[a * 3 + 1], position[b * 3 + 1], position[c * 3 + 1], position[d * 3 + 1]) ? 1 : 0;
+      index.set(split[q] ? [a, c, d, a, d, b] : [a, c, b, b, c, d], q * 6);
     }
-    for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) {
-      const x = wx + (ix + .5) * step, z = wz + (iz + .5) * step;
-      if (exclude && x >= exclude.x0 && x < exclude.x1 && z >= exclude.z0 && z < exclude.z1) continue;
-      const a = iz * (n + 1) + ix, b = a + 1, c = a + n + 1, d = c + 1;
-      if (split[iz * n + ix]) indices.push(a, c, d, a, d, b);
-      else indices.push(a, c, b, b, c, d);
-    }
-    // (The mixes as bytes, 0-255: the shader reads them as 0-1.)
+    // (The mixes as bytes, 0-255: the shader reads them as 0-1. The beds: its
+    // own, the far tier's, the horizon's and nothing, as graphics hardware
+    // likes four a point.)
     const bytes = shares => Uint8Array.from(shares, part => Math.round(part * 255));
-    return { position: new Float32Array(positions), normal: new Float32Array(normals), color: new Float32Array(colors), index: new Uint32Array(indices), split: new Uint8Array(split), coarseHeight: new Float32Array(coarseHeights), coarseNormal: new Float32Array(coarseNormals), coarseColor: new Float32Array(coarseColors), ultraHeight: new Float32Array(ultraHeights), makeup: bytes(makeup), coarseMakeup: bytes(coarseMakeup) };
+    const beds = new Uint8Array(count * 4);
+    for (let i = 0; i < count; i++) { beds[i * 4] = Math.round(covers.beds[i] * 255); beds[i * 4 + 1] = Math.round((near ? distant : covers).beds[i] * 255); beds[i * 4 + 2] = Math.round(distant.beds[i] * 255); }
+    const mesh = { position, normal: own.normals, color: covers.color, index, split, makeup: bytes(covers.made), beds };
+    if (near) return { ...mesh, coarseHeight: beyondHeight, coarseNormal: beyondNormal, coarseColor: distant.color, coarseMakeup: bytes(distant.made) };
+    // (What a tier has no second version of, the renderer reads twice: geometryFromData.)
+    return next ? { ...mesh, coarseHeight: Float32Array.from(own.heights), ultraHeight: beyondHeight, ultraNormal: beyondNormal, ultraColor: distant.color, ultraMakeup: bytes(distant.made) } : { ...mesh, coarseHeight: beyondHeight };
   }
-  return { build: terrainGeometry, coarseSample, ultraSample, coarseHeight, ultraHeight };
+  return { build: terrainGeometry, coarseHeight, ultraHeight };
 }

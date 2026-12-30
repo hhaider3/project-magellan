@@ -1,34 +1,34 @@
 import { createCycleTrail, createWaterSpray } from './cycle-trail.mjs?v=realism-1';
 import { skimWorld, CYCLE_MAX_LEAN } from './cycle-motion.mjs?v=review-1';
-import { createTerrain } from './terrain.mjs?v=regions-1';
-import { createWater } from './water.mjs?v=review-1';
-import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=regions-1';
+import { createTerrain } from './terrain.mjs?v=canyons-1';
+import { createWater } from './water.mjs?v=canyons-1';
+import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=canyons-1';
 import { forgetReflections, loadVehicleModel, poseRoadsterWing, VEHICLE_NAMES } from './vehicle-model.mjs?v=smooth-1';
 import { createShowroom } from './garage.mjs?v=smooth-1';
 import { vehicleOrder, vehicleForTheme, VEHICLE_SPECS, PREVIEWS } from './vehicle-specs.mjs?v=flight-2';
 import { createProfiler } from './profiling.mjs?v=timing-1';
-import { createDebris } from './debris.mjs?v=regions-1';
+import { createDebris } from './debris.mjs?v=canyons-1';
 import { createDust } from './dust.mjs?v=review-1';
 import { createThrusterPlumes, createVapour } from './thrusters.mjs?v=roadster-1';
 import { ROADSTER, hoverWorld } from './roadster-motion.mjs?v=regions-1';
 import { createVehiclePresentation } from './vehicle-presentation.mjs?v=flight-2';
 import { followTarget, followValue } from './camera-motion.mjs?v=review-1';
 import { createTreeBreakage } from './tree-breakage.mjs?v=realism-1';
-import { loadNatureLibrary, palmMaterial } from './nature-models.mjs?v=regions-1';
-import { keepCoverage } from './sakura-model.mjs?v=regions-1';
+import { loadNatureLibrary, palmMaterial } from './nature-models.mjs?v=canyons-1';
+import { keepCoverage } from './sakura-model.mjs?v=canyons-1';
 import { createBreakAudio } from './break-audio.mjs?v=review-1';
 import { createVehicleAudio } from './vehicle-audio.mjs?v=review-1';
 import { createMusic, volumeGain } from './music.mjs?v=review-1';
 import { installSunShadowFade, separateVehicleShadow } from './shadow-fade.mjs?v=headroom-1';
-import { createGrass } from './grass.mjs?v=regions-1';
+import { createGrass } from './grass.mjs?v=canyons-1';
 import { createPerfMeter, createGpuTimer } from './perf-meter.mjs?v=perf-2';
 import { QUALITY_PRESETS, qualityLevels, presetLevel, autoStartLevel, createAutoQuality } from './quality.mjs?v=blur-1';
 import { controlAxis, steerAxis } from './controls.mjs?v=slider-1';
 import { readTilt, tiltAxes } from './tilt.mjs?v=tilt-1';
-import { toggleFlight, flightAxes, TAKEOFF_SPEED, STALL_SPEED } from './flight-motion.mjs?v=regions-1';
-import { toggleCycleFlight, CYCLE_LAUNCH_SPEED, CYCLE_STALL_SPEED } from './cycle-flight.mjs?v=regions-1';
-import { createClouds } from './clouds.mjs?v=regions-1';
-import { weatherAt, regionWeights } from './weather.mjs?v=regions-1';
+import { toggleFlight, flightAxes, TAKEOFF_SPEED, STALL_SPEED } from './flight-motion.mjs?v=canyons-1';
+import { toggleCycleFlight, CYCLE_LAUNCH_SPEED, CYCLE_STALL_SPEED } from './cycle-flight.mjs?v=canyons-1';
+import { createClouds } from './clouds.mjs?v=canyons-1';
+import { weatherAt, regionWeights } from './weather.mjs?v=canyons-1';
 import { createSky, installAerialHaze } from './sky.mjs?v=review-1';
 import { SYNTHWAVE, GRID_CELL, GRID_LINE, SYNTH_GRID_GLSL, synthwaveLight } from './synthwave.mjs?v=synth-1';
 import { daylight, advanceClock, clockLabel, startHour } from './daylight.mjs?v=realism-1';
@@ -36,11 +36,13 @@ import { createWeatherEffects, toneMappedHorizon } from './weather-effects.mjs?v
 import { createLightning, createThunder } from './storm.mjs?v=review-1';
 import { createPetals, TREES as PETAL_TREES } from './petals.mjs?v=review-1';
 import * as THREE from 'three';
-import { PROP_TYPES, FAR_TYPES, FAR_SHAPES, farShape } from './prop-types.mjs?v=regions-1';
-import { CHUNK, GRID, ROAD_HALF, FIXED_DT, FEATURE_SPACING, featurePoint, clamp, mix, smoothstep, hash, createWorld, createVehicle, stepVehicle, recoverVehicle, groundAt, VARIANT, SAKURA_HEIGHT } from './world.mjs?v=regions-1';
-import { REGIONS, presence, regionHere, regionCalled, mapColour as regionMapColour } from './regions.mjs?v=regions-1';
-import { ROAD_MAP } from './roads.mjs?v=regions-1';
-import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=regions-1';
+import { PROP_TYPES, FAR_TYPES, FAR_SHAPES, farShape } from './prop-types.mjs?v=canyons-1';
+import { CHUNK, GRID, ROAD_HALF, FIXED_DT, FEATURE_SPACING, featurePoint, clamp, mix, smoothstep, hash, createWorld, createVehicle, stepVehicle, recoverVehicle, groundAt, VARIANT, SAKURA_HEIGHT } from './world.mjs?v=canyons-1';
+import { REGIONS, presence, regionHere, regionCalled, mapColour as regionMapColour } from './regions.mjs?v=canyons-1';
+import { ROAD_MAP } from './roads.mjs?v=canyons-1';
+import { TOWERS } from './arches.mjs?v=canyons-1';
+import { STRATA_GLSL, TEXELS, strataTexels } from './strata.mjs?v=canyons-1';
+import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=canyons-1';
 import { createMotionBlur } from './motion-blur.mjs?v=blur-5';
 import { BAYER, createSixteenBit, pixelGrid } from './sixteen-bit.mjs?v=16bit-1';
 
@@ -637,6 +639,10 @@ const DISSOLVE_FRAGMENT = `uniform float uSwapDither;
 // is made opaque again as it reaches the canvas (present, motion-blur.mjs):
 // blending that spared it cost 2 ms of GPU time a frame.
 const coverageOnly = mat => Object.assign(mat, { alphaToCoverage: true, transparent: false, blending: THREE.NoBlending });
+// The Canyons' beds of rock, by height (strata.mjs).
+const strataStrip = new THREE.DataTexture(strataTexels(), 1, TEXELS, THREE.RGBAFormat);
+Object.assign(strataStrip, { colorSpace: THREE.SRGBColorSpace, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
+const strataLook = { uStrata: { value: strataStrip } };
 const grass = createGrass(streamUniforms.uStreamCenter, levels[qualityLevel].grass, roadLook);
 const roadTexture = data => {
   const texture = new THREE.DataTexture(data, ROAD_MAP, ROAD_MAP, THREE.RGBAFormat);
@@ -651,7 +657,7 @@ function terrainSurface(roadMap, size, roadInfo = null) {
   const texture = roadTexture(roadMap), detail = roadInfo ? roadTexture(roadInfo) : blankRoadInfo;
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
   material.onBeforeCompile = shader => { compileTerrain(shader); Object.assign(shader.uniforms, { uRoadMap: { value: texture }, uRoadInfo: { value: detail }, uRoadSize: { value: size } }); };
-  material.customProgramCacheKey = () => 'terrain-roads-7';
+  material.customProgramCacheKey = () => 'terrain-roads-9';
   material.userData.roadMaps = roadInfo ? [texture, detail] : [texture];
   return material;
 }
@@ -664,32 +670,36 @@ const lodDeclaration = `uniform vec2 uStreamCenter; uniform float uRoadSize; var
 attribute float coarseHeight;
 attribute vec3 coarseNormal;
 attribute vec3 coarseColor;
-attribute vec4 makeup, coarseMakeup; varying vec4 vMade;
-attribute float ultraHeight;
+attribute vec4 makeup, coarseMakeup, beds; varying vec4 vMade; varying float vBeds;
+attribute float ultraHeight; attribute vec3 ultraNormal, ultraColor; attribute vec4 ultraMakeup;
 // A road map's outermost texels lie on its tile's edges (roads.mjs).
 vec2 roadUV(vec2 at){return (at/uRoadSize*${(ROAD_MAP - 1).toFixed(1)}+.5)/${ROAD_MAP.toFixed(1)};}
 float terrainBlend(){return smoothstep(220.0,360.0,distance((modelMatrix*vec4(position,1.0)).xz,uStreamCenter));}
 float ultraBlend(){return smoothstep(${ULTRA_BLEND_START.toFixed(1)},${ULTRA_BLEND_END.toFixed(1)},distance((modelMatrix*vec4(position,1.0)).xz,uStreamCenter));}
 `;
 
+// Smooth noise in the plane, for the ground's and the rocks' shaders.
+const GRAIN_GLSL = `float grain(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+  float smoothGrain(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(grain(i),grain(i+vec2(1,0)),f.x),mix(grain(i+vec2(0,1)),grain(i+vec2(1,1)),f.x),f.y);}`;
 function compileTerrain(shader) {
-  Object.assign(shader.uniforms, streamUniforms, waterSystem.causticUniforms, roadLook, synthLook);
+  Object.assign(shader.uniforms, streamUniforms, waterSystem.causticUniforms, roadLook, synthLook, strataLook);
   shader.vertexShader = lodDeclaration + 'varying vec2 vGroundXZ; varying vec3 vGroundWorld;\n' + shader.vertexShader;
-  shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=mix(objectNormal,coarseNormal,terrainBlend());');
-  shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvColor=mix(vColor,coarseColor,terrainBlend());vMade=mix(makeup,coarseMakeup,terrainBlend());');
+  shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=mix(mix(objectNormal,coarseNormal,terrainBlend()),ultraNormal,ultraBlend());');
+  shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvColor=mix(mix(vColor,coarseColor,terrainBlend()),ultraColor,ultraBlend());vMade=mix(mix(makeup,coarseMakeup,terrainBlend()),ultraMakeup,ultraBlend());vBeds=mix(mix(beds.x,beds.y,terrainBlend()),beds.z,ultraBlend());');
   shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y=mix(mix(position.y,coarseHeight,terrainBlend()),ultraHeight,ultraBlend());\nvGroundXZ=(modelMatrix*vec4(position,1.0)).xz;vGroundWorld=(modelMatrix*vec4(transformed,1.0)).xyz;vRoadUV=roadUV(position.xz);');
   // vMade: what the ground is made of, shares of grass, sand, snow and rock
   // (terrain.mjs). Never judged by colour: pale ground isn't always snow.
-  shader.fragmentShader = `varying vec2 vGroundXZ; varying vec3 vGroundWorld; varying vec2 vRoadUV; varying vec4 vMade;
+  // vBeds: how much its rock lies in coloured beds (strata.mjs).
+  shader.fragmentShader = `varying vec2 vGroundXZ; varying vec3 vGroundWorld; varying vec2 vRoadUV; varying vec4 vMade; varying float vBeds;
     uniform float uTime; uniform vec4 uCausticLake; uniform sampler2D uRoadMap, uRoadInfo; uniform float uWet, uSnowCover, uCalm; uniform vec3 uSkyReflection;
     uniform float uSynth; uniform vec3 uSw_floor, uSw_road, uSw_gridLow, uSw_gridHigh, uSw_roadEdge, uSw_roadCentre;
     ${headlightGlsl}
     ${SYNTH_GRID_GLSL}
     float terrainRough=1.0, terrainMirror=0.0, terrainBump=0.0;
-    float grain(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-    float smoothGrain(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(grain(i),grain(i+vec2(1,0)),f.x),mix(grain(i+vec2(0,1)),grain(i+vec2(1,1)),f.x),f.y);}
+    ${GRAIN_GLSL}
     // Soft 1D noise up a rock face: its beds, sharper-edged where there are pixels enough to show it.
     float rockBed(float s,float k,float span){float i=floor(s),w=clamp(.12+span*2.0,.12,.5);return mix(grain(vec2(i,k)),grain(vec2(i+1.0,k)),smoothstep(.5-w,.5+w,fract(s)));}
+    ${STRATA_GLSL}
   ` + shader.fragmentShader;
   // The ground's relief (terrainBump, metres): its surface gradient from
   // screen-space derivatives bends the shading normal (no extra samples).
@@ -860,6 +870,17 @@ function compileTerrain(shader) {
       +landSand*(ripple*.012+(speckA*.3+speckB*.7)*.008+(blotch-.5)*.2)
       +landSnow*((blotch-.5)*.3+(speckA*.5+speckB*.5)*.02)
       +landRock*((speckA*.7+speckB*.3)*.05+(blotch-.5)*.15));
+    // The Canyons' rock, in level beds of its own colours: whole on the
+    // cliffs, streaked with dark varnish, and in the dust and rubble on the
+    // slopes and ledges between them.
+    if(vBeds>.004){
+      float steep=vBeds*offRoad*(1.0-smoothstep(.72,.95,upright)), bedAt=vGroundWorld.y+(blotch-.5)*2.2;
+      vec3 rock=strata(bedAt)*(1.0-.42*varnish(p,foot))*(.93+.14*blotch)*(1.0-.18*uWet);
+      diffuseColor.rgb=mix(diffuseColor.rgb,strataSoft(bedAt)*(1.0-.18*uWet)*(1.0+tone),.5*vBeds*offRoad*(1.0-uSnowCover)*smoothstep(16.0,30.0,vGroundWorld.y));
+      diffuseColor.rgb=mix(diffuseColor.rgb,rock,steep);
+      terrainBump+=steep*(dot(rock,vec3(.5))*1.1+(smoothGrain(p*.55)-.5)*.5*(1.0-smoothstep(.3,1.2,foot)));
+      cliff*=1.0-vBeds;
+    }
     // Rock faces: beds of harder and softer rock, level across the face and
     // gently warped, 6.5 m and 1.9 m thick. Each fades where a pixel spans
     // much of a bed, and the thin ones before the far terrain's morph.
@@ -899,9 +920,12 @@ function geometryFromData(data) {
   for (const [name, array] of Object.entries(data)) {
     if (name === 'split') continue; // kept by far tiles for their index lists
     if (name === 'index') geometry.setIndex(new THREE.BufferAttribute(array, 1));
-    else if (name === 'makeup' || name === 'coarseMakeup') geometry.setAttribute(name, new THREE.BufferAttribute(array, 4, true)); // bytes, read as 0-1
+    else if (name === 'makeup' || name === 'coarseMakeup' || name === 'ultraMakeup' || name === 'beds') geometry.setAttribute(name, new THREE.BufferAttribute(array, 4, true)); // bytes, read as 0-1
     else geometry.setAttribute(name, new THREE.BufferAttribute(array, name === 'coarseHeight' || name === 'ultraHeight' ? 1 : 3));
   }
+  // A tier with nothing coarser to blend to, or no colours of its own for it,
+  // reads the same numbers twice (one buffer under both names).
+  for (const [name, same] of [['coarseNormal', 'normal'], ['coarseColor', 'color'], ['coarseMakeup', 'makeup'], ['ultraHeight', 'coarseHeight'], ['ultraNormal', 'coarseNormal'], ['ultraColor', 'coarseColor'], ['ultraMakeup', 'coarseMakeup']]) if (!geometry.hasAttribute(name)) geometry.setAttribute(name, geometry.getAttribute(same));
   geometry.computeBoundingSphere();
   return geometry;
 }
@@ -915,6 +939,42 @@ roadsideMaterial.userData.compile = shader => {
   shader.vertexShader = 'attribute float retro; varying float vRetro; varying vec3 vRoadsideWorld;\n' + shader.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvRetro=retro;vRoadsideWorld=(modelMatrix*sceneryPosition).xyz;');
   shader.fragmentShader = 'varying float vRetro; varying vec3 vRoadsideWorld;\n' + headlightGlsl + '\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vRetro*headlightGlow(vRoadsideWorld)*2.5;');
 };
+// Natural arches and towers (arches.mjs): one mesh per chunk, and a low one
+// per far tile, painted alike from the same beds of rock as the cliffs, with
+// dark varnish down their faces and pale dust on their tops.
+const paintRock = shader => {
+  Object.assign(shader.uniforms, roadLook, synthLook, strataLook);
+  shader.vertexShader = 'attribute vec2 bed; varying vec2 vBed; varying vec3 vRockAt; varying float vRockUp;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBed=bed;vRockAt=(modelMatrix*vec4(transformed,1.0)).xyz;vRockUp=normal.y;');
+  shader.fragmentShader = `varying vec2 vBed; varying vec3 vRockAt; varying float vRockUp; uniform float uWet, uSynth; uniform vec3 uSw_floor, uSw_gridLow, uSw_gridHigh;
+    float rockBump=0.0;
+    ${GRAIN_GLSL}
+    ${STRATA_GLSL}
+  ` + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    {vec2 fp=fwidth(vRockAt.xz)+fwidth(vRockAt.y);float foot=max(fp.x,fp.y), blotch=smoothGrain(vRockAt.xz*.21+vRockAt.y*.13), close=1.0-smoothstep(.1,.5,foot);
+    float pits=(smoothGrain(vec2(vRockAt.x+vRockAt.z,vRockAt.y)*1.7+vRockAt.z*.6)-.5)*close, top=smoothstep(.45,.9,vRockUp);
+    vec3 rock=strata(vBed.y+(blotch-.5)*1.3)*(1.0-.4*varnish(vRockAt.xz,foot)*(1.0-smoothstep(.1,.55,abs(vRockUp))))*(.92+.16*blotch+.09*pits);
+    rock=mix(rock,strataSoft(vBed.y)*1.12,.45*top);
+    rockBump=dot(rock,vec3(.33))*.5*close+pits*.05;
+    diffuseColor.rgb=rock*vBed.x*(1.0-.18*uWet);
+    // Synthwave: dark glass, ruled by glowing contours.
+    if(uSynth>.5){float line=abs(fract(vBed.y/4.0)-.5)*4.0/max(.2,sqrt(max(0.0,1.0-vRockUp*vRockUp))), w=.09+fwidth(vBed.y);
+      diffuseColor.rgb=uSw_floor;totalEmissiveRadiance=mix(uSw_gridLow,uSw_gridHigh,step(62.0,vBed.y))*((1.0-smoothstep(w*.5,w,line))*min(1.0,.3/w)*1.5+.03);rockBump=0.0;}}
+  `).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    {vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1);det=abs(det)<1e-10?1e-10:det;
+    // (Partly faceted, as broken stone is.)
+    normal=normalize(mix(normal,normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),.55));
+    vec3 rise=(dFdx(rockBump)*r1+dFdy(rockBump)*r2)/det;normal=normalize(normal-rise*min(1.0,.5/max(length(rise),1e-6)));}`);
+};
+const rockMaterial = new THREE.MeshStandardMaterial({ roughness: 1 });
+rockMaterial.userData.compileKey = 'rock-1';
+// (On Low too, whose props just fade out: nothing 40 m tall may.)
+rockMaterial.userData.compile = shader => { shader.uniforms.uStandins = { value: 1 }; paintRock(shader); };
+function rockGeometry(data) {
+  const geometry = new THREE.BufferGeometry();
+  for (const [name, size] of [['position', 3], ['normal', 3], ['bed', 2], ['swapAt', 1], ['swapCenter', 2], ...(data.groundDelta ? [['groundDelta', 1]] : [['groundDeltas', 2]])]) geometry.setAttribute(name, new THREE.BufferAttribute(data[name], size));
+  geometry.setIndex(new THREE.BufferAttribute(data.index, 1)); geometry.computeBoundingSphere(); geometry.userData.owned = true;
+  return geometry;
+}
 let nature = null, natureError = null, standinsNeedBake = false;
 // A prop's model: synthwave grows palms in place of the pines (nature-models.mjs).
 const variantOf = p => nature.variantFor(p, synthwave.on);
@@ -1012,7 +1072,7 @@ const laneOf = job => job.kind === 'near' ? 0 : 1, LANE_JOBS = 2; // jobs in fli
 let loading = true, resumeAfterLoad = false, loadingStarted = bootStarted, streamError = null, roadsReady = false;
 // Distant water is rebuilt in the worker after every 500 m of travel.
 let distantAt = { x: Infinity, z: Infinity }, distantReady = false;
-function buildChunk({ cx, cz, ground: groundData, roadMap, roadInfo, river, bridges, props, features, roadside, grass: grassData }) {
+function buildChunk({ cx, cz, ground: groundData, roadMap, roadInfo, river, bridges, props, features, roadside, grass: grassData, rocks, rocksAt = [], rockObstacles = [] }) {
   const buildStart = performance.now();
   const group = new THREE.Group(); group.position.set(cx * CHUNK, 0, cz * CHUNK);
   props = props.filter(p => !world.brokenProps.has(p.id));
@@ -1032,6 +1092,7 @@ function buildChunk({ cx, cz, ground: groundData, roadMap, roadInfo, river, brid
       pointVec.set(p.x - cx * CHUNK, p.y - .08, p.z - cz * CHUNK); quaternion.setFromAxisAngle(upAxis, p.turn); scaleVec.setScalar(p.size); matrix.compose(pointVec, quaternion, scaleVec); mesh.setMatrixAt(i, matrix);
       if (p.id) { if (!propInstances.has(p.id)) propInstances.set(p.id, []); propInstances.get(p.id).push({ mesh, index: i }); }
     });
+    mesh.userData.settle = Float32Array.from(list, p => p.settle);
     mesh.userData.swap = Float32Array.from(list, swapDistance); mesh.userData.reach = Math.max(...mesh.userData.swap); propMeshes.push(mesh);
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.natureKind = variant === undefined || !countAsProp ? null : type; group.add(mesh);
   }
@@ -1060,6 +1121,10 @@ function buildChunk({ cx, cz, ground: groundData, roadMap, roadInfo, river, brid
     if (world.brokenProps.has(sign.id)) mesh.quaternion.setFromAxisAngle(fallenSigns.get(sign.id) || pointVec.set(1, 0, 0), SIGN_DOWN);
     signs.set(sign.id, mesh); group.add(mesh);
   }
+  if (rocks) {
+    const mesh = new THREE.Mesh(rockGeometry(rocks), rockMaterial); mesh.name = 'Rocks'; mesh.castShadow = mesh.receiveShadow = true;
+    mesh.geometry.boundingSphere.radius += 6; softenScenery(rockMaterial, 'landmark'); group.add(mesh);
+  }
   for (const feature of features) {
     const landmark = buildLandmark(feature, world); landmark.userData.feature = feature;
     landmark.position.x -= cx * CHUNK; landmark.position.z -= cz * CHUNK; group.add(landmark);
@@ -1068,11 +1133,11 @@ function buildChunk({ cx, cz, ground: groundData, roadMap, roadInfo, river, brid
   group.traverse(o => {
     if (!o.isMesh || o === ground) return;
     // Match the terrain's gradual height change so distant trees stay rooted
-    // (the roadside arrives with its own, worked out in the worker).
-    if (o.geometry.getAttribute('groundDelta')) { softenScenery(o.material, 'fade'); return; }
+    // (theirs, and the roadside's, are worked out in the worker).
+    if (o.geometry.getAttribute('groundDelta')) { if (o.material !== rockMaterial) softenScenery(o.material, 'fade'); return; }
     if (!o.geometry.userData.owned) o.geometry = cloneOwnedGeometry(o.geometry);
-    const deltas = [], position = o.geometry.getAttribute('position');
-    for (let i = 0; i < (o.isInstancedMesh ? o.count : position.count); i++) {
+    const deltas = o.userData.settle ?? [], position = o.geometry.getAttribute('position');
+    if (!o.userData.settle) for (let i = 0; i < (o.isInstancedMesh ? o.count : position.count); i++) {
       if (o.isInstancedMesh) { o.getMatrixAt(i, matrix); pointVec.setFromMatrixPosition(matrix); }
       else pointVec.fromBufferAttribute(position, i);
       pointVec.applyMatrix4(o.matrixWorld);
@@ -1106,7 +1171,7 @@ function buildChunk({ cx, cz, ground: groundData, roadMap, roadInfo, river, brid
     // Placed at the origin; the group's offset is undone so its world-space vertices stay put.
     mesh.position.set(-cx * CHUNK, 0, -cz * CHUNK); group.add(mesh);
   }
-  settle(group); scene.add(group); chunks.set(`${cx},${cz}`, { cx, cz, group, ground, grassMesh, riverMesh, props, barriers: roadside?.obstacles || [], signs, features, propInstances, propMeshes });
+  settle(group); scene.add(group); chunks.set(`${cx},${cz}`, { cx, cz, group, ground, grassMesh, riverMesh, props, barriers: [...roadside?.obstacles || [], ...rockObstacles], rocksAt, signs, features, propInstances, propMeshes });
 }
 // Signs knocked over: each is thrown about 20° over at once, the way the car
 // was going, then falls faster and faster about its foot, flat in 0.4 s.
@@ -1537,6 +1602,10 @@ landmarkStandinMaterial.onBeforeCompile = shader => {
   dissolveStandin(shader);
 };
 landmarkStandinMaterial.customProgramCacheKey = () => 'landmark-standin-v2';
+// The arches' and towers', from the worker with the tile itself.
+const rockStandinMaterial = coverageOnly(new THREE.MeshStandardMaterial({ roughness: 1 }));
+rockStandinMaterial.onBeforeCompile = shader => { landmarkStandinMaterial.onBeforeCompile(shader); paintRock(shader); };
+rockStandinMaterial.customProgramCacheKey = () => 'rock-standin-1';
 const landmarkQueue = [];
 // Built one landmark per frame (each takes about a millisecond); a tile's
 // pieces are merged into its single mesh once all of them are done.
@@ -1593,14 +1662,14 @@ function disposeTile(tile) {
   leftBehind.push(() => freeTile(tile));
 }
 function freeTile(tile) {
-  tile.geometry.dispose(); disposeSurface(tile.material); tile.userData.river?.geometry.dispose();
+  tile.geometry.dispose(); disposeSurface(tile.material); tile.userData.river?.geometry.dispose(); tile.userData.rocks?.geometry.dispose();
   for (const mesh of tile.userData.impostors?.meshes ?? []) { mesh.geometry.dispose(); if (mesh.isInstancedMesh) mesh.dispose(); } // landmark stand-ins are plain meshes
 }
 function refreshUltraTile(tile) {
   const { cx: tx, cz: tz } = tile.userData, hasFar = (fx, fz) => farTiles.has(`${fx},${fz}`);
   const coverage = ultraCoverage(tx, tz, hasFar);
   if (tile.userData.coverage === coverage) return;
-  tile.geometry.setIndex(ultraIndices(tx, tz, hasFar, tile.userData.split));
+  tile.geometry.setIndex(new THREE.BufferAttribute(ultraIndices(tx, tz, hasFar, tile.userData.split), 1));
   tile.userData.coverage = coverage;
 }
 function refreshFarTile(tx, tz) {
@@ -1609,7 +1678,7 @@ function refreshFarTile(tx, tz) {
   const hasFine = (cx, cz) => chunks.get(`${cx},${cz}`)?.group.visible;
   const coverage = farCoverage(tx, tz, hasFine);
   if (tile.userData.coverage === coverage) return;
-  tile.geometry.setIndex(farIndices(tx, tz, hasFine, tile.userData.split));
+  tile.geometry.setIndex(new THREE.BufferAttribute(farIndices(tx, tz, hasFine, tile.userData.split), 1));
   tile.userData.coverage = coverage;
 }
 function desired(job) {
@@ -1711,6 +1780,11 @@ function processStreaming() {
       tile.userData = { cx: job.cx, cz: job.cz, split: job.ground.split }; tile.receiveShadow = true;
       if (job.river) { tile.userData.river = waterSystem.riverMesh(job.river); scene.add(tile.userData.river); }
       farTiles.set(`${job.cx},${job.cz}`, tile); refreshFarTile(job.cx, job.cz); settle(tile); scene.add(tile);
+      if (job.rocks) {
+        const mesh = new THREE.Mesh(rockGeometry(job.rocks), rockStandinMaterial); mesh.name = 'Distant rocks'; mesh.geometry.boundingSphere.radius += 40;
+        tile.userData.rocks = mesh; tile.add(mesh); mesh.updateMatrixWorld();
+      }
+      tile.userData.rocksAt = job.rocksAt;
       profiler.measure('propStandins', () => buildImpostors(tile, job.trees));
       landmarkQueue.push(tile); // built in a later frame with time to spare
       const parent = ultraTiles.get(`${Math.floor(job.cx / 4)},${Math.floor(job.cz / 4)}`); if (parent) refreshUltraTile(parent);
@@ -1762,6 +1836,8 @@ const bridgeWarmup = new THREE.Mesh(emptyTriangle, bridgeMaterial);
 bridgeWarmup.castShadow = bridgeWarmup.receiveShadow = true;
 const roadsideWarmup = new THREE.Mesh(emptyTriangle, roadsideMaterial);
 roadsideWarmup.castShadow = true;
+const rockWarmup = new THREE.Mesh(emptyTriangle, rockMaterial), rockStandinWarmup = new THREE.Mesh(emptyTriangle, rockStandinMaterial);
+rockWarmup.castShadow = rockWarmup.receiveShadow = true;
 // Every scenery model's material (and the far cherry's and palm's), as one zero-size instance each: a world
 // with no cherry grove near the start would otherwise set up the textured
 // cherry's shaders in the frame the first grove streams in (about 300 ms).
@@ -1794,11 +1870,11 @@ function natureWarmup() {
   return group;
 }
 function precompileShaders() {
-  softenScenery(roadsideMaterial, 'fade');
+  softenScenery(roadsideMaterial, 'fade'); softenScenery(rockMaterial, 'landmark');
   const natureWarm = nature && natureWarmup();
   if (natureWarm) scene.add(natureWarm);
   renderer.compile(scene, camera);
-  const warmups = [grass.warmup, waterSystem.riverWarmup, bridgeWarmup, roadsideWarmup];
+  const warmups = [grass.warmup, waterSystem.riverWarmup, bridgeWarmup, roadsideWarmup, rockWarmup, rockStandinWarmup];
   for (const warmup of warmups) renderer.compile(warmup, camera, scene);
   if (theme !== '16bit') motionBlur.compile();
   // Compiling isn't all: each shader finishes setting up on its first real
@@ -1832,7 +1908,7 @@ function beginWorldLoad(continueDriving = false) {
   for (const tile of ultraTiles.values()) disposeTile(tile); ultraTiles.clear();
   terrain = createTerrain(world);
   waterSystem.clear(); distantAt = { x: Infinity, z: Infinity }; distantReady = false;
-  workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=regions-1', import.meta.url), { type: 'module' }));
+  workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=canyons-1', import.meta.url), { type: 'module' }));
   const failed = message => { streamError = message; running = false; $('loadError').hidden = false; $('startBtn').firstElementChild.textContent = 'Unable to prepare the world'; };
   const received = ({ data }) => {
     if (data.generation !== generation) return;
@@ -2694,6 +2770,15 @@ function drawMap() {
     if (f.type === 'ramp') { ctx.rotate(-f.heading); ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(7, 5); ctx.lineTo(-7, 5); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     else { ctx.fillRect(-4, -4, 8, 8); ctx.strokeRect(-4, -4, 8, 8); }
     ctx.restore();
+  }
+  // Natural arches as little arches, and towers of rock as tall triangles.
+  ctx.fillStyle = neon ? '#ff7ad9' : '#e58a55'; ctx.strokeStyle = neon ? '#140726' : '#4a2417'; ctx.lineWidth = 1.5;
+  for (const tile of farTiles.values()) for (const rock of tile.userData.rocksAt ?? []) {
+    if (Math.hypot(rock.x - vehicle.x, rock.z - vehicle.z) > range * 1.4) continue;
+    ctx.save(); ctx.translate(w / 2 - (rock.x - vehicle.x) * scale, h / 2 - (rock.z - vehicle.z) * scale); ctx.beginPath();
+    if (TOWERS.includes(rock.form)) { ctx.moveTo(0, -8); ctx.lineTo(4.5, 5); ctx.lineTo(-4.5, 5); ctx.closePath(); }
+    else { ctx.arc(0, 0, 7, Math.PI, 0); ctx.lineTo(7, 5); ctx.lineTo(3.2, 5); ctx.lineTo(3.2, 0); ctx.arc(0, 0, 3.2, 0, Math.PI, true); ctx.lineTo(-3.2, 5); ctx.lineTo(-7, 5); ctx.closePath(); }
+    ctx.fill(); ctx.stroke(); ctx.restore();
   }
   ctx.save(); ctx.translate(w / 2, h / 2); ctx.rotate(-vehicle.heading);
   ctx.fillStyle = neon ? '#ffe85a' : '#f6e3b7'; ctx.shadowBlur = 10; ctx.shadowColor = neon ? '#ff2bd6aa' : '#eaca8688';

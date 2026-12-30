@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/libs/meshopt_decoder.module.js';
-import { assembleSakura, SAKURA_URL } from './sakura-model.mjs?v=regions-1';
-import { PROP_TYPES } from './prop-types.mjs?v=regions-1';
+import { assembleSakura, SAKURA_URL } from './sakura-model.mjs?v=canyons-1';
+import { PROP_TYPES } from './prop-types.mjs?v=canyons-1';
 import { FIELD_TAG, fieldPropPath } from './field-props.mjs?v=field-1';
 
 export { fieldPropPath };
@@ -13,8 +13,10 @@ const fieldProp = (folder, name) => new URL(`./${fieldPropPath(folder, name)}?v=
 // and outcrops by place; without a variant, a prop's position picks among the
 // type's everyday models.
 const names = Object.fromEntries(Object.entries(PROP_TYPES).map(([type, { models }]) => [type, models.map(({ name }) => name)]));
+// Those that are another's shape in a color of their own: { name: { of, color } }.
+const recoloured = Object.fromEntries(Object.values(PROP_TYPES).flatMap(({ models }) => models.filter(({ of }) => of).map(({ name, of, color }) => [name, { of, color }])));
 // Which model files each part of the library is made from: [folder, name].
-export const NATURE_FILES = Object.values(names).flat().filter(name => name !== 'Sakura_Blossom').map(name => ['nature', name]);
+export const NATURE_FILES = Object.values(names).flat().filter(name => name !== 'Sakura_Blossom' && !recoloured[name]).map(name => ['nature', name]);
 // The scenes of several loaded files as one, for the assembly below.
 export function joinScenes(scenes) {
   const all = new THREE.Group();
@@ -173,11 +175,19 @@ function treeSections(geometry) {
   });
 }
 
+// The same light and dark in another color, which is what its average becomes.
+function recolour(parts, to) {
+  const bright = c => i => (c.getX(i) + c.getY(i) + c.getZ(i)) / 3;
+  let sum = 0, count = 0;
+  for (const part of parts) { const c = part.getAttribute('color'), at = bright(c); for (let i = 0; i < c.count; i++) sum += at(i); count += c.count; }
+  for (const part of parts) { const c = part.getAttribute('color'), at = bright(c); for (let i = 0; i < c.count; i++) { const k = at(i) * count / sum; c.setXYZ(i, to.r * k, to.g * k, to.b * k); } }
+}
+
 // One Blender asset from its root (at its ground contact): its meshes merged
 // into one geometry, and for a tree, each mesh as a breakable section. With
 // shade, the everyday models get their baked shading (bakeShade) and a far colour.
 function assembleRoot(scene, name, kind, shade = false) {
-  const root = scene.getObjectByName(name);
+  const { of = name, color } = recoloured[name] ?? {}, root = scene.getObjectByName(of);
   if (!root) throw new Error(`Scenery asset is missing ${name}`);
   const inverse = root.matrixWorld.clone().invert();
   let parts = [], twoSided = false;
@@ -197,6 +207,7 @@ function assembleRoot(scene, name, kind, shade = false) {
   let lowest = Infinity;
   for (const part of parts) { part.computeBoundingBox(); lowest = Math.min(lowest, part.boundingBox.min.y); }
   if (lowest > .02) for (const part of parts) part.translate(0, -lowest - .03, 0);
+  if (color) recolour(parts, new THREE.Color(color));
   const farColor = shade ? bakeShade(parts, kind) : null;
   const geometry = mergeParts(parts);
   const fragments = kind === 'tree' ? parts.map(part => {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
 import { cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from '../scenery.mjs';
-import { createTerrain, ULTRA_GRID } from '../terrain.mjs';
+import { createTerrain, FAR_GRID, ULTRA_GRID } from '../terrain.mjs';
 import { ultraIndices, ultraCoverage, FAR_SIZE, ULTRA_SIZE, FAR_VIEW, ULTRA_BLEND_END } from '../streaming-layout.mjs';
 import { createWorld } from '../world.mjs';
 
@@ -73,35 +73,64 @@ test('debris remains bounded, falls onto terrain, expires and clears on world re
 });
 
 test('horizon tiles cut out loaded far tiles, and far tiles meet them with identical heights', () => {
-  // A horizon tile has 32 × 32 squares (48 m), 8 × 8 under each far tile.
-  const split = new Uint8Array(32 * 32);
-  assert.equal(ultraIndices(0, 0, () => false, split).length, 32 * 32 * 6);
-  assert.equal(ultraIndices(-1, 2, (fx, fz) => fx === -4 && fz === 8, split).length, (1024 - 64) * 6);
+  // A horizon tile has n × n squares, a sixteenth of them under each far tile.
+  const n = ULTRA_SIZE / ULTRA_GRID, m = FAR_SIZE / FAR_GRID, split = new Uint8Array(n * n);
+  assert.equal(ultraIndices(0, 0, () => false, split).length, n * n * 6);
+  assert.equal(ultraIndices(-1, 2, (fx, fz) => fx === -4 && fz === 8, split).length, n * n * 6 * 15 / 16);
   assert.equal(ultraCoverage(0, 0, (fx, fz) => fx === 3 && fz === 3), 1 << 15);
   // The blend to horizon heights completes before the far tiles end.
   assert.ok(ULTRA_BLEND_END < FAR_VIEW * FAR_SIZE);
   const world = createWorld(100003), terrain = createTerrain(world);
-  const horizon = terrain.build(0, 0, ULTRA_SIZE, ULTRA_GRID), far = terrain.build(FAR_SIZE, 0, FAR_SIZE, 24);
+  const horizon = terrain.build(0, 0, ULTRA_SIZE, ULTRA_GRID), far = terrain.build(FAR_SIZE, 0, FAR_SIZE, FAR_GRID);
   // Along the far tile's whole outline, its fully blended height is the
   // horizon tile's own triangle surface: no cracks between the tiers.
-  const ultraAt = (x, z) => terrain.ultraSample(x, z).height;
-  for (let k = 0; k <= 16; k++) for (const [ix, iz] of [[k, 0], [k, 16], [0, k], [16, k]]) {
-    const i = iz * 17 + ix, x = FAR_SIZE + ix * 24, z = iz * 24;
+  const ultraAt = terrain.ultraHeight;
+  for (let k = 0; k <= m; k++) for (const [ix, iz] of [[k, 0], [k, m], [0, k], [m, k]]) {
+    const i = iz * (m + 1) + ix, x = FAR_SIZE + ix * FAR_GRID, z = iz * FAR_GRID;
     assert.ok(Math.abs(far.ultraHeight[i] - ultraAt(x, z)) < 1e-4);
   }
-  for (let iz = 0; iz <= 32; iz++) for (let ix = 0; ix <= 32; ix++) {
-    assert.equal(horizon.position[(iz * 33 + ix) * 3 + 1], Math.fround(world.height(ix * ULTRA_GRID, iz * ULTRA_GRID)));
+  // Where they share a point, they are lit and coloured alike too.
+  const both = ULTRA_GRID / FAR_GRID;
+  for (let iz = 0; iz <= m; iz += both) for (let ix = 0; ix <= m; ix += both) {
+    const i = (iz * (m + 1) + ix) * 3, j = (iz / both * (n + 1) + (FAR_SIZE / FAR_GRID + ix) / both) * 3;
+    for (let k = 0; k < 3; k++) assert.ok(Math.abs(far.ultraNormal[i + k] - horizon.normal[j + k]) < 1e-6 && Math.abs(far.ultraColor[i + k] - horizon.color[j + k]) < 1e-6);
+  }
+  for (let iz = 0; iz <= n; iz++) for (let ix = 0; ix <= n; ix++) {
+    assert.equal(horizon.position[(iz * (n + 1) + ix) * 3 + 1], Math.fround(world.height(ix * ULTRA_GRID, iz * ULTRA_GRID)));
     assert.ok(Math.abs(ultraAt(ix * ULTRA_GRID, iz * ULTRA_GRID) - world.height(ix * ULTRA_GRID, iz * ULTRA_GRID)) < 1e-4);
   }
   // Every square is cut along its diagonal nearer in height, in the mesh and its index lists alike.
   assert.deepEqual([...ultraIndices(0, 0, () => false, horizon.split)], [...horizon.index]);
 });
 
-test('coarseHeight and ultraHeight match coarseSample and ultraSample exactly', () => {
-  const world = createWorld(100003), terrain = createTerrain(world);
-  for (const [x, z] of [[0, 0], [17.3, -42.8], [-191.5, 312.4], [960, -1440], [1488.2, 2305.7]]) {
-    assert.equal(terrain.coarseHeight(x, z), terrain.coarseSample(x, z).height, `coarse (${x}, ${z})`);
-    assert.equal(terrain.ultraHeight(x, z), terrain.ultraSample(x, z).height, `ultra (${x}, ${z})`);
+test('a near chunk turns into exactly what the far tile draws there', () => {
+  const world = createWorld(100003), terrain = createTerrain(world), n = FAR_SIZE / FAR_GRID;
+  for (const [tx, tz] of [[0, 0], [-6, -4]]) { // plains, and a mountainside
+    const x0 = tx * FAR_SIZE, z0 = tz * FAR_SIZE, far = terrain.build(x0, z0, FAR_SIZE, FAR_GRID), near = terrain.build(x0 + 96, z0 + 192, 96, 4);
+    let colour = 0, points = 0;
+    for (let iz = 0; iz <= 24; iz++) for (let ix = 0; ix <= 24; ix++) {
+      const i = iz * 25 + ix, x = x0 + 96 + ix * 4, z = z0 + 192 + iz * 4;
+      assert.ok(Math.abs(near.coarseHeight[i] - terrain.coarseHeight(x, z)) < 1e-3, `(${x}, ${z})`);
+      if (ix % 2 || iz % 2) continue;
+      const j = (192 / FAR_GRID + iz / 2) * (n + 1) + 96 / FAR_GRID + ix / 2;
+      assert.equal(near.coarseHeight[i], far.position[j * 3 + 1]);
+      for (let k = 0; k < 3; k++) { assert.ok(Math.abs(near.coarseNormal[i * 3 + k] - far.normal[j * 3 + k]) < 1e-6); colour += Math.abs(near.coarseColor[i * 3 + k] - far.color[j * 3 + k]); points++; }
+    }
+    assert.ok(colour / points < .012, `colours ${colour / points} apart on average`);
+  }
+});
+test('mountains and canyon walls keep their shape as they come nearer', () => {
+  // How far the drawn ground moves on the screen (900 px tall) while a tier
+  // turns into the next, at the middle of that blend: 290 m and 1300 m off.
+  const pixels = (metres, away) => metres / away * 829, world = createWorld(3), terrain = createTerrain(world);
+  for (const [name, x0, z0] of [['mountains', 6154, 4065], ['canyon', 1480, 2600]]) {
+    const near = [], far = [];
+    for (let i = 0; i < 100; i++) for (let j = 0; j < 100; j++) {
+      const x = Math.round(x0 / 4) * 4 + (i - 50) * 4, z = Math.round(z0 / 4) * 4 + (j - 50) * 4, coarse = terrain.coarseHeight(x, z);
+      near.push(pixels(Math.abs(coarse - world.height(x, z)), 290)); far.push(pixels(Math.abs(terrain.ultraHeight(x, z) - coarse), 1300));
+    }
+    const most = list => list.sort((a, b) => a - b)[Math.floor(list.length * .95)];
+    assert.ok(most(near) < 6, `${name}: ${most(near)} px, near`); assert.ok(most(far) < 6, `${name}: ${most(far)} px, far`);
   }
 });
 

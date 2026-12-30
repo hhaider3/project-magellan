@@ -9,15 +9,16 @@ import { loadFieldProps, cherry } from './field-props.mjs';
 const { scene, files } = await loadFieldProps(NATURE_FILES);
 const library = assembleNatureLibrary(scene, cherry());
 
-test('Blender scenery contains nineteen colored, correctly scaled assets with bounded geometry', () => {
+test('Blender scenery contains twenty colored, correctly scaled assets with bounded geometry', () => {
   // One small file a model, self-contained and without textures (the cherry is sakura-model.mjs's).
   for (const { path, json } of files) {
     assert.ok(json.asset.generator.includes('Blender'), path);
     assert.ok(json.buffers.every(b => !b.uri), path); assert.equal(json.images?.length ?? 0, 0, path);
   }
   assert.ok(files.reduce((sum, file) => sum + file.bytes.length, 0) < 400 * 1024);
-  assert.equal(library.stats.length, 19);
-  const counts = { tree: 6, cactus: 2, rock: 2, boulder: 2, bush: 3, outcrop: 3, scree: 1 };
+  // (Nineteen models, and the shale again in the Canyons' red.)
+  assert.equal(library.stats.length, 20);
+  const counts = { tree: 6, cactus: 2, rock: 3, boulder: 2, bush: 3, outcrop: 3, scree: 1 };
   for (const [kind, variants] of Object.entries(library.variants)) {
     assert.equal(variants.length, counts[kind], kind);
     for (const [variant, { geometry, material }] of variants.entries()) {

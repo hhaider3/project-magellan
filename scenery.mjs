@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { featurePoint, hash } from './world.mjs?v=regions-1';
+import { featurePoint, hash } from './world.mjs?v=canyons-1';
 
 // Three.js BufferGeometry.clone() shares userData with its source. Detach it
 // before marking ownership, or the shared template becomes disposable too.
@@ -164,7 +164,7 @@ export function* landmarkStandinSteps(features, world, terrain, origin) {
   const deltas = (x, z) => {
     const key = `${Math.round(x * 8)},${Math.round(z * 8)}`;
     let d = sampled.get(key);
-    if (!d) { const fine = world.surface(x, z); d = [(terrain.coarseHeight ? terrain.coarseHeight(x, z) : terrain.coarseSample(x, z).height) - fine, (terrain.ultraHeight ? terrain.ultraHeight(x, z) : terrain.ultraSample(x, z).height) - fine]; sampled.set(key, d); }
+    if (!d) { const fine = world.surface(x, z); d = [terrain.coarseHeight(x, z) - fine, terrain.ultraHeight(x, z) - fine]; sampled.set(key, d); }
     return d;
   };
   for (const feature of features) {

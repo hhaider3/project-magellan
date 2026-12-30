@@ -8,6 +8,21 @@ The audit did find a spatial mismatch before the correction: linear interpolatio
 
 These measurements establish pose/terrain alignment for the sampled routes, not the absence of every visible jitter or GPU/compositor stall. The probe adds raycasting and diagnostic work, so use the separate frame-timing harness for performance measurements. Unit regressions also cover synthetic ridges/valleys, the previously failing desert path, preserved flight/transformation interpolation, clearance and world resets.
 
+## The Canyons, and finer distant land
+
+Two changes made together: the Canyons, and distant land drawn from points 8 m apart instead of 24 (the horizon 24 instead of 48), so that mountains and cliffs keep their shape as they come nearer. Apple M2, headless Chromium with ANGLE Metal, High, 2448×1530; 11 s along the roads at 40 m/s, then 5 s turning on the spot:
+
+| | Late frames | Draw calls / triangles | GPU time a frame, mean / p95 (ms) | Load (s) |
+| --- | ---: | ---: | ---: | ---: |
+| Woods, seed 11, before (79b8dbe) | 0 of 660 | 367 / 845,000 | 11.6 / 13.6 | 4.5 |
+| Woods, seed 11, after | 0 of 660 | 368 / 1,025,000 | 12.0 / 13.6 | 5.1 |
+| Canyons, seed 11 | 0 of 660 | 389 / 862,000 | 12.0 / 13.9 | 5.5 |
+| Canyons, seed 42 | 0 of 660 | 337 / 732,000 | 11.3 / 14.0 | 5.7 |
+
+- **Arches and towers** are built in the terrain workers, one mesh a tile: 1,000–6,400 triangles each up close and 230–1,200 far off. The two change over at 300–360 m, as the other landmarks do.
+- **The rock's colours** come from one 512-texel strip read by height, shared by the ground, the arches and their far models.
+- **The land costs more to work out:** about 1.3 µs a point in and around the Canyons against 0.5 µs for the same points before, all of it in the workers and the road planning.
+
 ## No more slow frames in between
 
 The average frame was fine; a few were far slower, up to a 50 ms freeze. What they were doing, and what changed:

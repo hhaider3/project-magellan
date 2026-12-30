@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { assembleNatureLibrary, addPalms, addSynthProps, glowLook, NATURE_FILES, PALM_FILES, SYNTH_PROP_FILES } from '../nature-models.mjs';
 import { createDebris } from '../debris.mjs';
+import { PROP_TYPES, VARIANT } from '../prop-types.mjs';
 import { loadFieldProps, cherry } from './field-props.mjs';
 
 const everyday = async () => assembleNatureLibrary((await loadFieldProps(NATURE_FILES)).scene, cherry());
@@ -17,7 +18,7 @@ test('synthwave has a cactus, rock and boulder for each everyday one, the same s
   for (const kind of KINDS) {
     const first = library.synthProps[kind];
     assert.equal(first, plain.variants[kind].length);
-    assert.equal(library.variants[kind].length, first * 2);
+    assert.equal(library.variants[kind].length, first + Math.min(first, PROP_TYPES[kind].everyday ?? first));
     library.variants[kind].slice(first).forEach(({ name, geometry, material, bounds, standinColor, standinGlow }, i) => {
       assert.equal(material.name, 'Synth_Glow'); assert.equal(material.vertexColors, true); assert.equal(material.side, THREE.DoubleSide);
       assert.ok(bounds && standinColor && standinGlow, 'far off, a stand-in sized, coloured and glowing for it');
@@ -48,6 +49,8 @@ test('only synthwave grows them: everyday choices are unchanged, and each takes 
     assert.equal(library.variantFor(prop), everyday);
     if (KINDS.includes(type)) assert.equal(library.variantFor(prop, true), library.synthProps[type] + everyday);
   }
+  // A region's own stone has none made for it: it turns into one of theirs.
+  assert.match(library.variants.rock[library.variantFor({ type: 'rock', x: 5, z: 9, variant: VARIANT.rock.redstone }, true)].name, /^Rock_Synth/);
 });
 
 test('synthwave debris is dark violet with one piece in three neon, which glows', () => {

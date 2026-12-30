@@ -7,7 +7,7 @@
 // where it crosses a dip, low banks hold the water in. Pure logic, shared by
 // the worker (terrain, water meshes) and the main thread (physics).
 import { hash, smoothstep, clamp } from './noise.mjs?v=regions-1';
-import { lakeRadius } from './lakes.mjs?v=review-1';
+import { lakeRadius } from './lakes.mjs?v=canyons-1';
 
 // A river ends at most 6 km from its mouth, on its sea's shore: seas further
 // than that beyond their shores have no rivers here.

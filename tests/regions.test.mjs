@@ -121,9 +121,9 @@ test('every type of prop has its models, sizes and a stand-in the game can draw'
 });
 
 // A region that isn't in the game, to show one entry is enough: pale salt
-// flats in the dry, temperate middle, crowded with stones and dead trees.
+// flats in the wet, temperate middle, crowded with stones and dead trees.
 const salt = {
-  id: 'salt', name: 'THE SALT FLATS', place: slot({ cold: [.5, .6], dry: [.54, 1] }),
+  id: 'salt', name: 'THE SALT FLATS', place: slot({ cold: [.42, .62], dry: [0, .42] }),
   relief: { swell: 1, hills: .1, rollers: 0 },
   ground: { color: '#e6e4dc', is: { sand: 1 } },
   plants: { stones: .5, tries: 60, room: 4, list: [{ under: 1, type: 'tree', variant: 'dead', scale: .6 }] },

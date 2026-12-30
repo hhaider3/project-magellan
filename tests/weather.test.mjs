@@ -76,7 +76,7 @@ test('region weights in a real world sum to one and the chance blends between re
   const world = createWorld(3);
   for (let i = 0; i < 200; i++) {
     const x = (i % 20) * 900 - 9000, z = Math.floor(i / 20) * 900 - 4500, w = regionWeights(world, x, z);
-    assert.ok(Math.abs(w.snow + w.frost + w.desert + w.woods + w.meadow - 1) < 1e-9);
+    assert.ok(Math.abs(Object.values(w).reduce((sum, share) => sum + share, 0) - 1) < 1e-9);
     for (const v of Object.values(w)) assert.ok(v >= -1e-9 && v <= 1 + 1e-9);
     const { chance } = precipitationChance(w);
     assert.ok(chance >= PRECIPITATION.desert - 1e-9 && chance <= PRECIPITATION.snow + 1e-9);
