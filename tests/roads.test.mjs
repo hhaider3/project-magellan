@@ -14,6 +14,13 @@ const buildRoadside = (world, terrain, cx, cz) => buildRoadsideWith(world, terra
 const RADIUS = 3000;
 const worlds = [3, 11].map(seed => { const world = createWorld(seed); world.prepareRoads(0, 0, RADIUS, Infinity); return world; });
 const roadsOf = world => world.roadsNear(0, 0, RADIUS), networkOf = world => world.roadsNear(0, 0, RADIUS, true);
+// Where a near chunk's road map (128² texels, edge to edge) holds the texel nearest a place in it.
+const roadTexel = (x, z) => (Math.round(z / CHUNK * 127) * 128 + Math.round(x / CHUNK * 127)) * 4;
+// A channel of the map there as the ground shader reads it, blended between texels.
+const roadSample = (map, x, z, channel) => {
+  const u = x / CHUNK * 127, v = z / CHUNK * 127, i = Math.min(126, Math.floor(u)), j = Math.min(126, Math.floor(v)), f = u - i, g = v - j, at = (a, b) => map[(b * 128 + a) * 4 + channel];
+  return (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g;
+};
 const bridgesOf = world => roadsOf(world).flatMap(road => road.bridges.map(bridge => ({ road, bridge, unit: road.length / (road.count - 1) })));
 
 test('roads follow the land: evenly spaced points, an 11% grade at most, and junctions that meet', () => {
@@ -148,11 +155,32 @@ test('roads and rivers worked out a slice at a time match those worked out at on
 test('road maps paint each road where the physics puts it', () => {
   const world = worlds[0], road = networkOf(world).find(r => !r.bridges.length), size = 96, res = 128;
   const p = world.alongRoad(road, road.length / 2), x0 = Math.floor(p.x / size) * size, z0 = Math.floor(p.z / size) * size;
-  const { map } = world.roadMap(x0, z0, size, res), texel = size / res;
+  const { map } = world.roadMap(x0, z0, size, res), texel = size / (res - 1);
   for (let j = 0; j < res; j += 7) for (let i = 0; i < res; i += 7) {
-    const x = x0 + (i + .5) * texel, z = z0 + (j + .5) * texel, d = world.roadAt(x, z).d;
+    const x = x0 + i * texel, z = z0 + j * texel, d = world.roadAt(x, z).d;
     // Distance to the road in 5 cm steps, out to 12.75 m.
     assert.ok(Math.abs(map[(j * res + i) * 4] * .05 - Math.min(d, 12.75)) < texel, `texel ${i}, ${j}: ${map[(j * res + i) * 4] * .05} m vs ${d} m`);
+  }
+});
+
+test('road maps agree where tiles meet, so road lines run on across every seam', () => {
+  const world = worlds[0], res = 128;
+  // Near chunks, far tiles and horizon tiles, each beside its neighbours to the east and south.
+  for (const [size, reach] of [[96, 5], [384, 2], [1536, 1]]) {
+    const cache = new Map(), at = (x, z) => { const key = `${x},${z}`; if (!cache.has(key)) cache.set(key, world.roadMap(x * size, z * size, size, res, size === 96)); return cache.get(key); };
+    let crossings = 0;
+    for (let x = -reach; x < reach; x++) for (let z = -reach; z < reach; z++) for (let k = 0; k < res; k++) {
+      for (const [other, from, to] of [[at(x + 1, z), k * res + res - 1, k * res], [at(x, z + 1), (res - 1) * res + k, k]]) {
+        const here = at(x, z);
+        if (here.map[from * 4] < 100) crossings++;
+        // The same place, so the same road there, to the last step of rounding.
+        for (const channel of [0, 1, 2, 3]) for (const kind of ['map', 'info']) {
+          const a = here[kind][from * 4 + channel], b = other[kind][to * 4 + channel];
+          assert.ok(Math.abs(a - b) <= 1, `${size} m tiles at ${x}, ${z}, texel ${k}: ${kind} channel ${channel} is ${a} on one side and ${b} on the other`);
+        }
+      }
+    }
+    assert.ok(crossings > 20, `${size} m tiles: ${crossings} texels of road on the seams`);
   }
 });
 
@@ -191,8 +219,8 @@ test('the centre line is solid on about a fifth of the road, and road maps know 
     const road = networkOf(world).find(r => !r.bridges.length);
     for (const side of [-1, 1]) {
       const p = world.alongRoad(road, road.length / 2, side), x0 = Math.floor(p.x / CHUNK) * CHUNK, z0 = Math.floor(p.z / CHUNK) * CHUNK;
-      const { map, info } = world.roadMap(x0, z0, CHUNK, 128, true), q = (Math.floor((p.z - z0) / .75) * 128 + Math.floor((p.x - x0) / .75)) * 4;
-      assert.ok(Math.abs((map[q + 3] / 255 * 2 - 1) * 4 - side) < .2, `a point 1 m ${side > 0 ? 'left' : 'right'} of the centre line`);
+      const { map, info } = world.roadMap(x0, z0, CHUNK, 128, true), q = roadTexel(p.x - x0, p.z - z0);
+      assert.ok(Math.abs((roadSample(map, p.x - x0, p.z - z0, 3) / 255 * 2 - 1) * 4 - side) < .05, `a point 1 m ${side > 0 ? 'left' : 'right'} of the centre line`);
       // Mid-road: no junction near, and not a side road's approach.
       assert.equal(info[q + 2], 255); assert.equal(info[q + 3], 128);
     }
@@ -290,7 +318,7 @@ test('now and then a junction is a roundabout: a ring round a bare island, every
     assert.ok(Math.hypot(ring.points[0] - ring.points[ring.count * 2 - 2], ring.points[1] - ring.points[ring.count * 2 - 1]) < .01, 'the ring closes');
     // The island has no asphalt painted on it.
     const x0 = Math.floor(junction.x / CHUNK) * CHUNK, z0 = Math.floor(junction.z / CHUNK) * CHUNK, { map } = world.roadMap(x0, z0, CHUNK, 128, true);
-    const q = (Math.floor((junction.z - z0) / .75) * 128 + Math.floor((junction.x - x0) / .75)) * 4;
+    const q = roadTexel(junction.x - x0, junction.z - z0);
     assert.ok(map[q] * .05 > ROAD_HALF + 3, `${ring.id}: a bare island`);
   }
   assert.ok(rings > 0, 'some roundabouts near the start');
@@ -379,7 +407,7 @@ test('roadMap preserves the clear other-road channel on single roads, and rounda
   assert.ok(here.od > 25, 'mid-road point is well clear of other roads');
   const x0 = Math.floor(p.x / CHUNK) * CHUNK, z0 = Math.floor(p.z / CHUNK) * CHUNK;
   const { map } = world.roadMap(x0, z0, CHUNK, 128, true);
-  const q = (Math.floor((p.z - z0) / .75) * 128 + Math.floor((p.x - x0) / .75)) * 4;
+  const q = roadTexel(p.x - x0, p.z - z0);
   assert.equal(map[q + 2], 255, 'single-road texel keeps other-road distance at 25.5 m (not clamped to 12.75 m)');
   // Seed 1 has roundabout 0,1 shifted into negative x (~ -51 m); its western
   // rim lies past x = -60, where a narrow 40 m ring pad missed cell 0.

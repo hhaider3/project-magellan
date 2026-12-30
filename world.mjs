@@ -1,7 +1,7 @@
 import { cycleState, stepCycle, cycleCarve, skimWorld, CYCLE_BOOST_SPEED, CYCLE_WATER_GAP } from './cycle-motion.mjs?v=review-1';
 // Shared, deterministic world and vehicle simulation. No browser or renderer required.
 import { createLakes, lakeRadius } from './lakes.mjs?v=review-1';
-import { createRoads, ROAD_HALF, ROAD_REACH, ROAD_CELL } from './roads.mjs?v=review-1';
+import { createRoads, ROAD_HALF, ROAD_REACH, ROAD_CELL } from './roads.mjs?v=seams-1';
 import { createRivers } from './rivers.mjs?v=review-1';
 import { stepAmphibious } from './amphibious-motion.mjs?v=review-1';
 import { controlAxis } from './controls.mjs?v=slider-1';

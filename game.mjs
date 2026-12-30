@@ -1,34 +1,34 @@
 import { createCycleTrail, createWaterSpray } from './cycle-trail.mjs?v=realism-1';
 import { skimWorld, CYCLE_MAX_LEAN } from './cycle-motion.mjs?v=review-1';
-import { createTerrain } from './terrain.mjs?v=review-1';
+import { createTerrain } from './terrain.mjs?v=seams-1';
 import { createWater } from './water.mjs?v=review-1';
-import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=review-1';
+import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=seams-1';
 import { loadVehicleModel, poseRoadsterWing, VEHICLE_NAMES } from './vehicle-model.mjs?v=review-1';
 import { createShowroom } from './garage.mjs?v=review-1';
 import { vehicleOrder, vehicleForTheme, VEHICLE_SPECS, PREVIEWS } from './vehicle-specs.mjs?v=flight-2';
 import { createProfiler } from './profiling.mjs?v=timing-1';
-import { createDebris } from './debris.mjs?v=review-1';
+import { createDebris } from './debris.mjs?v=seams-1';
 import { createDust } from './dust.mjs?v=review-1';
 import { createThrusterPlumes, createVapour } from './thrusters.mjs?v=roadster-1';
 import { ROADSTER, hoverWorld } from './roadster-motion.mjs?v=review-1';
 import { createVehiclePresentation } from './vehicle-presentation.mjs?v=flight-2';
 import { followTarget, followValue } from './camera-motion.mjs?v=review-1';
 import { createTreeBreakage } from './tree-breakage.mjs?v=realism-1';
-import { loadNatureLibrary, palmMaterial } from './nature-models.mjs?v=review-1';
-import { keepCoverage } from './sakura-model.mjs?v=review-1';
+import { loadNatureLibrary, palmMaterial } from './nature-models.mjs?v=seams-1';
+import { keepCoverage } from './sakura-model.mjs?v=seams-1';
 import { createBreakAudio } from './break-audio.mjs?v=review-1';
 import { createVehicleAudio } from './vehicle-audio.mjs?v=review-1';
 import { createMusic, volumeGain } from './music.mjs?v=review-1';
 import { installSunShadowFade, separateVehicleShadow } from './shadow-fade.mjs?v=headroom-1';
-import { createGrass } from './grass.mjs?v=review-1';
+import { createGrass } from './grass.mjs?v=seams-1';
 import { createPerfMeter, createGpuTimer } from './perf-meter.mjs?v=perf-2';
 import { QUALITY_PRESETS, qualityLevels, presetLevel, autoStartLevel, createAutoQuality } from './quality.mjs?v=blur-1';
 import { controlAxis, steerAxis } from './controls.mjs?v=slider-1';
 import { readTilt, tiltAxes } from './tilt.mjs?v=tilt-1';
 import { toggleFlight, flightAxes, TAKEOFF_SPEED, STALL_SPEED } from './flight-motion.mjs?v=review-1';
 import { toggleCycleFlight, CYCLE_LAUNCH_SPEED, CYCLE_STALL_SPEED } from './cycle-flight.mjs?v=review-1';
-import { createClouds } from './clouds.mjs?v=review-1';
-import { weatherAt, regionWeights } from './weather.mjs?v=review-1';
+import { createClouds } from './clouds.mjs?v=seams-1';
+import { weatherAt, regionWeights } from './weather.mjs?v=seams-1';
 import { createSky, installAerialHaze } from './sky.mjs?v=review-1';
 import { SYNTHWAVE, GRID_CELL, GRID_LINE, SYNTH_GRID_GLSL, synthwaveLight } from './synthwave.mjs?v=synth-1';
 import { daylight, advanceClock, clockLabel, startHour } from './daylight.mjs?v=realism-1';
@@ -36,10 +36,10 @@ import { createWeatherEffects, toneMappedHorizon } from './weather-effects.mjs?v
 import { createLightning, createThunder } from './storm.mjs?v=review-1';
 import { createPetals, TREES as PETAL_TREES } from './petals.mjs?v=review-1';
 import * as THREE from 'three';
-import { CHUNK, GRID, ROAD_HALF, FIXED_DT, featurePoint, clamp, mix, smoothstep, hash, createWorld, createVehicle, stepVehicle, recoverVehicle, groundAt, VARIANT, SAKURA_HEIGHT } from './world.mjs?v=review-1';
+import { CHUNK, GRID, ROAD_HALF, FIXED_DT, featurePoint, clamp, mix, smoothstep, hash, createWorld, createVehicle, stepVehicle, recoverVehicle, groundAt, VARIANT, SAKURA_HEIGHT } from './world.mjs?v=seams-1';
 import { SNOW_LINE } from './landforms.mjs?v=climate-1';
-import { ROAD_MAP } from './roads.mjs?v=review-1';
-import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=review-1';
+import { ROAD_MAP } from './roads.mjs?v=seams-1';
+import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=seams-1';
 import { createMotionBlur } from './motion-blur.mjs?v=blur-5';
 import { BAYER, createSixteenBit, pixelGrid } from './sixteen-bit.mjs?v=16bit-1';
 
@@ -620,7 +620,7 @@ function terrainSurface(roadMap, size, roadInfo = null) {
   const texture = roadTexture(roadMap), detail = roadInfo ? roadTexture(roadInfo) : blankRoadInfo;
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
   material.onBeforeCompile = shader => { compileTerrain(shader); Object.assign(shader.uniforms, { uRoadMap: { value: texture }, uRoadInfo: { value: detail }, uRoadSize: { value: size } }); };
-  material.customProgramCacheKey = () => 'terrain-roads-5';
+  material.customProgramCacheKey = () => 'terrain-roads-6';
   material.userData.roadMaps = roadInfo ? [texture, detail] : [texture];
   return material;
 }
@@ -634,6 +634,8 @@ attribute float coarseHeight;
 attribute vec3 coarseNormal;
 attribute vec3 coarseColor;
 attribute float ultraHeight;
+// A road map's outermost texels lie on its tile's edges (roads.mjs).
+vec2 roadUV(vec2 at){return (at/uRoadSize*${(ROAD_MAP - 1).toFixed(1)}+.5)/${ROAD_MAP.toFixed(1)};}
 float terrainBlend(){return smoothstep(220.0,360.0,distance((modelMatrix*vec4(position,1.0)).xz,uStreamCenter));}
 float ultraBlend(){return smoothstep(${ULTRA_BLEND_START.toFixed(1)},${ULTRA_BLEND_END.toFixed(1)},distance((modelMatrix*vec4(position,1.0)).xz,uStreamCenter));}
 `;
@@ -643,7 +645,7 @@ function compileTerrain(shader) {
   shader.vertexShader = lodDeclaration + 'varying vec2 vGroundXZ; varying vec3 vGroundWorld;\n' + shader.vertexShader;
   shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=mix(objectNormal,coarseNormal,terrainBlend());');
   shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvColor=mix(vColor,coarseColor,terrainBlend());');
-  shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y=mix(mix(position.y,coarseHeight,terrainBlend()),ultraHeight,ultraBlend());\nvGroundXZ=(modelMatrix*vec4(position,1.0)).xz;vGroundWorld=(modelMatrix*vec4(transformed,1.0)).xyz;vRoadUV=position.xz/uRoadSize;');
+  shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y=mix(mix(position.y,coarseHeight,terrainBlend()),ultraHeight,ultraBlend());\nvGroundXZ=(modelMatrix*vec4(position,1.0)).xz;vGroundWorld=(modelMatrix*vec4(transformed,1.0)).xyz;vRoadUV=roadUV(position.xz);');
   shader.fragmentShader = `varying vec2 vGroundXZ; varying vec3 vGroundWorld; varying vec2 vRoadUV;
     uniform float uTime; uniform vec4 uCausticLake; uniform sampler2D uRoadMap, uRoadInfo; uniform float uWet, uSnowCover, uCalm; uniform vec3 uSkyReflection;
     uniform float uSynth; uniform vec3 uSw_floor, uSw_road, uSw_gridLow, uSw_gridHigh, uSw_roadEdge, uSw_roadCentre;
@@ -1758,7 +1760,7 @@ function beginWorldLoad(continueDriving = false) {
   for (const tile of ultraTiles.values()) disposeTile(tile); ultraTiles.clear();
   terrain = createTerrain(world);
   waterSystem.clear(); distantAt = { x: Infinity, z: Infinity }; distantReady = false;
-  workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=review-1', import.meta.url), { type: 'module' }));
+  workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=seams-1', import.meta.url), { type: 'module' }));
   const failed = message => { streamError = message; running = false; $('loadError').hidden = false; $('startBtn').firstElementChild.textContent = 'Unable to prepare the world'; };
   const received = ({ data }) => {
     if (data.generation !== generation) return;

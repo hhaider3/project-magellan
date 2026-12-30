@@ -638,7 +638,10 @@ export function createRoads({ seed, ground, mountainAt, woodlandAt = () => 0, we
     return e.tees;
   }
 
-  // A road map for one terrain tile: ROAD_MAP² texels of RGBA. R: distance
+  // A road map for one terrain tile: ROAD_MAP² texels of RGBA, the outermost
+  // on the tile's very edges, so that two tiles say the same where they meet
+  // and lines run on across the seam (the ground shader looks them up to
+  // match: uv = (place * (n - 1) + .5) / n, place 0–1 across the tile). R: distance
   // to the nearest road (0–12.75 m, 5 cm steps, as if every road were
   // standard width: see ROAD_EXTRA); G: where the centre-line dashes fall
   // along it (the cosine of a 14 m cycle); B: distance to the nearest other
@@ -658,7 +661,7 @@ export function createRoads({ seed, ground, mountainAt, woodlandAt = () => 0, we
   // lane lies left (right) of the centre line, 200 (55) where it gives way
   // to a roundabout.
   function roadMap(x0, z0, size, res = ROAD_MAP, near = true) {
-    const n = res * res, texel = size / res, nearest = new Float32Array(n).fill(Infinity), other = new Float32Array(n).fill(25.5);
+    const n = res * res, texel = size / (res - 1), nearest = new Float32Array(n).fill(Infinity), other = new Float32Array(n).fill(25.5);
     const phase = new Float32Array(n), side = new Float32Array(n), owner = new Int32Array(n).fill(-1), reach = 25.5 + texel;
     const list = roadsNear(x0 + size / 2, z0 + size / 2, size * .75 + reach);
     list.forEach((e, ei) => {
@@ -669,7 +672,7 @@ export function createRoads({ seed, ground, mountainAt, woodlandAt = () => 0, we
         const i0 = Math.max(0, Math.floor((Math.min(ax, ax + dx) - reach - x0) / texel)), i1 = Math.min(res - 1, Math.ceil((Math.max(ax, ax + dx) + reach - x0) / texel));
         const j0 = Math.max(0, Math.floor((Math.min(az, az + dz) - reach - z0) / texel)), j1 = Math.min(res - 1, Math.ceil((Math.max(az, az + dz) + reach - z0) / texel));
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-          const x = x0 + (i + .5) * texel, z = z0 + (j + .5) * texel, t = clamp(((x - ax) * dx + (z - az) * dz) / len2, 0, 1);
+          const x = x0 + i * texel, z = z0 + j * texel, t = clamp(((x - ax) * dx + (z - az) * dz) / len2, 0, 1);
           if (islands.some(o => (x - o.x) ** 2 + (z - o.z) ** 2 < o.r * o.r)) continue;
           const d = Math.hypot(ax + dx * t - x, az + dz * t - z) - e.extra, q = j * res + i;
           if (owner[q] !== ei) {
