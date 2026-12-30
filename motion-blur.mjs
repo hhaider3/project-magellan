@@ -121,10 +121,11 @@ const neighbourShader = /* glsl */ `
     gl_FragColor = vec4(best, 0.0, 1.0);
   }`;
 
-// With the blur off: the scene as it is.
+// With the blur off: the scene as it is. (Opaque, as the blur's picture is: in
+// the scene's own alpha is what set its props' coverage, coverageOnly in game.mjs.)
 const copyShader = /* glsl */ `
   uniform sampler2D tColor;
-  void main() { gl_FragColor = texelFetch(tColor, ivec2(gl_FragCoord.xy), 0); }`;
+  void main() { gl_FragColor = vec4(texelFetch(tColor, ivec2(gl_FragCoord.xy), 0).rgb, 1.0); }`;
 
 // The blur itself, drawn to the screen.
 const blurShader = /* glsl */ `
@@ -141,7 +142,7 @@ const blurShader = /* glsl */ `
     vec2 scatter = fract(52.9829189 * fract(vec2(dot(px, vec2(.06711056, .00583715)), dot(px, vec2(.00583715, .06711056))))) - .5;
     vec2 reach = texelFetch(tNeighbours, ivec2(clamp((px + scatter * uTile) / uTile, vec2(0.0), uResolution / uTile - .5)), 0).xy;
     float reachLength = length(reach);
-    if (reachLength < .5) { gl_FragColor = color; return; }
+    if (reachLength < .5) { gl_FragColor = vec4(color.rgb, 1.0); return; }
     vec4 here = texelFetch(tMotion, ivec2(px), 0);
     float depthX = here.z, speedX = max(length(here.xy), .5);
     // Within a few per cent of each other's distance, two points blur together.
@@ -165,7 +166,7 @@ const blurShader = /* glsl */ `
       float w = front * cone(d, speedY) + behind * cone(d, speedX) + cylinder(d, speedY) * cylinder(d, speedX) * 2.0;
       weight += w; sum += w * texture2D(tColor, uvY);
     }
-    gl_FragColor = sum / weight;
+    gl_FragColor = vec4(sum.rgb / weight, 1.0);
   }`;
 
 export function createMotionBlur(renderer) {

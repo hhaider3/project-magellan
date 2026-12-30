@@ -40,8 +40,8 @@ import { CHUNK, GRID, ROAD_HALF, FIXED_DT, featurePoint, clamp, mix, smoothstep,
 import { SNOW_LINE } from './landforms.mjs?v=climate-1';
 import { ROAD_MAP } from './roads.mjs?v=review-1';
 import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=review-1';
-import { createMotionBlur } from './motion-blur.mjs?v=blur-4';
-import { createSixteenBit, pixelGrid } from './sixteen-bit.mjs?v=16bit-1';
+import { createMotionBlur } from './motion-blur.mjs?v=blur-5';
+import { BAYER, createSixteenBit, pixelGrid } from './sixteen-bit.mjs?v=16bit-1';
 
 const $ = id => document.getElementById(id);
 const coarse = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0;
@@ -220,7 +220,7 @@ const motionBlur = createMotionBlur(renderer);
 // (swap, of the usual 260–340 m), and the land drawn only out to a fog a few
 // hundred metres off (further from the air). setTheme switches it.
 const sixteenBit = createSixteenBit(renderer);
-const SIXTEEN_BIT = { name: '16-bit', shadow: 0, farShadow: 0, grass: { density: 0, range: 36, fade: 16, blades: 'simple' }, swap: .22, fogNear: 140, fogFar: 380, fogNearAloft: 700, fogFarAloft: 1700 };
+const SIXTEEN_BIT = { name: '16-bit', shadow: 0, farShadow: 0, grass: { density: 0, range: 36, fade: 16, blades: 'simple' }, swap: .22, swapFade: 24, fogNear: 140, fogFar: 380, fogNearAloft: 700, fogFarAloft: 1700 };
 let theme = 'normal', themeReady = false; // (ready: once everything applyQuality sets exists, at the end of this file)
 // The canvas: the window's size at the graphics level's share of the
 // screen's pixels, or 16-bit mode's few big ones (the last column and row may
@@ -556,6 +556,52 @@ function updateWeather(dt) {
 // shader program.
 // (uSwapScale: how far off props give way to their stand-ins, of the usual distance: applyQuality.)
 const swapScaleUniform = { value: 1 }, streamUniforms = { uStreamCenter: streamCenterUniform, uSwapScale: swapScaleUniform };
+// A prop never switches from its stand-in to its real model in one frame: it
+// dissolves from one into the other over the SWAP_FADE metres inside its swap
+// distance (swapDistance). First the model comes in over the stand-in, which
+// is still whole, then the stand-in goes from behind the model, now whole
+// itself: something solid stands there throughout, so nothing turns ghostly.
+// Each comes and goes sample by sample (multisample coverage), with a grain
+// finer than one sample's step so that it isn't seen to go in four steps.
+// 16-bit mode has one sample a pixel (uSwapDither): there each pixel, in the
+// fixed pattern its colours are dithered in, goes over from one to the other.
+const SWAP_FADE = 70;
+const swapFadeUniform = { value: SWAP_FADE }, swapDitherUniform = { value: 0 };
+Object.assign(streamUniforms, { uSwapFade: swapFadeUniform, uSwapDither: swapDitherUniform });
+// How far through its swap a prop is at distance d: 0 all stand-in, 1 all model.
+const SWAP_VERTEX = `uniform float uSwapScale, uSwapFade, uSwapDither;
+  float swapProgress(float at, float d) { return clamp((at * uSwapScale - d) / uSwapFade, 0.0, 1.0); }
+  float modelCover(float p) { return uSwapDither > .5 ? p : smoothstep(0.0, .5, p); }
+  float standinCover(float p) { return uSwapDither > .5 ? 1.0 - p : 1.0 - smoothstep(.5, 1.0, p); }
+  // While both are drawn the model stands a little nearer, along the line of
+  // sight (so it looks no different): it shows over its stand-in rather than
+  // through it, and surfaces they share don't fight. (Never the stand-in
+  // farther off, which would sink a ramp's deck into the ground under it.)
+  vec4 beforeStandin(vec4 view, float metres, float p) {
+    float near = uSwapDither > .5 ? 0.0 : metres * smoothstep(0.0, .2, p) * (1.0 - smoothstep(.5, 1.0, p));
+    return vec4(view.xyz * (1.0 - near / max(length(view.xyz), 2.0 * metres)), 1.0);
+  }
+`;
+// The alpha that covers this share of a pixel's samples (0: discard it).
+// other: the pixels a model at the opposite cover leaves, for its stand-in.
+const DISSOLVE_FRAGMENT = `uniform float uSwapDither;
+  const float swapBayer[16] = float[16](${BAYER.map(v => v.toFixed(1)).join(', ')});
+  float dissolve(float cover, bool other) {
+    if (cover >= 1.0 || cover <= 0.0) return cover;
+    if (uSwapDither > .5) {
+      ivec2 at = ivec2(gl_FragCoord.xy) & 3;
+      float grain = (swapBayer[at.y * 4 + at.x] + .5) / 16.0;
+      return (other ? cover >= 1.0 - grain : cover > grain) ? 1.0 : 0.0;
+    }
+    float grain = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))));
+    return clamp(cover + (grain - .5) * .25, 0.0, 1.0);
+  }
+`;
+// Alpha that sets a material's coverage: drawn with the opaque scenery, no
+// blending (so three.js keeps the alpha). It is left in the picture too, which
+// is made opaque again as it reaches the canvas (present, motion-blur.mjs):
+// blending that spared it cost 2 ms of GPU time a frame.
+const coverageOnly = mat => Object.assign(mat, { alphaToCoverage: true, transparent: false, blending: THREE.NoBlending });
 const grass = createGrass(streamUniforms.uStreamCenter, levels[qualityLevel].grass, roadLook);
 const roadTexture = data => {
   const texture = new THREE.DataTexture(data, ROAD_MAP, ROAD_MAP, THREE.RGBAFormat);
@@ -838,10 +884,10 @@ const bushGeo = new THREE.IcosahedronGeometry(1, 0).scale(1.1, .7, .9).translate
 const matrix = new THREE.Matrix4(), quaternion = new THREE.Quaternion(), upAxis = new THREE.Vector3(0, 1, 0), scaleVec = new THREE.Vector3(), pointVec = new THREE.Vector3();
 const fadingMaterials = new WeakSet();
 // Real props fade with distance. Trees, cacti, rocks, boulders, bushes and
-// posts (swap: true) stay fully opaque and stop at their own swap distance,
-// where far-tile stand-ins take over (bushes and posts are too small to need
-// one). Landmarks, and every prop on Low graphics, fade out instead over
-// 220–350 m, using multisample coverage.
+// landmarks (modes swap and landmark) dissolve into their far-tile stand-ins
+// at their own swap distance (SWAP_FADE); scree, too small to need one, just
+// comes and goes there. The roadside, and every prop on Low graphics, fades
+// out instead over 220–350 m, using multisample coverage.
 function softenScenery(mat, mode = 'fade') {
   const swap = mode !== 'fade', landmark = mode === 'landmark';
   if (fadingMaterials.has(mat)) return;
@@ -850,18 +896,17 @@ function softenScenery(mat, mode = 'fade') {
   const tint = mode === 'swap' && !mat.userData.glow;
   // Use stable multisample coverage instead of screen-space noise, which
   // sparkles during motion and on browsers with different pixel ratios.
-  // With MSAA they're drawn with the opaque scenery (no blending, so three.js
-  // keeps the alpha that sets the coverage, and no sorting, nor a second pass
-  // for double-sided ones). Fall back to ordinary, sorted alpha blending.
+  // With MSAA they're drawn with the opaque scenery (coverageOnly: no sorting,
+  // nor a second pass for double-sided ones). Fall back to ordinary, sorted
+  // alpha blending.
   const multisampled = screenMultisampled || renderer.capabilities.maxSamples >= 4;
-  mat.transparent = !multisampled;
-  mat.alphaToCoverage = multisampled;
-  mat.blending = multisampled ? THREE.NoBlending : THREE.NormalBlending;
+  if (multisampled) coverageOnly(mat);
+  else Object.assign(mat, { transparent: true, alphaToCoverage: false, blending: THREE.NormalBlending });
   mat.depthWrite = multisampled;
   const own = mat.userData.compile; // a material's own additions (roadside reflectors)
   mat.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, streamUniforms, { uStandins: standinUniform }, tint ? { uSynth: synthLook.uSynth } : {});
-    shader.vertexShader = `attribute float groundDelta; ${swap ? 'attribute float swapAt; uniform float uStandins, uSwapScale;' : ''} ${landmark ? 'attribute vec2 swapCenter;' : ''} ${tint ? 'uniform float uSynth; varying vec3 vSceneryTint;' : ''} uniform vec2 uStreamCenter; varying vec2 vSceneryXZ; varying float vSceneryCover;\n` + shader.vertexShader;
+    shader.vertexShader = `attribute float groundDelta; ${swap ? `attribute float swapAt; uniform float uStandins; ${SWAP_VERTEX}` : ''} ${landmark ? 'attribute vec2 swapCenter;' : ''} ${tint ? 'uniform float uSynth; varying vec3 vSceneryTint;' : ''} uniform vec2 uStreamCenter; varying vec2 vSceneryXZ; varying float vSceneryCover;\n` + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `
       vec4 sceneryPosition=vec4(transformed,1.0);
       vec4 sceneryOrigin=vec4(0.0,0.0,0.0,1.0);
@@ -875,22 +920,27 @@ function softenScenery(mat, mode = 'fade') {
       vec4 mvPosition=modelViewMatrix*sceneryPosition;
       gl_Position=projectionMatrix*mvPosition;
       vSceneryCover=0.0;
-      ${swap ? `// Opaque until the prop's swap distance (measured at its origin, exactly
-      // as its stand-in measures it), then gone. Without a swapAt (0), always drawn.
+      ${swap ? `// In from the prop's swap distance (measured at its origin, exactly as
+      // its stand-in measures it), whole well inside it. Without a swapAt (0), always drawn.
       float sceneryDistance=distance(${landmark ? 'swapCenter' : '(modelMatrix*sceneryOrigin).xz'},uStreamCenter);
-      if(uStandins>.5){ vSceneryCover=3.0; if(swapAt>0.0&&sceneryDistance>swapAt*uSwapScale) gl_Position=vec4(2.0,2.0,2.0,1.0); }
+      if(uStandins>.5){
+        float progress=swapAt>0.0?swapProgress(swapAt,sceneryDistance):1.0;
+        vSceneryCover=2.0+modelCover(progress);
+        gl_Position=progress>0.0?projectionMatrix*beforeStandin(mvPosition,${landmark ? '.3' : '.8'},progress):vec4(2.0,2.0,2.0,1.0);
+      }
       else vSceneryCover=3.0-smoothstep(220.0,350.0,sceneryDistance);` : ''}
       ${tint ? `vSceneryTint=swapAt>0.0?mix(${PROP_TINT_GLSL},vec3(1.0),uSynth):vec3(1.0);` : ''}`);
-    shader.fragmentShader = `uniform vec2 uStreamCenter; varying vec2 vSceneryXZ; varying float vSceneryCover; ${tint ? 'varying vec3 vSceneryTint;' : ''}\n` + shader.fragmentShader;
+    shader.fragmentShader = `uniform vec2 uStreamCenter; varying vec2 vSceneryXZ; varying float vSceneryCover; ${tint ? 'varying vec3 vSceneryTint;' : ''} ${DISSOLVE_FRAGMENT}` + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>', `
       #include <alphatest_fragment>
       // A per-prop cover arrives as 2 + cover; otherwise fade per pixel.
       float coverage=vSceneryCover>1.5?vSceneryCover-2.0:1.0-smoothstep(220.0,350.0,distance(vSceneryXZ,uStreamCenter));
-      if(coverage<=0.001) discard;
+      coverage=dissolve(coverage<=.001?0.0:coverage>=.999?1.0:coverage,false);
+      if(coverage<=0.0) discard;
       diffuseColor.a*=coverage;${tint ? ' diffuseColor.rgb*=vSceneryTint;' : ''}`);
     own?.(shader);
   };
-  mat.customProgramCacheKey = () => `scenery-${mode}-v3${own ? '-' + mat.userData.compileKey : ''}${tint ? '-tint' : ''}`;
+  mat.customProgramCacheKey = () => `scenery-${mode}-v4${own ? '-' + mat.userData.compileKey : ''}${tint ? '-tint' : ''}`;
   mat.needsUpdate = true;
 }
 const chunks = new Map();
@@ -1042,14 +1092,11 @@ function disposeChunk(chunk) {
   disposeSurface(chunk.ground.material);
   if (chunk.riverMesh) { scene.remove(chunk.riverMesh); chunk.riverMesh.geometry.dispose(); }
 }
-// Distant forests: one instanced pine silhouette per far tile, placed at the
-// same seeded positions as the real trees. They fade in exactly as the real
-// trees fade out (220–350 m), so flying away never thins the forest.
 // Distant scenery: far tiles carry simple stand-ins for every tree, cactus,
 // rock, boulder and bush the near chunks will place, at the same seeded spots. Each
-// prop swaps between its real model and its stand-in at its own distance
-// (swapDistance, 260–340 m): both are always opaque, so nothing turns ghostly,
-// and because the swaps are scattered there is no visible line. Stand-ins are
+// prop goes over from its stand-in to its real model at its own distance
+// (from swapDistance, 260–340 m, in: see SWAP_FADE), a little at a time, and
+// because the swaps are scattered there is no visible line. Stand-ins are
 // fitted to their real model's bounds and coloured like it. Skipped on Low,
 // where real props fade out over 220–350 m instead.
 const swapDistance = p => 260 + 80 * hash(Math.round(p.x * 4), Math.round(p.z * 4), 9137);
@@ -1150,18 +1197,29 @@ function natureLooks(library) {
 }
 let standinLooks = null;
 const standinMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .94, vertexColors: true, side: THREE.DoubleSide }); // (the shapes' own shading; a pine's tiers are open underneath)
+// The stand-in's own share of the dissolve, for every kind of them.
+const dissolveStandin = shader => {
+  shader.fragmentShader = `varying float vStandinCover; ${DISSOLVE_FRAGMENT}` + shader.fragmentShader.replace('#include <alphatest_fragment>', `
+    #include <alphatest_fragment>
+    diffuseColor.a = dissolve(vStandinCover, true);
+    if (diffuseColor.a <= 0.0) discard;`);
+};
 const standinShader = shader => {
   Object.assign(shader.uniforms, streamUniforms);
-  shader.vertexShader = 'attribute vec3 groundY; attribute float swapAt; uniform vec2 uStreamCenter; uniform float uSwapScale;\n' + shader.vertexShader;
+  shader.vertexShader = `attribute vec3 groundY; attribute float swapAt; uniform vec2 uStreamCenter; varying float vStandinCover; ${SWAP_VERTEX}` + shader.vertexShader;
   shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `
     vec4 world = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
     float d = distance((modelMatrix * instanceMatrix[3]).xz, uStreamCenter);
     // Follow the terrain tier actually drawn under the prop: fine, far, horizon.
     world.y += mix(mix(groundY.x, groundY.y, smoothstep(220.0, 360.0, d)), groundY.z, smoothstep(${ULTRA_BLEND_START.toFixed(1)}, ${ULTRA_BLEND_END.toFixed(1)}, d));
     vec4 mvPosition = viewMatrix * world;
-    // Drawn only beyond the prop's swap distance, where its real model stops.
-    gl_Position = d > swapAt * uSwapScale ? projectionMatrix * mvPosition : vec4(2.0, 2.0, 2.0, 1.0);`);
+    // Whole until its real model is, then out.
+    float progress = swapProgress(swapAt, d);
+    vStandinCover = standinCover(progress);
+    gl_Position = progress < 1.0 ? projectionMatrix * mvPosition : vec4(2.0, 2.0, 2.0, 1.0);`);
+  dissolveStandin(shader);
 };
+coverageOnly(standinMaterial);
 // Two tones: a shape's vertex colour (its red) says how far each corner is
 // from its dark inside (0) to its lit outside (1), and each stand-in has a
 // colour for both (its instance colour the outside's): a pine's fans go from
@@ -1170,24 +1228,24 @@ standinMaterial.onBeforeCompile = shader => {
   standinShader(shader);
   shader.vertexShader = 'attribute vec3 standinDark;\n' + shader.vertexShader.replace('#include <color_vertex>', 'vColor = mix(standinDark, instanceColor, color.r);');
 };
-standinMaterial.customProgramCacheKey = () => 'standin-v3';
+standinMaterial.customProgramCacheKey = () => 'standin-v4';
 // Synthwave's far cacti, rocks and boulders glow as their real models do on
 // average (glowLook, nature-models.mjs), each by its own amount, so their
 // neon doesn't switch on as they come within swapping distance.
-const glowStandinMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .94 });
+const glowStandinMaterial = coverageOnly(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .94 }));
 glowStandinMaterial.onBeforeCompile = shader => {
   standinShader(shader);
   shader.vertexShader = 'attribute vec3 standinGlow; varying vec3 vStandinGlow;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvStandinGlow = standinGlow;');
   shader.fragmentShader = 'varying vec3 vStandinGlow;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vStandinGlow;');
 };
-glowStandinMaterial.customProgramCacheKey = () => 'standin-glow-v1';
+glowStandinMaterial.customProgramCacheKey = () => 'standin-glow-v2';
 // Far palms are their own low models (scripts/build-palm.py, about 60
 // triangles), vertex-coloured and glowing as the real ones are, and drawn
 // from both sides (each frond is one blade).
 const palmStandinMaterial = palmMaterial(), palmGlow = palmStandinMaterial.onBeforeCompile;
-palmStandinMaterial.side = THREE.DoubleSide;
+palmStandinMaterial.side = THREE.DoubleSide; coverageOnly(palmStandinMaterial);
 palmStandinMaterial.onBeforeCompile = shader => { standinShader(shader); palmGlow(shader); };
-palmStandinMaterial.customProgramCacheKey = () => 'standin-palm-v1';
+palmStandinMaterial.customProgramCacheKey = () => 'standin-palm-v2';
 const palmLook = { min: new THREE.Vector3(), size: new THREE.Vector3(1, 1, 1), color: new THREE.Color(1, 1, 1) };
 // Far cherries show the real tree: a picture of it, drawn once at load, on
 // crossed cards. (A round stand-in read as a pink bubble.) The picture keeps
@@ -1199,11 +1257,9 @@ const palmLook = { min: new THREE.Vector3(), size: new THREE.Vector3(1, 1, 1), c
 // from afar the crown stays in bloom rather than fading to bare branches,
 // and the picture's do the same: the two look alike wherever they swap, on
 // any size of screen.
-const blossomStandinMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .94, alphaTest: .5 });
-// Its ragged edges blend as the real crown's do (multisample coverage).
-blossomStandinMaterial.alphaToCoverage = screenMultisampled || renderer.capabilities.maxSamples >= 4;
+const blossomStandinMaterial = coverageOnly(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .94, alphaTest: .5 }));
 blossomStandinMaterial.onBeforeCompile = standinShader;
-blossomStandinMaterial.customProgramCacheKey = () => 'standin-blossom-v3';
+blossomStandinMaterial.customProgramCacheKey = () => 'standin-blossom-v4';
 function bakeBlossomStandin({ parts, bounds }) {
   const reach = Math.max(-bounds.min.x, bounds.max.x, -bounds.min.z, bounds.max.z), height = bounds.max.y - bounds.min.y, w = 64, h = 48;
   const target = new THREE.WebGLRenderTarget(w, h), light = [new THREE.HemisphereLight('#cfe3ff', '#5d6a3a', 1.1 / 4), new THREE.DirectionalLight('#fff3dc', 3.2 / 4)];
@@ -1406,18 +1462,21 @@ function buildImpostors(tile, props) {
 // Ramps, cabins and lookouts: one merged stand-in mesh per far tile (see
 // scenery.mjs), drawn beyond each landmark's swap distance and resting on
 // whichever terrain tier is drawn there.
-const landmarkStandinMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 });
+const landmarkStandinMaterial = coverageOnly(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 }));
 landmarkStandinMaterial.onBeforeCompile = shader => {
   Object.assign(shader.uniforms, streamUniforms);
-  shader.vertexShader = 'attribute vec2 groundDeltas; attribute vec2 swapCenter; attribute float swapAt; uniform vec2 uStreamCenter; uniform float uSwapScale;\n' + shader.vertexShader;
+  shader.vertexShader = `attribute vec2 groundDeltas; attribute vec2 swapCenter; attribute float swapAt; uniform vec2 uStreamCenter; varying float vStandinCover; ${SWAP_VERTEX}` + shader.vertexShader;
   shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `
     vec4 world = modelMatrix * vec4(transformed, 1.0);
     float here = distance(world.xz, uStreamCenter), d = distance(swapCenter, uStreamCenter);
     world.y += mix(groundDeltas.x * smoothstep(220.0, 360.0, here), groundDeltas.y, smoothstep(${ULTRA_BLEND_START.toFixed(1)}, ${ULTRA_BLEND_END.toFixed(1)}, here));
     vec4 mvPosition = viewMatrix * world;
-    gl_Position = d > swapAt * uSwapScale ? projectionMatrix * mvPosition : vec4(2.0, 2.0, 2.0, 1.0);`);
+    float progress = swapProgress(swapAt, d);
+    vStandinCover = standinCover(progress);
+    gl_Position = progress < 1.0 ? projectionMatrix * mvPosition : vec4(2.0, 2.0, 2.0, 1.0);`);
+  dissolveStandin(shader);
 };
-landmarkStandinMaterial.customProgramCacheKey = () => 'landmark-standin-v1';
+landmarkStandinMaterial.customProgramCacheKey = () => 'landmark-standin-v2';
 const landmarkQueue = [];
 // Built one landmark per frame (each takes about a millisecond); a tile's
 // pieces are merged into its single mesh once all of them are done.
@@ -2114,7 +2173,15 @@ const garageKind = () => availableVehicles()[garage.index];
 function present(target, view, car = null, blur = false, floorLift = 0) {
   if (theme === '16bit') { sixteenBit.render(target, view); motionBlur.reset(); drawStats = sixteenBit.stats; }
   else if (blur || !screenMultisampled) { motionBlur.render(target, view, car, blur, floorLift); drawStats = motionBlur.stats; }
-  else { renderer.render(target, view); motionBlur.reset(); drawStats = renderer.info.render; }
+  else { renderer.render(target, view); opaqueCanvas(); motionBlur.reset(); drawStats = renderer.info.render; }
+}
+// Drawn straight to the canvas (phones), the alpha that props' coverage left in
+// the picture (coverageOnly) would let the page behind show through: set it to 1.
+function opaqueCanvas() {
+  const gl = renderer.getContext();
+  if (!gl.clearBufferfv) return;
+  renderer.state.buffers.color.setMask(true); // (three.js remembers the mask: leave it as it thinks it is)
+  gl.colorMask(false, false, false, true); gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 1]); gl.colorMask(true, true, true, true);
 }
 const drawPlain = (target, view) => present(target, view);
 function renderGarage() {
@@ -2290,6 +2357,7 @@ function applyQuality(index) {
   grass.setQuality(level.grass);
   // Distant stand-ins are skipped on Low (real props fade out instead).
   impostorsEnabled = index > 0 || sixteen; standinUniform.value = impostorsEnabled ? 1 : 0; swapScaleUniform.value = sixteen ? SIXTEEN_BIT.swap : 1;
+  swapFadeUniform.value = sixteen ? SIXTEEN_BIT.swapFade : SWAP_FADE; swapDitherUniform.value = sixteen ? 1 : 0;
   weatherFx.setDensity(sixteen ? .35 : [.35, .6, .8, 1][index]); petals.setDensity(sixteen ? .35 : [.35, .6, .8, 1][index]);
   for (const tile of farTiles.values()) for (const mesh of tile.userData.impostors?.meshes ?? []) mesh.visible = impostorsEnabled;
   // Low draws one wave layer with no reflected clouds, sparkle or caustics.
