@@ -63,6 +63,17 @@ export function installSunShadowFade() {
 		#else
 		${call.replace('getShadow(', 'getFadedSunShadow(')}
 		#endif`);
+  // The second and third suns only carry their maps and shine no light, and the
+  // headlight lights only what is in its beam (nothing when it's off): leave
+  // their shading out. (Not the showroom's second light, which has no map.)
+  const chunk = ShaderChunk.lights_fragment_begin, spots = chunk.indexOf('#if ( NUM_SPOT_LIGHTS > 0 )'), suns = chunk.indexOf('#if ( NUM_DIR_LIGHTS > 0 )');
+  const direct = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  const spotPart = chunk.slice(spots, suns), sunPart = chunk.slice(suns);
+  if (spots < 0 || suns < spots || !spotPart.includes(direct) || !sunPart.includes(direct)) throw new Error('Unexpected three.js lighting chunk');
+  ShaderChunk.lights_fragment_begin = chunk.slice(0, spots) + spotPart.replace(direct, `if ( directLight.visible ) { ${direct} }`) + sunPart.replace(direct, `
+		#if UNROLLED_LOOP_INDEX == 0 || UNROLLED_LOOP_INDEX >= NUM_DIR_LIGHT_SHADOWS
+		${direct}
+		#endif`);
   ShaderChunk.shadowmask_pars_fragment = ShaderChunk.shadowmask_pars_fragment.replaceAll('getShadow( directionalShadowMap', 'getFadedSunShadow( directionalShadowMap');
 }
 

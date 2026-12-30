@@ -8,6 +8,29 @@ The audit did find a spatial mismatch before the correction: linear interpolatio
 
 These measurements establish pose/terrain alignment for the sampled routes, not the absence of every visible jitter or GPU/compositor stall. The probe adds raycasting and diagnostic work, so use the separate frame-timing harness for performance measurements. Unit regressions also cover synthetic ridges/valleys, the previously failing desert path, preserved flight/transformation interpolation, clearance and world resets.
 
+## Less GPU work per frame, and a shorter load
+
+Four changes that leave the picture as it was:
+
+- The road part of the ground shader works out the verge's noise only where a verge can show and the tarmac's only where there is tarmac (puddles only when wet, slush only on snow), and no surface is shaded for the two suns that only carry shadow maps, nor for the headlight outside its beam.
+- With motion blur off, computers draw straight to an antialiased screen, as phones do, instead of into the blur's target and across. The shader warm-up draws the same way, and the blur's full-size targets are given back until it is turned on.
+- A chunk's prop meshes are skipped once every prop in them is past its swap distance, unless the widest shadow map can still see them.
+- While a world loads, the near-chunk worker takes far and horizon tiles once its own chunks are done; it used to sit idle for the last 2.5 s.
+
+Apple M2, headless Chromium with ANGLE Metal, milliseconds per frame with the GPU kept busy (bursts of nine frames, median of 4–6 rounds, old and new builds in turn), parked at the start:
+
+| Scene | Before (a84ec03) | After |
+| --- | ---: | ---: |
+| High, 2448×1530, seed 3 | 12.9 | 9.9 |
+| High, 2448×1530, seed 100003 | 12.9 | 10.5 |
+| Medium, emulated phone, 1139×526, seed 3 | 5.9 | 5.1 |
+| Low, emulated phone, 844×390, seed 3 | 3.5 | 2.9 |
+| Prop meshes drawn, seed 3 (of 569) | 569 | 254 |
+
+Time until "Start exploring" fell by 0.35–0.8 s of about 4.9 s in three paired loads of seed 3, and by 0.1 s of 5.9 s in one of seed 100003. CPU time per frame did not change (3.6 ms mean while driving).
+
+The pictures were compared by stepping both builds through the same drive with a fixed clock and fixed random numbers: by day, at sunrise, at sunset, at night, in rain, a snowstorm and synthwave, on Low, with the blur on, and on an emulated phone, no colour value differed by more than 1 in 255; in 16-bit mode a few pixels differed by up to 9.
+
 ## Map-wide streaming after the amphibious update
 
 The lake update generated water meshes on the animation thread whenever new lakes entered the 1 km streaming radius, including during dry road driving with those lakes off-screen. Each chunk crossing also rebuilt the index buffers of every retained coarse terrain tile. Lake generation now runs in the existing world worker and transfers its typed arrays directly into the render geometry. Coarse tiles cache their 16-bit fine-chunk coverage and only replace indices when that coverage changes. Empty wake buffers no longer upload every dry frame.

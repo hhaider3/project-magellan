@@ -19,7 +19,7 @@ import { keepCoverage } from './sakura-model.mjs?v=review-1';
 import { createBreakAudio } from './break-audio.mjs?v=review-1';
 import { createVehicleAudio } from './vehicle-audio.mjs?v=review-1';
 import { createMusic, volumeGain } from './music.mjs?v=review-1';
-import { installSunShadowFade, separateVehicleShadow } from './shadow-fade.mjs?v=review-1';
+import { installSunShadowFade, separateVehicleShadow } from './shadow-fade.mjs?v=headroom-1';
 import { createGrass } from './grass.mjs?v=review-1';
 import { createPerfMeter, createGpuTimer } from './perf-meter.mjs?v=perf-2';
 import { QUALITY_PRESETS, qualityLevels, presetLevel, autoStartLevel, createAutoQuality } from './quality.mjs?v=blur-1';
@@ -178,9 +178,12 @@ const flightTouch = { throttleUp: 'up', throttleDown: 'down', pitchUp: 'jump', p
 
 installSunShadowFade();
 installAerialHaze();
-// On computers the scene is multisampled in the motion blur's target (see
-// motion-blur.mjs), so the screen needn't be; phones draw straight to it.
-const renderer = new THREE.WebGLRenderer({ antialias: coarse, powerPreference: 'high-performance' });
+// The scene is drawn straight to the screen, which is multisampled for it.
+// Motion blur draws it into a multisampled target of its own instead (see
+// motion-blur.mjs), so on computers a visit that starts with the blur on has
+// a plain screen (a screen can't change afterwards: turned on later, the blur
+// costs about half a millisecond more until the next visit).
+const renderer = new THREE.WebGLRenderer({ antialias: coarse || !settings.motionBlur, powerPreference: 'high-performance' });
 const screenMultisampled = renderer.getContext().getContextAttributes().antialias;
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, levels[qualityLevel].pixelRatio));
@@ -282,6 +285,7 @@ let farShadowFrames = 0;
 function setFarShadow(size) {
   farSun.castShadow = size > 0; farSun.shadow.needsUpdate = true;
   vehicleSun.castShadow = vehicleShadow.active = size > 0;
+  farSun.visible = vehicleSun.visible = size > 0; // (they shine no light of their own)
   if (size && farSun.shadow.mapSize.x !== size) { farSun.shadow.mapSize.setScalar(size); farSun.shadow.map?.dispose(); farSun.shadow.map = null; }
 }
 setFarShadow(levels[qualityLevel].farShadow);
@@ -616,7 +620,7 @@ function terrainSurface(roadMap, size, roadInfo = null) {
   const texture = roadTexture(roadMap), detail = roadInfo ? roadTexture(roadInfo) : blankRoadInfo;
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
   material.onBeforeCompile = shader => { compileTerrain(shader); Object.assign(shader.uniforms, { uRoadMap: { value: texture }, uRoadInfo: { value: detail }, uRoadSize: { value: size } }); };
-  material.customProgramCacheKey = () => 'terrain-roads-4';
+  material.customProgramCacheKey = () => 'terrain-roads-5';
   material.userData.roadMaps = roadInfo ? [texture, detail] : [texture];
   return material;
 }
@@ -711,13 +715,22 @@ function compileTerrain(shader) {
       // 40 km/h, 1 above 120): racing past, consecutive frames can no longer
       // be matched up and it would seem to stutter, as the grass would.
       float still=1.0-uCalm;
-      float rag=((smoothGrain(p*.9)-.5)*1.1*(.4+.6*still)+(smoothGrain(p*3.1+2.0)-.5)*.5*still)*fine;
+      // Its noise, and the drifting sand's, are worked out only from the
+      // innermost line either can reach: inside it the tarmac covers them.
+      float soft=aa+uCalm*sand*.7+dirt*.15, rag=0.0, drift=0.0, gravelGrain=.5;
+      if(rd+soft>4.65-1.8*sand-.65*dirt){
+        rag=((smoothGrain(p*.9)-.5)*1.1*(.4+.6*still)+(smoothGrain(p*3.1+2.0)-.5)*.5*still)*fine;
+        gravelGrain=mix(smoothGrain(p*6.5+11.0),.5,1.0-fine);
+        if(sand>0.0) drift=sand*(smoothGrain(p*.42+5.0)*.7+(.5+(smoothGrain(p*1.6)-.5)*still)*.3);
+      }
       shoulder=1.0-smoothstep(5.7+rag,6.7+rag+uCalm*.8,rd);
-      vec3 gravel=vec3(.30,.28,.235)*(.82+.36*still*mix(smoothGrain(p*6.5+11.0),.5,1.0-fine));
+      vec3 gravel=vec3(.30,.28,.235)*(.82+.36*still*gravelGrain);
       diffuseColor.rgb=mix(base,mix(gravel,base,max(sand*.75,snow*.9)),shoulder*.8*(1.0-.7*dirt));
       // Sand drifts in over the edges in the desert.
-      float drift=sand*(smoothGrain(p*.42+5.0)*.7+(.5+(smoothGrain(p*1.6)-.5)*still)*.3), edgeAt=4.65-1.8*drift*drift*drift-dirt*max(rag,0.0)*.8, soft=aa+uCalm*sand*.7+dirt*.15;
+      float edgeAt=4.65-1.8*drift*drift*drift-dirt*max(rag,0.0)*.8;
       float asphalt=1.0-smoothstep(edgeAt-soft,edgeAt+soft,rd);
+      // The rest is the road's own surface: nothing to do beyond its edge.
+      if(asphalt>0.0){
       // Dark when new, paler with age, sun-bleached in the desert; 11 cm
       // grains, smoothly blended (hard-edged cells flicker at any range).
       vec3 tarmac=mix(vec3(.105,.124,.12),vec3(.16,.165,.155),age*.75);
@@ -730,7 +743,7 @@ function compileTerrain(shader) {
       float tracks=(exp(-pow((d-1.45)/.4,2.0))+exp(-pow((d-3.15)/.4,2.0)))*(1.0-zone);
       tarmac*=1.0-.13*tracks;
       // Grey slush along the edges where snow lies.
-      float slush=snow*smoothstep(3.0,4.4,rd+(smoothGrain(p*.8)-.5)*1.4*(.4+.6*still));
+      float slush=snow>0.0?snow*smoothstep(3.0,4.4,rd+(smoothGrain(p*.8)-.5)*1.4*(.4+.6*still)):0.0;
       tarmac=mix(tarmac,vec3(.36,.36,.35),slush*.7)*(1.0-.42*uWet);
       // Where snow lies on the land itself (the Frostlands, the peaks), it
       // covers the road too: packed white, worn grey and glassy in the wheel
@@ -759,12 +772,16 @@ function compileTerrain(shader) {
       // Road paint is retroreflective: in the headlights it shines back.
       totalEmissiveRadiance+=paintColor*paint*headlightGlow(vGroundWorld);
       // Puddles gather in dips, along the edges and in the wheel tracks.
-      float pool=smoothGrain(p*.33+9.0)*.65+smoothGrain(p*1.2)*.35+tracks*.12+smoothstep(3.6,4.6,d)*.1, pp=1.02-uWet*(.22+.5*info.g), ppw=foot*.4+.01;
-      float puddle=smoothstep(pp-ppw,pp+ppw,pool)*asphalt*uWet;
+      float puddle=0.0;
+      if(uWet>0.0){
+        float pool=smoothGrain(p*.33+9.0)*.65+smoothGrain(p*1.2)*.35+tracks*.12+smoothstep(3.6,4.6,d)*.1, pp=1.02-uWet*(.22+.5*info.g), ppw=foot*.4+.01;
+        puddle=smoothstep(pp-ppw,pp+ppw,pool)*asphalt*uWet;
+      }
       diffuseColor.rgb*=1.0-.5*puddle;
       terrainRough=mix(1.0,mix(mix(.92,.6-.25*tracks,packed),mix(mix(.34,.16,tracks),.55,dirt),uWet),asphalt);
       terrainRough=mix(terrainRough,.05,puddle);
       terrainMirror=min(1.0,asphalt*uWet*(.32+.25*tracks)+puddle*.7);
+      }
     }
     // The land off the road, by its region (read from the baked colour,
     // before rain darkens it): meadow, sand, snow, and the rest (dry ground,
@@ -949,7 +966,9 @@ let lastCX = Infinity, lastCZ = Infinity;
 // Two workers: one builds the near chunks around the car, the other
 // everything further out (far and horizon tiles, lakes). A horizon tile can
 // take a few hundred milliseconds; on one worker the ground just ahead
-// would queue behind it and arrive late.
+// would queue behind it and arrive late. While a world loads there is no
+// drive to keep up with, and the far work is the longer: the first worker
+// helps with it once it has no near chunks left to build.
 let workers = [], generation = 0, jobId = 0, jobs = [], pending = new Map(), completed = [];
 const laneOf = job => job.kind === 'near' ? 0 : 1, LANE_JOBS = 2; // jobs in flight per worker
 let loading = true, resumeAfterLoad = false, loadingStarted = bootStarted, streamError = null, roadsReady = false;
@@ -975,7 +994,7 @@ function buildChunk({ cx, cz, ground: groundData, roadMap, roadInfo, river, brid
       pointVec.set(p.x - cx * CHUNK, p.y - .08, p.z - cz * CHUNK); quaternion.setFromAxisAngle(upAxis, p.turn); scaleVec.setScalar(p.size); matrix.compose(pointVec, quaternion, scaleVec); mesh.setMatrixAt(i, matrix);
       if (p.id) { if (!propInstances.has(p.id)) propInstances.set(p.id, []); propInstances.get(p.id).push({ mesh, index: i }); }
     });
-    mesh.userData.swap = Float32Array.from(list, swapDistance); propMeshes.push(mesh);
+    mesh.userData.swap = Float32Array.from(list, swapDistance); mesh.userData.reach = Math.max(...mesh.userData.swap); propMeshes.push(mesh);
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.natureKind = variant === undefined || !countAsProp ? null : type; group.add(mesh);
   }
   for (const [kind, variants] of Object.entries(nature.variants)) {
@@ -1649,12 +1668,13 @@ function processStreaming() {
   }
   profiler.record('streamInstall', performance.now() - budgetStart);
   const busy = [0, 0];
-  for (const job of pending.values()) busy[laneOf(job)]++;
+  for (const job of pending.values()) busy[job.lane]++;
+  const helping = loading && !jobs.some(job => laneOf(job) === 0);
   for (let i = 0; i < jobs.length && (busy[0] < LANE_JOBS || busy[1] < LANE_JOBS);) {
-    const job = jobs[i], lane = laneOf(job);
+    const job = jobs[i], lane = helping && busy[0] < busy[1] ? 0 : laneOf(job);
     if (!desired(job)) { jobs.splice(i, 1); continue; }
     if (busy[lane] >= LANE_JOBS) { i++; continue; }
-    jobs.splice(i, 1); busy[lane]++; pending.set(job.id, job); workers[lane].postMessage(job);
+    jobs.splice(i, 1); busy[lane]++; job.lane = lane; pending.set(job.id, job); workers[lane].postMessage(job);
   }
   if (loading) {
     const total = (view * 2 + 1) ** 2 + (FAR_VIEW * 2 + 1) ** 2 + (ULTRA_VIEW * 2 + 1) ** 2;
@@ -1712,14 +1732,16 @@ function precompileShaders() {
   if (theme !== '16bit') motionBlur.compile();
   // Compiling isn't all: each shader finishes setting up on its first real
   // draw, which waits for the GPU (about 50 ms in all). So draw one frame now
-  // as driving will: from the chase camera, through the blur, thrusters
-  // firing. The menu view is drawn over it in the same task, so it never shows.
+  // as driving will: from the chase camera, through the blur if it's on (a
+  // screen and a target each need the setting up), thrusters firing. The menu
+  // view is drawn over it in the same task, so it never shows.
   const wasStarted = started; started = true;
   updateDesiredCamera(); camera.position.copy(desiredCamera); camera.lookAt(look); camera.updateMatrixWorld();
   if (plumes) for (const group of Object.values(plumes.groups)) for (const mesh of group.plumes) mesh.visible = true;
   lightning.warm(true); petals.warm(true); cycleTrail.warm(true);
-  if (theme === '16bit') sixteenBit.render(scene, camera);
-  else motionBlur.render(scene, camera, car, true);
+  const direct = screenMultisampled && !(settings.motionBlur && !blurShed);
+  present(scene, camera, car, !direct);
+  if (direct) motionBlur.release(); // (its shaders are built; its full-size targets wait until it's turned on)
   plumes?.update({}, 1, 0); lightning.warm(false); petals.warm(false); cycleTrail.warm(false);
   if (natureWarm) { scene.remove(natureWarm); natureWarm.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); }
   started = wasStarted; resetCamera();
@@ -2175,7 +2197,7 @@ function present(target, view, car = null, blur = false, floorLift = 0) {
   else if (blur || !screenMultisampled) { motionBlur.render(target, view, car, blur, floorLift); drawStats = motionBlur.stats; }
   else { renderer.render(target, view); opaqueCanvas(); motionBlur.reset(); drawStats = renderer.info.render; }
 }
-// Drawn straight to the canvas (phones), the alpha that props' coverage left in
+// Drawn straight to the canvas, the alpha that props' coverage left in
 // the picture (coverageOnly) would let the page behind show through: set it to 1.
 function opaqueCanvas() {
   const gl = renderer.getContext();
@@ -2429,6 +2451,8 @@ $('blurBtn').onclick = () => {
   if (theme === '16bit') { toast('16-bit mode never blurs'); return; }
   // Pressed while Auto has it off, it comes back on (and Auto leaves it).
   settings.motionBlur = blurShed || !settings.motionBlur; blurShed = false; settings.motionBlurChosen = true; saveSettings(); syncSettings();
+  // Its first frame sets up its target and shaders (about 65 ms): here in the menu, not as the drive resumes.
+  if (settings.motionBlur && screenMultisampled && !loading && !contextLost) motionBlur.render(scene, camera, car, true);
   toast(settings.motionBlur ? 'Motion blur on' : 'Motion blur off');
 };
 $('sensitivity').oninput = e => { settings.sensitivity = clamp(Number(e.target.value) / 100, .5, 1.5); saveSettings(); syncSettings(); };
@@ -2771,21 +2795,37 @@ function updateDesiredCamera(pose = vehicle) {
     desiredCamera.addScaledVector(forward, pose.speed * (1 / rates.camera - scale * CAMERA_TRAIL.camera)); look.addScaledVector(forward, pose.speed * (1 / rates.look - scale * CAMERA_TRAIL.look));
   }
 }
+// A prop's real mesh is drawn only while one of its props may still show: past
+// the furthest of their swap distances each has given way to its stand-in (on
+// Low, which has none, faded out by 350 m). It still casts its shadow from out
+// there, and under a low sun that can reach into view: so it stays while the
+// widest shadow map can see it. Call it once the shadow maps are placed.
+const PROP_MARGIN = 24; // m to spare
+function showProps(pose) {
+  const light = farSun.castShadow ? farSun : sun.castShadow ? sun : null;
+  for (const chunk of chunks.values()) {
+    const away = Math.hypot(Math.max(chunk.cx * CHUNK - pose.x, 0, pose.x - (chunk.cx + 1) * CHUNK), Math.max(chunk.cz * CHUNK - pose.z, 0, pose.z - (chunk.cz + 1) * CHUNK));
+    for (const mesh of chunk.propMeshes) {
+      const reach = impostorsEnabled ? mesh.userData.reach * swapScaleUniform.value : 350;
+      mesh.visible = away < reach + PROP_MARGIN || light !== null && castsInto(light, mesh);
+    }
+  }
+}
+// Whether a mesh stands in the column of light a sun's shadow map is drawn from.
+const casterAt = new THREE.Vector3();
+function castsInto(light, mesh) {
+  if (!mesh.boundingSphere) mesh.computeBoundingSphere();
+  const { center, radius } = mesh.boundingSphere, half = light.shadow.camera.right + radius;
+  casterAt.copy(center).applyMatrix4(mesh.matrixWorld).sub(light.target.position);
+  return Math.abs(casterAt.dot(lightRight)) < half && Math.abs(casterAt.dot(lightUp)) < half;
+}
 const viewAhead = new THREE.Vector3();
 let cameraBank = 0; // radians the view is rolled with the plane
 function render(dt) {
   if (garage.open) { renderGarage(); return; } // the showroom, in place of the world
   const pose = vehiclePresentation.sample(running ? accumulator / FIXED_DT : 1);
   streamUniforms.uStreamCenter.value.set(pose.x, pose.z);
-  // (In 16-bit mode, chunks whose every prop has given way to its stand-in
-  // skip their props' meshes altogether: all but the few around the car. The
-  // margin allows for the shader's centre lagging the car.)
-  const propReach = 340 * swapScaleUniform.value + 24;
-  for (const chunk of chunks.values()) {
-    grass.update(chunk.grassMesh, chunk.cx, chunk.cz, pose.x, pose.z);
-    const shown = swapScaleUniform.value >= 1 || Math.hypot(Math.max(chunk.cx * CHUNK - pose.x, 0, pose.x - (chunk.cx + 1) * CHUNK), Math.max(chunk.cz * CHUNK - pose.z, 0, pose.z - (chunk.cz + 1) * CHUNK)) < propReach;
-    for (const mesh of chunk.propMeshes) mesh.visible = shown;
-  }
+  for (const chunk of chunks.values()) grass.update(chunk.grassMesh, chunk.cx, chunk.cz, pose.x, pose.z);
   // Grass sways with the weather's wind (harder in a storm) and parts for the car.
   const breeze = Math.hypot(weather.gust.x, weather.gust.z) || 1, storm = 1 + .7 * Math.max(weather.rain, weather.snow, weather.sand, weather.blizzard);
   // The simulation clock, so pausing freezes the grass like everything else.
@@ -2944,6 +2984,7 @@ function render(dt) {
     farSun.target.position.copy(farAhead); farSun.position.copy(farAhead).addScaledVector(sunDirection, SUN_REACH); farSun.target.updateMatrixWorld();
     if (++farShadowFrames >= 3 || farAhead.distanceToSquared(farShadowAt) > 36) { farSun.shadow.needsUpdate = true; farShadowFrames = 0; farShadowAt.copy(farAhead); }
   }
+  showProps(pose);
   // The water feels the Roadster's air cushion as if its hull were in it.
   const waterPose = vehicle.kind === 'roadster' && vehicle.overWater ? Object.assign(hoverPose, pose, { y: pose.y - ROADSTER.waterGap - .1 }) : pose;
   profiler.measure('waterUpdate', () => waterSystem.update(world, waterPose, dt));
