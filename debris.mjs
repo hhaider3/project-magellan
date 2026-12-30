@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { random, hash } from './world.mjs?v=smooth-1';
+import { random, hash } from './world.mjs?v=regions-1';
+import { PROP_TYPES } from './prop-types.mjs?v=regions-1';
 
 // One draw call and a fixed particle pool, even when ploughing through a grove.
 export function createDebris(scene, capacity = 192) {
@@ -22,15 +23,16 @@ export function createDebris(scene, capacity = 192) {
   // synthwave: dark violet pieces, one in three neon pink or cyan.
   function burst(prop, synthwave = false) {
     const rng = random(hash(Math.round(prop.x), Math.round(prop.z), 701) * 4294967296);
-    const tree = prop.type === 'tree', cactus = prop.type === 'cactus';
-    for (let i = 0; i < (tree ? 6 : 12); i++) {
+    // (A tree breaks into its own sections, tree-breakage.mjs: these are the splinters and leaves around them.)
+    const { count, color, leaves, splinters: tree = false, tall = 1 } = PROP_TYPES[prop.type].debris;
+    for (let i = 0; i < count; i++) {
       if (pieces.length >= capacity) pieces.shift();
       const leafy = tree && i > 4, size = prop.size * (tree ? .06 + rng() * .12 : .2 + rng() * .35);
       pieces.push({ x: prop.x + (rng() - .5) * prop.size, y: prop.y + .3 + rng() * (tree ? 1.2 : prop.h), z: prop.z + (rng() - .5) * prop.size,
         vx: prop.vx * (.12 + rng() * .15) + (rng() - .5) * 9, vy: 3 + rng() * 7, vz: prop.vz * (.12 + rng() * .15) + (rng() - .5) * 9,
         rx: rng() * 6, rz: rng() * 6, spin: (rng() - .5) * 12, age: 0, size,
-        tall: (tree && !leafy || cactus) ? 2.4 : 1,
-        color: synthwave ? i % 3 ? '#1c0d30' : i % 2 ? '#28e2ff' : '#ff2bd6' : cactus ? '#63824b' : leafy ? '#426547' : tree ? '#91724c' : '#92958a' });
+        tall: tree && !leafy ? 2.4 : tall,
+        color: synthwave ? i % 3 ? '#1c0d30' : i % 2 ? '#28e2ff' : '#ff2bd6' : leafy ? leaves : color });
     }
   }
   function update(dt, world) {

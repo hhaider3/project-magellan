@@ -1,11 +1,12 @@
-import { createWorld, CHUNK, GRID } from './world.mjs?v=smooth-1';
-import { createTerrain, ULTRA_GRID } from './terrain.mjs?v=smooth-1';
-import { buildGrass } from './grass-data.mjs?v=smooth-1';
+import { createWorld, CHUNK, GRID } from './world.mjs?v=regions-1';
+import { createTerrain, ULTRA_GRID } from './terrain.mjs?v=regions-1';
+import { FAR_TYPES } from './prop-types.mjs?v=regions-1';
+import { buildGrass } from './grass-data.mjs?v=regions-1';
 import { buildWaterData, buildDistantWater, buildRiverWater } from './water-data.mjs?v=review-1';
 import { buildBridges } from './bridge-data.mjs?v=classes-2';
-import { buildRoadside } from './roadside-data.mjs?v=smooth-1';
+import { buildRoadside } from './roadside-data.mjs?v=regions-1';
 import { loadRoadsideModels } from './roadside-models.mjs?v=field-1';
-import { FAR_SIZE, ULTRA_SIZE } from './streaming-layout.mjs?v=smooth-1';
+import { FAR_SIZE, ULTRA_SIZE } from './streaming-layout.mjs?v=regions-1';
 let world, terrain;
 // The roadside's models (roadside-models.mjs), fetched lazily only by the
 // worker lane that builds near chunks (Worker 1 handles far/horizon/water and
@@ -49,14 +50,14 @@ self.onmessage = async ({ data: job }) => {
       result.roadside = buildRoadside(world, terrain, job.cx, job.cz, models);
     }
     if (job.kind === 'far') {
-      // Distant scenery: the same seeded trees, cacti, rocks, boulders, bushes
-      // and outcrops the near chunks will place (with the model each one
-      // uses), so each stand-in swaps with its real model in place and the
-      // landscape never changes shape.
+      // Distant scenery: the same seeded props the near chunks will place, of
+      // the types with a far stand-in (with the model each one uses), so each
+      // stand-in swaps with its real model in place and the landscape never
+      // changes shape.
       const trees = { id: [], type: [], variant: [], x: [], z: [], size: [], turn: [], fineY: [], coarseY: [], ultraY: [] };
       for (let dz = 0; dz < 4; dz++) for (let dx = 0; dx < 4; dx++) {
         for (const p of world.props(job.cx * 4 + dx, job.cz * 4 + dz)) {
-          if (!['tree', 'cactus', 'rock', 'boulder', 'bush', 'outcrop'].includes(p.type)) continue;
+          if (!FAR_TYPES.includes(p.type)) continue;
           trees.id.push(p.id); trees.type.push(p.type); trees.variant.push(p.variant ?? -1); trees.x.push(p.x); trees.z.push(p.z); trees.size.push(p.size); trees.turn.push(p.turn);
           trees.fineY.push(p.y); trees.coarseY.push(terrain.coarseHeight(p.x, p.z)); trees.ultraY.push(terrain.ultraHeight(p.x, p.z));
         }

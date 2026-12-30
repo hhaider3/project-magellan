@@ -1,34 +1,34 @@
 import { createCycleTrail, createWaterSpray } from './cycle-trail.mjs?v=realism-1';
 import { skimWorld, CYCLE_MAX_LEAN } from './cycle-motion.mjs?v=review-1';
-import { createTerrain } from './terrain.mjs?v=smooth-1';
+import { createTerrain } from './terrain.mjs?v=regions-1';
 import { createWater } from './water.mjs?v=review-1';
-import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=smooth-1';
+import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=regions-1';
 import { forgetReflections, loadVehicleModel, poseRoadsterWing, VEHICLE_NAMES } from './vehicle-model.mjs?v=smooth-1';
 import { createShowroom } from './garage.mjs?v=smooth-1';
 import { vehicleOrder, vehicleForTheme, VEHICLE_SPECS, PREVIEWS } from './vehicle-specs.mjs?v=flight-2';
 import { createProfiler } from './profiling.mjs?v=timing-1';
-import { createDebris } from './debris.mjs?v=smooth-1';
+import { createDebris } from './debris.mjs?v=regions-1';
 import { createDust } from './dust.mjs?v=review-1';
 import { createThrusterPlumes, createVapour } from './thrusters.mjs?v=roadster-1';
-import { ROADSTER, hoverWorld } from './roadster-motion.mjs?v=review-1';
+import { ROADSTER, hoverWorld } from './roadster-motion.mjs?v=regions-1';
 import { createVehiclePresentation } from './vehicle-presentation.mjs?v=flight-2';
 import { followTarget, followValue } from './camera-motion.mjs?v=review-1';
 import { createTreeBreakage } from './tree-breakage.mjs?v=realism-1';
-import { loadNatureLibrary, palmMaterial } from './nature-models.mjs?v=smooth-1';
-import { keepCoverage } from './sakura-model.mjs?v=smooth-1';
+import { loadNatureLibrary, palmMaterial } from './nature-models.mjs?v=regions-1';
+import { keepCoverage } from './sakura-model.mjs?v=regions-1';
 import { createBreakAudio } from './break-audio.mjs?v=review-1';
 import { createVehicleAudio } from './vehicle-audio.mjs?v=review-1';
 import { createMusic, volumeGain } from './music.mjs?v=review-1';
 import { installSunShadowFade, separateVehicleShadow } from './shadow-fade.mjs?v=headroom-1';
-import { createGrass } from './grass.mjs?v=smooth-1';
+import { createGrass } from './grass.mjs?v=regions-1';
 import { createPerfMeter, createGpuTimer } from './perf-meter.mjs?v=perf-2';
 import { QUALITY_PRESETS, qualityLevels, presetLevel, autoStartLevel, createAutoQuality } from './quality.mjs?v=blur-1';
 import { controlAxis, steerAxis } from './controls.mjs?v=slider-1';
 import { readTilt, tiltAxes } from './tilt.mjs?v=tilt-1';
-import { toggleFlight, flightAxes, TAKEOFF_SPEED, STALL_SPEED } from './flight-motion.mjs?v=review-1';
-import { toggleCycleFlight, CYCLE_LAUNCH_SPEED, CYCLE_STALL_SPEED } from './cycle-flight.mjs?v=review-1';
-import { createClouds } from './clouds.mjs?v=smooth-1';
-import { weatherAt, regionWeights } from './weather.mjs?v=smooth-1';
+import { toggleFlight, flightAxes, TAKEOFF_SPEED, STALL_SPEED } from './flight-motion.mjs?v=regions-1';
+import { toggleCycleFlight, CYCLE_LAUNCH_SPEED, CYCLE_STALL_SPEED } from './cycle-flight.mjs?v=regions-1';
+import { createClouds } from './clouds.mjs?v=regions-1';
+import { weatherAt, regionWeights } from './weather.mjs?v=regions-1';
 import { createSky, installAerialHaze } from './sky.mjs?v=review-1';
 import { SYNTHWAVE, GRID_CELL, GRID_LINE, SYNTH_GRID_GLSL, synthwaveLight } from './synthwave.mjs?v=synth-1';
 import { daylight, advanceClock, clockLabel, startHour } from './daylight.mjs?v=realism-1';
@@ -36,10 +36,11 @@ import { createWeatherEffects, toneMappedHorizon } from './weather-effects.mjs?v
 import { createLightning, createThunder } from './storm.mjs?v=review-1';
 import { createPetals, TREES as PETAL_TREES } from './petals.mjs?v=review-1';
 import * as THREE from 'three';
-import { CHUNK, GRID, ROAD_HALF, FIXED_DT, FEATURE_SPACING, featurePoint, clamp, mix, smoothstep, hash, createWorld, createVehicle, stepVehicle, recoverVehicle, groundAt, VARIANT, SAKURA_HEIGHT } from './world.mjs?v=smooth-1';
-import { SNOW_LINE } from './landforms.mjs?v=climate-1';
-import { ROAD_MAP } from './roads.mjs?v=smooth-1';
-import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=smooth-1';
+import { PROP_TYPES, FAR_TYPES, FAR_SHAPES, farShape } from './prop-types.mjs?v=regions-1';
+import { CHUNK, GRID, ROAD_HALF, FIXED_DT, FEATURE_SPACING, featurePoint, clamp, mix, smoothstep, hash, createWorld, createVehicle, stepVehicle, recoverVehicle, groundAt, VARIANT, SAKURA_HEIGHT } from './world.mjs?v=regions-1';
+import { REGIONS, presence, regionHere, regionCalled, mapColour as regionMapColour } from './regions.mjs?v=regions-1';
+import { ROAD_MAP } from './roads.mjs?v=regions-1';
+import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=regions-1';
 import { createMotionBlur } from './motion-blur.mjs?v=blur-5';
 import { BAYER, createSixteenBit, pixelGrid } from './sixteen-bit.mjs?v=16bit-1';
 
@@ -116,6 +117,23 @@ const sakuraImpactTarget = new URLSearchParams(location.search).get('test') === 
 if (sakuraImpactTarget) {
   const { x, z, gx = 0, gz = 0 } = sakuraImpactTarget, up = Math.hypot(gx, gz) || 1;
   vehicle = createVehicle(world, x + gx / up * 32, z + gz / up * 32, Math.atan2(-gx, -gz), vehicleKind);
+}
+// ?region=desert (or frost, peaks, woods ... any region's id or a word of its
+// name: regions.mjs) starts the drive there: in the link's own world if it
+// names one, else in the first fresh world that has it nearby.
+const regionParam = new URLSearchParams(location.search).get('region');
+let startNote = regionParam ? startInRegion(regionParam) : ''; // why it couldn't, told as the drive starts
+function startInRegion(word) {
+  const region = regionCalled(word), worlds = seedFromUrl > 0 ? 1 : 4;
+  if (!region) return `No region called “${word}” · try ${REGIONS.map(({ id }) => id).join(', ')}`;
+  if (startSynth && region.slip) return 'No snow in synth mode · starting in the usual place';
+  for (let tried = 0; tried < worlds; tried++) {
+    if (tried) { seed = freshSeed(); world = createWorld(seed); world.setSynthwave(startSynth); }
+    const at = world.startIn(region);
+    if (at) { vehicle = createVehicle(world, at.x, at.z, at.heading, vehicleKind); return ''; }
+  }
+  vehicle = createVehicle(world, 0, 0, world.startHeading, vehicleKind);
+  return `None of ${region.name} near the start of this world`;
 }
 let contextLost = false; // until the browser restores the graphics context
 let running = false, started = false, cameraMode = 0, muted = true, lightsOn = false, lightsChosen = false, bestDistance = 0;
@@ -356,9 +374,9 @@ const SKY = {
 };
 // The ground's colour in the fill light, by region, relative to the meadow
 // olive the time of day's colours (daylight.mjs) are made for.
-const BOUNCE = Object.fromEntries(Object.entries({ meadow: '#747552', woods: '#626a48', desert: '#a68a62', snow: '#c9ced2', frost: '#b4bcc2' }).map(([region, hex]) => {
-  const color = new THREE.Color(hex), base = new THREE.Color('#787257');
-  return [region, color.setRGB(color.r / base.r, color.g / base.g, color.b / base.b)];
+const BOUNCE = Object.fromEntries(REGIONS.filter(region => region.share !== null).map(({ id, light }) => {
+  const color = new THREE.Color(light), base = new THREE.Color('#787257');
+  return [id, color.setRGB(color.r / base.r, color.g / base.g, color.b / base.b)];
 })), bounce = { check: 0, target: new THREE.Color(1, 1, 1), color: new THREE.Color(1, 1, 1) };
 // The blowing sand itself, a little deeper than the sky it hides, and the
 // blowing snow, brighter than the whiteout it drives through.
@@ -380,7 +398,8 @@ const synthwave = { on: false };
 const synthLook = { uSynth: { value: 0 }, ...Object.fromEntries(['floor', 'road', 'gridLow', 'gridHigh', 'roadEdge', 'roadCentre'].map(name => [`uSw_${name}`, { value: new THREE.Color(SYNTHWAVE[name]) }])) };
 const SYNTH_FOG = new THREE.Color(SYNTHWAVE.fog), SYNTH_WATER = [new THREE.Color(SYNTHWAVE.shallow), new THREE.Color(SYNTHWAVE.deep)];
 // The far bank as the water mirrors it: woods, desert sand or snow.
-const WATER_BANK = { woods: new THREE.Color('#34432c'), sand: new THREE.Color('#a08660'), snow: new THREE.Color('#c3ccd2') }, waterBank = new THREE.Color();
+const WATER_BANK = { woods: new THREE.Color('#34432c'), snow: new THREE.Color('#c3ccd2') }, waterBank = new THREE.Color();
+const ownBanks = REGIONS.filter(({ bank }) => bank).map(region => ({ region, color: new THREE.Color(region.bank) })), snowyRegions = REGIONS.filter(({ slip }) => slip);
 function setSynthwave(on) {
   // Pines and palms are chosen as the land is built: switching once it has
   // begun to be rebuilds it around the car.
@@ -532,7 +551,11 @@ function updateWeather(dt) {
   hemisphere.color.lerp(FLASH, flash); hemisphere.intensity += flash * 2.2; surfaceLight.lerp(FLASH, flash * .6);
   waterSystem.setSky(skyTop, skyColor, (1 - .85 * veiled) * Math.min(1, light.keyIntensity / 2.5 + light.night * .3), sunDirection, sun.color, skyPalette.cloudLit, surfaceLight);
   // The sky's glow and clouds, the land around and rain and wind on the water.
-  waterBank.copy(WATER_BANK.woods).lerp(WATER_BANK.sand, world.desertAt(camera.position.x, camera.position.z)).lerp(WATER_BANK.snow, Math.max(world.frostAt(camera.position.x, camera.position.z), roadLook.uSnowCover.value) * .8);
+  waterBank.copy(WATER_BANK.woods);
+  for (const { region, color } of ownBanks) waterBank.lerp(color, presence(world, region, camera.position.x, camera.position.z));
+  let snowyBank = roadLook.uSnowCover.value;
+  for (const region of snowyRegions) snowyBank = Math.max(snowyBank, presence(world, region, camera.position.x, camera.position.z));
+  waterBank.lerp(WATER_BANK.snow, snowyBank * .8);
   waterSystem.setWeather(sky.uniforms, synthwave.on ? 0 : 1, waterBank, Math.min(1, rain * .8 + smoothstep(3, 14, Math.hypot(weather.gust.x, weather.gust.z))));
   weatherFx.setLight(surfaceLight); petals.setLight(surfaceLight); dust.setLight(surfaceLight); vapour.setLight(surfaceLight);
   dayLight = light;
@@ -628,7 +651,7 @@ function terrainSurface(roadMap, size, roadInfo = null) {
   const texture = roadTexture(roadMap), detail = roadInfo ? roadTexture(roadInfo) : blankRoadInfo;
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
   material.onBeforeCompile = shader => { compileTerrain(shader); Object.assign(shader.uniforms, { uRoadMap: { value: texture }, uRoadInfo: { value: detail }, uRoadSize: { value: size } }); };
-  material.customProgramCacheKey = () => 'terrain-roads-6';
+  material.customProgramCacheKey = () => 'terrain-roads-7';
   material.userData.roadMaps = roadInfo ? [texture, detail] : [texture];
   return material;
 }
@@ -641,6 +664,7 @@ const lodDeclaration = `uniform vec2 uStreamCenter; uniform float uRoadSize; var
 attribute float coarseHeight;
 attribute vec3 coarseNormal;
 attribute vec3 coarseColor;
+attribute vec4 makeup, coarseMakeup; varying vec4 vMade;
 attribute float ultraHeight;
 // A road map's outermost texels lie on its tile's edges (roads.mjs).
 vec2 roadUV(vec2 at){return (at/uRoadSize*${(ROAD_MAP - 1).toFixed(1)}+.5)/${ROAD_MAP.toFixed(1)};}
@@ -652,9 +676,11 @@ function compileTerrain(shader) {
   Object.assign(shader.uniforms, streamUniforms, waterSystem.causticUniforms, roadLook, synthLook);
   shader.vertexShader = lodDeclaration + 'varying vec2 vGroundXZ; varying vec3 vGroundWorld;\n' + shader.vertexShader;
   shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=mix(objectNormal,coarseNormal,terrainBlend());');
-  shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvColor=mix(vColor,coarseColor,terrainBlend());');
+  shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvColor=mix(vColor,coarseColor,terrainBlend());vMade=mix(makeup,coarseMakeup,terrainBlend());');
   shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y=mix(mix(position.y,coarseHeight,terrainBlend()),ultraHeight,ultraBlend());\nvGroundXZ=(modelMatrix*vec4(position,1.0)).xz;vGroundWorld=(modelMatrix*vec4(transformed,1.0)).xyz;vRoadUV=roadUV(position.xz);');
-  shader.fragmentShader = `varying vec2 vGroundXZ; varying vec3 vGroundWorld; varying vec2 vRoadUV;
+  // vMade: what the ground is made of, shares of grass, sand, snow and rock
+  // (terrain.mjs). Never judged by colour: pale ground isn't always snow.
+  shader.fragmentShader = `varying vec2 vGroundXZ; varying vec3 vGroundWorld; varying vec2 vRoadUV; varying vec4 vMade;
     uniform float uTime; uniform vec4 uCausticLake; uniform sampler2D uRoadMap, uRoadInfo; uniform float uWet, uSnowCover, uCalm; uniform vec3 uSkyReflection;
     uniform float uSynth; uniform vec3 uSw_floor, uSw_road, uSw_gridLow, uSw_gridHigh, uSw_roadEdge, uSw_roadCentre;
     ${headlightGlsl}
@@ -712,12 +738,14 @@ function compileTerrain(shader) {
     terrainRough=1.0;
     diffuseColor.rgb*=1.0-.18*uWet;
     // Fallen snow dusts the ground (thinner on slopes).
-    if(uSnowCover>0.0){float level=abs(normalize(cross(dFdx(vGroundWorld),dFdy(vGroundWorld))).y);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.77,.78),uSnowCover*.62*smoothstep(.55,.85,level));}
+    float fallen=0.0;
+    if(uSnowCover>0.0){float level=abs(normalize(cross(dFdx(vGroundWorld),dFdy(vGroundWorld))).y);fallen=uSnowCover*.62*smoothstep(.55,.85,level);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.77,.78),fallen);}
     // Away from roads (most of the ground) the asphalt work is skipped.
     if(rd<7.6+aa){
       vec3 base=diffuseColor.rgb;
-      // The region, from the ground's own colour: sand or snow.
-      float sand=smoothstep(.26,.4,base.r-base.b)*smoothstep(.3,.42,base.g), snow=max(smoothstep(.48,.64,min(base.r,min(base.g,base.b))),uSnowCover);
+      // What lies beside the road: sand (rain beats it down) or snow, with any
+      // that has just fallen on it, which covers grass a little less.
+      float snowShare=mix(vMade.z,1.0,fallen*(1.04-.1*vMade.x)), sand=smoothstep(.42,.78,vMade.y*(1.0-fallen)*(1.0-.3*uWet)), snow=max(smoothstep(.5,.84,snowShare),uSnowCover);
       // How old the road is here: older roads are paler and patched, their paint scuffed.
       float age=smoothGrain(p*.0023+vec2(3.7,1.3));
       // Gravel shoulders, ragged where they meet the grass (sand or snow verges in those regions).
@@ -758,7 +786,7 @@ function compileTerrain(shader) {
       // Where snow lies on the land itself (the Frostlands, the peaks), it
       // covers the road too: packed white, worn grey and glassy in the wheel
       // tracks, with the tarmac showing through here and there in them.
-      float packed=smoothstep(.5,.66,min(base.r,min(base.g,base.b)));
+      float packed=smoothstep(.54,.88,snowShare);
       if(packed>0.0){
         float worn=tracks*(.55+.45*smoothGrain(p*.21+vec2(2.0,7.0))), bare=smoothstep(.62,.8,smoothGrain(p*.37+4.0)*.6+worn*.5)*worn;
         vec3 pack=mix(vec3(.72,.75,.78),vec3(.5,.53,.56),worn*.8)*(.94+.12*still*mix(smoothGrain(p*4.3),.5,1.0-fine));
@@ -793,15 +821,14 @@ function compileTerrain(shader) {
       terrainMirror=min(1.0,asphalt*uWet*(.32+.25*tracks)+puddle*.7);
       }
     }
-    // The land off the road, by its region (read from the baked colour,
-    // before rain darkens it): meadow, sand, snow, and the rest (dry ground,
-    // scree and bare rock), each with its own small-scale texture so no
-    // region reads as a smooth 4 m gradient. Every pattern fades to its
-    // average where pixels outgrow it, so none can shimmer in the distance.
-    vec3 land=vColor.rgb;
-    float landSnow=max(smoothstep(.45,.6,min(land.r,min(land.g,land.b))),uSnowCover*.8);
-    float landSand=smoothstep(.26,.4,land.r-land.b)*smoothstep(.3,.42,land.g)*(1.0-landSnow);
-    float landGreen=smoothstep(.02,.14,(land.g-max(land.r,land.b))/max(land.g,.01))*smoothstep(.3,.5,(land.g-land.b)/max(land.g,.01))*(1.0-landSnow);
+    // The land off the road, by what it is made of: meadow, sand, snow, and
+    // the rest (dry ground, scree and bare rock), each with its own
+    // small-scale texture so no region reads as a smooth 4 m gradient. Every
+    // pattern fades to its average where pixels outgrow it, so none can
+    // shimmer in the distance.
+    float landSnow=max(smoothstep(.44,.76,vMade.z),uSnowCover*.8);
+    float landSand=smoothstep(.42,.78,vMade.y)*(1.0-landSnow);
+    float landGreen=smoothstep(.28,.92,vMade.x)*(1.0-landSnow);
     float landRock=max(0.0,1.0-landSand-landSnow-landGreen), offRoad=1.0-shoulder;
     // Map-laid patterns only on ground that faces up: on a steep face they
     // would stretch into streaks (rock faces get strata below instead).
@@ -872,6 +899,7 @@ function geometryFromData(data) {
   for (const [name, array] of Object.entries(data)) {
     if (name === 'split') continue; // kept by far tiles for their index lists
     if (name === 'index') geometry.setIndex(new THREE.BufferAttribute(array, 1));
+    else if (name === 'makeup' || name === 'coarseMakeup') geometry.setAttribute(name, new THREE.BufferAttribute(array, 4, true)); // bytes, read as 0-1
     else geometry.setAttribute(name, new THREE.BufferAttribute(array, name === 'coarseHeight' || name === 'ultraHeight' ? 1 : 3));
   }
   geometry.computeBoundingSphere();
@@ -1112,7 +1140,7 @@ function processBreakage() {
     if (prop.type === 'tree' && prop.variant === VARIANT.tree.sakura) {
       petals.setTrees(blossomNearby()); petalCheck = .5;
     }
-    if (!muted && audio) { audio.breaks.play(prop.type, Math.hypot(prop.vx, prop.vz), panAt(prop.x, prop.z)); audio.music.dip(prop.type === 'boulder' || prop.type === 'tree' ? .45 : .25); }
+    if (!muted && audio) { const { sound, dip } = PROP_TYPES[prop.type]; audio.breaks.play(sound, Math.hypot(prop.vx, prop.vz), panAt(prop.x, prop.z)); audio.music.dip(dip); }
   }
 }
 // Land left behind leaves the scene at once; its buffers and textures (nearly
@@ -1152,9 +1180,9 @@ function propTint(swap, color) {
 }
 const tintColor = new THREE.Color();
 const standinUniform = { value: qualityLevel > 0 ? 1 : 0 };
-const STANDIN_TYPES = ['tree', 'cactus', 'rock', 'boulder', 'bush', 'outcrop'];
 const TREE_LIT = .45; // how lit the pine shape's fans are on average (each triangle: the trunk's 0, a tip's 1, the dip between tips' .35)
-// Unit shapes: x and z in [-.5, .5], y in [0, 1]; each is scaled to its model.
+// Unit shapes, one for each `far` in prop-types.mjs: x and z in [-.5, .5], y
+// in [0, 1]; each is scaled to its model.
 const standinShapes = (() => {
   // (Each says in its vertex colours where it is lit, 1, and where it is in its own shade, 0: lit all over unless it says otherwise.)
   const shaded = g => g.hasAttribute('color') ? g : g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count * 3).fill(1), 3));
@@ -1221,11 +1249,11 @@ const FAR_LIGHT = { rock: .46, boulder: .34, cactus: .31 };
 // the foliage's), so a stand-in matches the model it replaces.
 function natureLooks(library) {
   const looks = {};
-  for (const type of STANDIN_TYPES) looks[type] = (library.variants[type] ?? []).map(({ geometry, bounds, standinColor, standinGlow, farColor }) => {
+  for (const type of FAR_TYPES) looks[type] = (library.variants[type] ?? []).map(({ geometry, bounds, standinColor, standinGlow, farColor }) => {
     if (bounds) return { min: bounds.min.clone(), size: bounds.getSize(new THREE.Vector3()), color: standinColor.clone().multiplyScalar(FAR_LIGHT[type] ?? 1), glow: standinGlow?.clone().multiplyScalar(FAR_LIGHT[type] ?? 1) };
     geometry.computeBoundingBox();
     const box = geometry.boundingBox, colors = geometry.getAttribute('color'), positions = geometry.getAttribute('position'), sum = [0, 0, 0];
-    const floor = type === 'tree' ? box.min.y + (box.max.y - box.min.y) * .3 : -Infinity;
+    const floor = PROP_TYPES[type].tall ? box.min.y + (box.max.y - box.min.y) * .3 : -Infinity;
     let n = 0;
     for (let i = 0; i < colors.count; i++) if (positions.getY(i) >= floor) { sum[0] += colors.getX(i); sum[1] += colors.getY(i); sum[2] += colors.getZ(i); n++; }
     // (A baked model's far colour discounts the shade inside its crown, which can't be seen from afar.)
@@ -1357,11 +1385,11 @@ function fitStandins(library, looks) {
   const CELL = 48, VIEWS = 3, entries = [];
   const plain = side => new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: .94, side });
   const sides = new Map([THREE.FrontSide, THREE.DoubleSide].map(side => [side, plain(side)])), white = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .94, side: THREE.DoubleSide });
-  for (const type of STANDIN_TYPES) (library.variants[type] ?? []).forEach((model, variant) => {
+  for (const type of FAR_TYPES) (library.variants[type] ?? []).forEach((model, variant) => {
     // (Not the cherry, which is textured and has its own, below; nor synthwave's, with bounds or a far model of their own.)
     if (!model.geometry || model.bounds || model.standin) return;
-    const shape = type === 'tree' && variant === VARIANT.tree.dead ? 'snag' : type;
-    entries.push({ look: looks[type][variant], tall: type === 'tree', sparse: type === 'bush', tiers: shape === 'tree', real: [new THREE.Mesh(model.geometry, sides.get(model.material.side) ?? sides.get(THREE.FrontSide))], standin: new THREE.Mesh(standinShapes[shape], white) });
+    const shape = farShape(type, variant), { tall, sparse } = PROP_TYPES[type];
+    entries.push({ look: looks[type][variant], tall, sparse, tiers: shape === 'tree', real: [new THREE.Mesh(model.geometry, sides.get(model.material.side) ?? sides.get(THREE.FrontSide))], standin: new THREE.Mesh(standinShapes[shape], white) });
   });
   const cherry = library.variants.tree[VARIANT.tree.sakura], cherryMaterials = [];
   if (cherry?.parts && looks.blossom) {
@@ -1447,24 +1475,18 @@ function fitStandins(library, looks) {
 let impostorsEnabled = qualityLevel > 0;
 function buildImpostors(tile, props) {
   if (!standinLooks) { tile.userData.pendingStandins = props; return; } // built once the models load
-  // Cherries get their own crown shape (and draw), in the trees' looks, and
-  // dead snags theirs. Synthwave's palms are each palm's own far model.
-  const byType = new Map([...STANDIN_TYPES, 'blossom', 'snag'].map(t => [t, []]));
-  const shapeOf = i => {
-    const type = props.type?.[i] ?? 'tree';
-    if (type !== 'tree') return type;
-    const variant = variantOf({ type, x: props.x[i], z: props.z[i], variant: props.variant?.[i] });
-    return variant === VARIANT.tree.sakura ? 'blossom' : variant === VARIANT.tree.dead ? 'snag' : variant >= nature.palms.first ? `palm:${variant}` : type;
-  };
+  // One mesh for each type and shape (FAR_SHAPES: cherries have their own
+  // crown shape, and dead snags theirs, in the trees' looks). Synthwave's
+  // palms are each palm's own far model.
+  const groups = new Map(FAR_SHAPES.map(([type, shape]) => [`${type} ${shape}`, { type, shape, list: [] }]));
   props.id.forEach((id, i) => {
     if (world.brokenProps.has(id)) return;
-    const shape = shapeOf(i);
-    (byType.get(shape) ?? byType.set(shape, []).get(shape)).push(i);
+    const type = props.type?.[i] ?? 'tree', variant = variantOf({ type, x: props.x[i], z: props.z[i], variant: props.variant?.[i] });
+    const palm = type === 'tree' && variant >= nature.palms.first ? variant : undefined, shape = palm === undefined ? farShape(type, variant) : `palm:${palm}`, key = `${type} ${shape}`;
+    (groups.get(key) ?? groups.set(key, { type, shape, palm: nature.variants.tree[palm], list: [] }).get(key)).list.push(i);
   });
   const meshes = [], ids = new Map();
-  for (const [shape, list] of byType) {
-    const palm = shape.startsWith('palm:') ? nature.variants.tree[Number(shape.slice(5))] : null;
-    const type = palm || shape === 'blossom' || shape === 'snag' ? 'tree' : shape;
+  for (const { type, shape, palm, list } of groups.values()) {
     if (!list.length || !standinLooks[type]?.length) continue;
     const geometry = (palm ? palm.standin : standinShapes[shape]).clone(), groundY = new Float32Array(list.length * 3), swap = new Float32Array(list.length);
     const looks = list.map(i => palm ? palmLook : shape === 'blossom' ? standinLooks.blossom : standinLooks[type][variantOf({ type, x: props.x[i], z: props.z[i], variant: props.variant?.[i] })]);
@@ -1491,7 +1513,7 @@ function buildImpostors(tile, props) {
     // Bounds include the terrain heights the shader adds, so off-screen tiles are culled.
     const box = new THREE.Box3(new THREE.Vector3(minX - 30, minY - 5, minZ - 30), new THREE.Vector3(maxX + 30, maxY + 40, maxZ + 30));
     mesh.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); mesh.boundingBox = box;
-    mesh.visible = impostorsEnabled; mesh.name = palm ? `Distant ${palm.name}s` : `Distant ${shape}s`;
+    mesh.visible = impostorsEnabled; mesh.name = palm ? `Distant ${palm.name}s` : `Distant ${shape === PROP_TYPES[type].far ? type : shape}s`;
     tile.add(mesh); mesh.updateMatrixWorld(); meshes.push(mesh);
   }
   const entry = tile.userData.impostors ??= { meshes: [], ids: new Map() };
@@ -1810,7 +1832,7 @@ function beginWorldLoad(continueDriving = false) {
   for (const tile of ultraTiles.values()) disposeTile(tile); ultraTiles.clear();
   terrain = createTerrain(world);
   waterSystem.clear(); distantAt = { x: Infinity, z: Infinity }; distantReady = false;
-  workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=smooth-1', import.meta.url), { type: 'module' }));
+  workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=regions-1', import.meta.url), { type: 'module' }));
   const failed = message => { streamError = message; running = false; $('loadError').hidden = false; $('startBtn').firstElementChild.textContent = 'Unable to prepare the world'; };
   const received = ({ data }) => {
     if (data.generation !== generation) return;
@@ -1910,7 +1932,7 @@ function updateSound(throttle, splashes, dt) {
   const v = vehicle;
   if ((heard.surfaceCheck -= dt) <= 0) {
     heard.surfaceCheck = .25;
-    heard.surface = v.onIce ? 'road' : v.onDirt ? 'dirt' : v.onRoad ? 'road' : world.desertAt(v.x, v.z) || world.frostAt(v.x, v.z) > .5 || world.waterAt(v.x, v.z) || world.lakesNear(v.x, v.z, 0).length ? 'sand' : 'dirt';
+    heard.surface = v.onIce ? 'road' : v.onDirt ? 'dirt' : v.onRoad ? 'road' : REGIONS.some(region => region.sandy !== null && presence(world, region, v.x, v.z) > region.sandy) || world.waterAt(v.x, v.z) || world.lakesNear(v.x, v.z, 0).length ? 'sand' : 'dirt';
   }
   const slip = Math.abs(v.vx * Math.cos(v.heading) - v.vz * Math.sin(v.heading));
   audio.vehicle.update({ speed: v.speed, throttle, grounded: v.grounded, floating: v.floating, flying: v.flying, airspeed: v.airspeed, power: v.power, buffet: v.buffet, transform: v.transform, flight: v.flight, slip, surface: heard.surface, waterDepth: v.waterDepth, rain: weather.rain, snow: weather.snow, sand: weather.haze,
@@ -2043,6 +2065,7 @@ function resume() {
   if ($('startBtn').disabled || upright() || contextLost) return;
   openSettings(false);
   running = true; started = true; resetTiming(); auto?.reset(performance.now());
+  if (startNote) { toast(startNote); startNote = ''; }
   if (settings.tilt) { requestTilt(); tilt.neutral = null; } // re-centre the climb/dive tilt
   $('menu').classList.add('closed'); $('menu').inert = true; $('menu').setAttribute('aria-hidden', 'true');
   $('pauseBtn').hidden = false; $('switchBtn').hidden = false; document.body.classList.add('driving'); renderer.domElement.focus({ preventScroll: true });
@@ -2104,9 +2127,9 @@ function resetCamera() {
 }
 function newWorld() {
   const continueDriving = running || resumeAfterLoad && loading;
-  saveRecord(); clearInput(); seed = freshSeed(); world = createWorld(seed); world.setSynthwave(synthwave.on); vehicle = createVehicle(world, 0, 0, world.startHeading, vehicleKind);
+  saveRecord(); clearInput(); startNote = ''; seed = freshSeed(); world = createWorld(seed); world.setSynthwave(synthwave.on); vehicle = createVehicle(world, 0, 0, world.startHeading, vehicleKind);
   cycleTrail.clear(); debris.clear(); treeBreakage?.clear(); lightning.clear(); dust.clear(); petals.clear(); fallingSigns.length = 0; fallenSigns.clear(); audio?.breaks.clear(); audio?.vehicle.clear(); audio?.thunder.clear(); vapour.clear(); waterSpray.clear();
-  const url = new URL(location.href); url.searchParams.set('seed', seed); history.replaceState(null, '', url);
+  const url = new URL(location.href); url.searchParams.set('seed', seed); url.searchParams.delete('region'); history.replaceState(null, '', url);
   beginWorldLoad(continueDriving); resetCamera(); syncSeed(); updateHUD(); drawMap();
   reportedLanding = 0; reportedBoat = false; reportedFlying = false; reportedPlane = false; reportedWater = false; reportedEmpty = false; petalCheck = 0;
   Object.assign(telemetry, { vx: 0, vz: 0, at: 0, long: 0, lat: 0 });
@@ -2623,8 +2646,7 @@ function mapColour(x, z) {
   // Lighter with height; the square root keeps plains varied and peaks below white.
   const band = Math.floor(Math.sqrt(Math.max(0, elev)) * 1.2);
   if (neon) return `hsl(${mix(272, 195, smoothstep(8, 22, band))} 55% ${8 + band * 1.1}%)`;
-  const frost = world.frostAt(x, z), sand = world.desertAt(x, z, elev);
-  return frost > .5 ? `hsl(205 ${8 + band * .3}% ${58 + band * 1.2}%)` : `hsl(${mix(89 - band * 1.5, 40, sand)} ${mix(16, 38, sand)}% ${25 + band * 1.7 + sand * 13}%)`;
+  return regionMapColour(world, x, z, elev, band);
 }
 function drawMap() {
   const mapStarted = performance.now();
@@ -2718,6 +2740,7 @@ function updateCycleTelemetry() {
   $('ctSurface').textContent = v.flying ? 'AIR' : v.overWater ? 'WATER' : v.onIce ? 'ICE' : v.onDirt ? 'DIRT' : v.onRoad ? 'ROAD' : synthwave.on ? 'GRID' : 'WILD';
 }
 let flyArmed = false; // the Light Cycle's FLY button is lit while its flight is armed
+const regionName = region => synthwave.on && region.synthName || region.name;
 function updateHUD() {
   const hudStarted = performance.now();
   if (!$('soundPanel').hidden) syncTrack(); // the track can change while it is open
@@ -2785,7 +2808,7 @@ function updateHUD() {
   const headings = ['N', 'NW', 'W', 'SW', 'S', 'SE', 'E', 'NE'];
   $('headingTxt').textContent = headings[((Math.round(vehicle.heading / (Math.PI / 4)) % 8) + 8) % 8];
   const ice = world.iceAt(vehicle.x, vehicle.z);
-  $('biomeTxt').textContent = vehicle.waterDepth > 0 ? world.waterAt(vehicle.x, vehicle.z)?.lake.name ?? 'THE LAKES' : ice ? `${ice.lake.name} · ICE` : world.surface(vehicle.x, vehicle.z) > SNOW_LINE ? 'THE PEAKS' : world.frostAt(vehicle.x, vehicle.z) > .55 ? 'THE FROSTLANDS' : world.desertAt(vehicle.x, vehicle.z) > .55 ? 'THE SANDLANDS' : world.mountainAt(vehicle.x, vehicle.z) > .62 ? 'THE HIGHLANDS' : world.woodlandAt(vehicle.x, vehicle.z) > .58 ? synthwave.on ? 'PALM COUNTRY' : 'PINE COUNTRY' : 'OPEN MEADOW';
+  $('biomeTxt').textContent = vehicle.waterDepth > 0 ? world.waterAt(vehicle.x, vehicle.z)?.lake.name ?? 'THE LAKES' : ice ? `${ice.lake.name} · ICE` : regionName(regionHere(world, vehicle.x, vehicle.z));
   if (weather.sand > .3) $('biomeTxt').textContent += ' · SANDSTORM';
   else if (weather.blizzard > .3) $('biomeTxt').textContent += ' · SNOWSTORM';
   else if (weather.rain > .3 || weather.snow > .3) $('biomeTxt').textContent += weather.snow > weather.rain ? ' · SNOW' : ' · RAIN';
@@ -2803,7 +2826,8 @@ let previousTargetFov = camera.fov;
 const debris = createDebris(scene), rollPivot = new THREE.Vector3();
 let onGround = 1; // eased: whether the car stands on the ground (for its slope lift)
 // Dust off dirt tracks: sandy in the desert, earthy elsewhere; none in the wet.
-const dust = createDust(scene), dustColor = new THREE.Color(), earthDust = new THREE.Color(.5, .43, .33), sandDust = new THREE.Color(.74, .64, .46);
+const dust = createDust(scene), dustColor = new THREE.Color(), earthDust = new THREE.Color(.5, .43, .33);
+const ownDusts = REGIONS.filter(({ dust }) => dust).map(region => ({ region, color: new THREE.Color(...region.dust) })), dustless = REGIONS.filter(({ noDust }) => noDust !== null);
 // The Roadster's thruster vapour and water spray: its own pool of puffs.
 const vapour = createDust(scene, 260), emitVapour = createVapour(vapour), hoverPose = {};
 const cycleTrail = createCycleTrail(scene), trailTop = new THREE.Vector3(), trailBase = new THREE.Vector3();
@@ -3106,8 +3130,9 @@ function frame(now) {
     }
     profiler.record('physics', performance.now() - physicsStarted);
     processBreakage(); debris.update(dt, world); treeBreakage.update(dt, world); updateFallingSigns(dt);
-    dustColor.copy(earthDust).lerp(sandDust, world.desertAt(vehicle.x, vehicle.z));
-    dust.update(dt, vehicle, vehicle.onDirt && roadLook.uWet.value < .3 && roadLook.uSnowCover.value < .3 && world.frostAt(vehicle.x, vehicle.z) < .3, dustColor, renderer.domElement.height, camera.fov);
+    dustColor.copy(earthDust);
+    for (const { region, color } of ownDusts) dustColor.lerp(color, presence(world, region, vehicle.x, vehicle.z));
+    dust.update(dt, vehicle, vehicle.onDirt && roadLook.uWet.value < .3 && roadLook.uSnowCover.value < .3 && !dustless.some(region => presence(world, region, vehicle.x, vehicle.z) >= region.noDust), dustColor, renderer.domElement.height, camera.fov);
     if (shownAsset?.nozzles && vehicle.kind === 'roadster') { const hover = hoverWorld(world); emitVapour(dt, vehicle, shownAsset.nozzles, (x, z) => hover.surface(x, z)); }
     if (vehicle.kind === 'lightcycle') {
       emitWaterSpray(dt, vehicle);

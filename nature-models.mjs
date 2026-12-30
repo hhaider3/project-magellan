@@ -1,25 +1,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/libs/meshopt_decoder.module.js';
-import { assembleSakura, SAKURA_URL } from './sakura-model.mjs?v=smooth-1';
+import { assembleSakura, SAKURA_URL } from './sakura-model.mjs?v=regions-1';
+import { PROP_TYPES } from './prop-types.mjs?v=regions-1';
 import { FIELD_TAG, fieldPropPath } from './field-props.mjs?v=field-1';
 
 export { fieldPropPath };
 // A scenery model's file (field-props.mjs). The cherry is sakura-model.mjs's.
 const fieldProp = (folder, name) => new URL(`./${fieldPropPath(folder, name)}?v=${FIELD_TAG}`, import.meta.url);
-const names = {
-  tree: ['Pine_Alpine', 'Pine_Windswept', 'Pine_Snow', 'Pine_Stunted', 'Tree_Dead', 'Sakura_Blossom'],
-  cactus: ['Cactus_Saguaro', 'Cactus_Forked'],
-  rock: ['Rock_Granite', 'Rock_Shale'],
-  boulder: ['Boulder_Granite', 'Boulder_Sandstone'],
-  bush: ['Bush_Meadow', 'Bush_Desert', 'Bush_Juniper'],
-  outcrop: ['Outcrop_Granite', 'Outcrop_Sandstone', 'Outcrop_Slab'],
-  scree: ['Scree_Field'],
-};
-// The world picks the special trees, bushes and outcrops by place
-// (prop.variant, numbered as in world.mjs VARIANT and in the order above).
-// Without one, a prop's position picks among the everyday variants.
-const everyday = { tree: 2, bush: 1 };
+// The models of each type, in the order the world numbers them
+// (prop.variant: VARIANT, prop-types.mjs). It picks the special trees, bushes
+// and outcrops by place; without a variant, a prop's position picks among the
+// type's everyday models.
+const names = Object.fromEntries(Object.entries(PROP_TYPES).map(([type, { models }]) => [type, models.map(({ name }) => name)]));
 // Which model files each part of the library is made from: [folder, name].
 export const NATURE_FILES = Object.values(names).flat().filter(name => name !== 'Sakura_Blossom').map(name => ['nature', name]);
 // The scenes of several loaded files as one, for the assembly below.
@@ -56,10 +49,9 @@ function mergeParts(parts) {
 // plain average, as the far stand-ins have always had it, times how much the
 // visible surface darkened (the crown's outside counts, its hidden inside
 // hardly at all).
-const BASE_SHADE = { tree: [.62, 1.2], cactus: [.7, .8], rock: [.6, .35], boulder: [.58, .9], bush: [.62, .45], outcrop: [.62, 1.2], scree: [.85, .18] };
 const shadeStep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function bakeShade(parts, kind) {
-  const [darkest, reach] = BASE_SHADE[kind];
+  const [darkest, reach] = PROP_TYPES[kind].shade;
   const tree = kind === 'tree', foliage = parts.map(part => {
     const c = part.getAttribute('color'); let r = 0, g = 0;
     for (let i = 0; i < c.count; i++) { r += c.getX(i); g += c.getY(i); }
@@ -254,7 +246,7 @@ export function assembleNatureLibrary(scene, treeOverrides = new Map()) {
   function variantFor(prop) {
     const count = counts[prop.type] ?? 1;
     if (prop.variant !== undefined && prop.variant >= 0) return Math.min(prop.variant, count - 1);
-    const pool = Math.min(count, everyday[prop.type] ?? count);
+    const pool = Math.min(count, PROP_TYPES[prop.type]?.everyday ?? count);
     const seed = Math.imul(Math.round(prop.x * 8), 73856093) ^ Math.imul(Math.round(prop.z * 8), 19349663);
     return (seed >>> 0) % pool;
   }

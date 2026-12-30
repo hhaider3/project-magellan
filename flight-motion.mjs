@@ -2,6 +2,7 @@
 // shared by the game and the tests, with no renderer required.
 import { waterWave } from './lakes.mjs?v=review-1';
 import { controlAxis } from './controls.mjs?v=slider-1';
+import { PROP_TYPES } from './prop-types.mjs?v=regions-1';
 export const FLIGHT_TRANSFORM_SECONDS = 1.6;
 export const TAKEOFF_SPEED = 32; // m/s, 115 km/h: the propeller lifts it off here
 export const STALL_SPEED = 26; // m/s; level flight is impossible below this
@@ -516,11 +517,9 @@ export function stepFlight(car, input, world, dt, groundAt) {
 // boulders at the height it is actually flying. Breakable props shatter
 // through the usual breakage events. The struck wing is dragged back: the
 // plane yaws toward that side, drops that wing and loses speed, more for a
-// strike near the tip and for heavier objects. An unbroken boulder shoves the
+// strike near the tip and for heavier objects (each type's wing entry in
+// prop-types.mjs). An unbroken boulder shoves the
 // plane away. Returns the number of strikes this step.
-const WING_REACH = { tree: 1.25, cactus: .8, rock: .55, boulder: 1.5 }; // × prop size: canopy, not trunk
-const STRIKE = { tree: { scrub: .93, yaw: .16, roll: .22 }, cactus: { scrub: .96, yaw: .08, roll: .1 },
-  rock: { scrub: .95, yaw: .1, roll: .14 }, boulder: { scrub: .8, yaw: .3, roll: .35 } };
 function worldPoint(car, q, p, pivot) {
   const r = rotate(q, [p[0], p[1] - pivot, p[2]]);
   return [car.x + r[0], car.y + pivot + r[1], car.z + r[2]];
@@ -534,22 +533,22 @@ export function wingStrikes(car, obstacles, world, frame = ATLAS_FRAME) {
     const root = worldPoint(car, q, wingAt(side * frame.root), frame.pivot), tip = worldPoint(car, q, wingAt(side * span), frame.pivot);
     const dx = tip[0] - root[0], dz = tip[2] - root[2], length2 = dx * dx + dz * dz || 1e-9;
     for (const o of obstacles) {
-      const reach = (WING_REACH[o.type] ?? 0) * (o.size || 1);
+      const wing = PROP_TYPES[o.type]?.wing, reach = (wing?.reach ?? 0) * (o.size || 1);
       if (!reach || world.brokenProps?.has(o.id)) continue;
       const t = clamp(((o.x - root[0]) * dx + (o.z - root[2]) * dz) / length2, 0, 1);
       const px = root[0] + dx * t, pz = root[2] + dz * t, py = root[1] + (tip[1] - root[1]) * t;
       // A pine's canopy is a cone: a wing passing over its tip misses it.
-      const up = clamp((py - o.y) / (o.h || 1), 0, 1), canopy = o.type === 'tree' ? reach * Math.min(1, 1.3 * (1 - up)) : reach;
+      const up = clamp((py - o.y) / (o.h || 1), 0, 1), canopy = wing.cone ? reach * Math.min(1, 1.3 * (1 - up)) : reach;
       const gap = Math.hypot(px - o.x, pz - o.z);
       if (gap > canopy || py < o.y - .3 || py > o.y + o.h) continue;
-      const speed = Math.hypot(car.vx, car.vy, car.vz), heavy = o.type === 'boulder';
+      const speed = Math.hypot(car.vx, car.vy, car.vz), heavy = Boolean(wing.heavy);
       const broke = speed >= (heavy ? 26 : 12) && Boolean(world.breakProp);
       if (broke) world.breakProp(o, car.vx, car.vz);
-      const effect = STRIKE[o.type], lever = (frame.root + t * (span - frame.root)) / span; // 0 at the body, 1 at the tip
-      const scrub = broke ? effect.scrub : Math.min(effect.scrub, .7);
+      const lever = (frame.root + t * (span - frame.root)) / span; // 0 at the body, 1 at the tip
+      const scrub = broke ? wing.scrub : Math.min(wing.scrub, .7);
       car.vx *= scrub; car.vz *= scrub; car.vy *= scrub;
       // The drag on one wing swings the nose toward it and drops that wing.
-      const yaw = side * effect.yaw * lever * (broke ? 1 : 1.6), roll = -side * effect.roll * lever * (broke ? 1 : 1.6);
+      const yaw = side * wing.yaw * lever * (broke ? 1 : 1.6), roll = -side * wing.roll * lever * (broke ? 1 : 1.6);
       if (car.flying) setAttitude(car, qMul(q, qAxis(0, yaw, roll)));
       else car.heading += yaw;
       const turn = yaw * .5, c = Math.cos(turn), sn = Math.sin(turn); // the flight path bends a little too

@@ -4,7 +4,7 @@
 
 An endless, procedurally generated world to drive, sail and fly through: meadows, pine country, deserts, snowy ridges, the snowbound Frostlands, lakes, rivers and inland seas, with jump ramps, barrel-roll ramps, camps and lookout towers along the way. Your vehicle, the ATLAS, is an off-road 4×4 that turns into a boat in deep water and unfolds into a plane on demand. Or take the Roadster, a low supercar with cold-gas thrusters that boosts, hovers and skims across lakes.
 
-Every visit generates a new world. Add `?seed=123456` to a link to share or revisit the same one.
+Every visit generates a new world. Add `?seed=123456` to a link to share or revisit the same one, or `?region=desert` (or `frost`, `peaks`, `woods`…) to start in one of its regions.
 
 ![The ATLAS cruising down a highway past a purple barrel-roll ramp on a hillside](docs/screenshots/hero-road.jpg)
 
@@ -125,7 +125,7 @@ The game pauses when the window loses focus. If the browser drops the graphics (
 
 ## What's in the world
 
-**Terrain.** Open plains around the start give way to hill country and long mountain ranges: sharp, rugged ridgelines with peaks around 350–400 m, crags on the upper slopes, and snow on the tops (THE PEAKS). Rock shows through on steep faces (banded granite in the ranges, layered red sandstone in the desert), loose scree lies on the high slopes, and grass turns to alpine meadow above the treeline. Snow lies lower on shady slopes and slides off the steepest faces. Deserts (the Sandlands) are broad, winding regions with wind-shaped dunes on the flats and flat-topped mesas with cliff walls in the desert hills; try `?seed=100003` to start in one. The sand and the snow share one broad climate, hot at one end and cold at the other, so temperate land always lies between them. The Frostlands are the broad cold regions, where snow lies right down to the valley floors: bluer in the hollows, thinner on sunny rises, with rock showing on the steepest faces. At their edges the snow breaks up into drifts that linger in the hollows and on shady faces. Every pine there is snow-covered, no grass grows, and the lakes are frozen; `?seed=77` starts in them, beside a frozen Mirror Lake.
+**Terrain.** Open plains around the start give way to hill country and long mountain ranges: sharp, rugged ridgelines with peaks around 350–400 m, crags on the upper slopes, and snow on the tops (THE PEAKS). Rock shows through on steep faces (banded granite in the ranges, layered red sandstone in the desert), loose scree lies on the high slopes, and grass turns to alpine meadow above the treeline. Snow lies lower on shady slopes and slides off the steepest faces. Deserts (the Sandlands) are broad, winding regions with wind-shaped dunes on the flats and flat-topped mesas with cliff walls in the desert hills; try `?seed=100003` to start in one. Where they lie comes from a climate with two axes, hot to cold and wet to dry: sand and snow sit at opposite ends of the first, so temperate land always lies between them. The Frostlands are the broad cold regions, where snow lies right down to the valley floors: bluer in the hollows, thinner on sunny rises, with rock showing on the steepest faces. At their edges the snow breaks up into drifts that linger in the hollows and on shady faces. Every pine there is snow-covered, no grass grows, and the lakes are frozen; `?seed=77` starts in them, beside a frozen Mirror Lake.
 
 **Roads.** Highways (two lanes each way, gentle, in long sweeping curves) link every third waypoint in a grid about 4 km across; country roads join the rest, and those running mostly through forest or mountains are dirt tracks: narrower, unmarked, rutted and bumpy, slower than tarmac and looser than grass, and dusty. Dirt tracks also climb the mountains in hairpins to the high tops, some above the snow line. The network links waypoints about 1.4 km apart, each on the flattest open ground in its cell, and is routed over the land rather than straight across it: roads wind along valleys and around hills, keep clear of water, and never climb more than 11%; where they cross the mountains they climb in hairpin bends. The land is cut and filled to each road's smooth profile, so it runs through cuttings over rises and on embankments across dips, and beside it the land slopes evenly back to the hills, with no ditches to get stuck in; where there would be no way through without a long detour or a deep cutting, there is no road. Where a road crosses a river it does so on a bridge (a concrete deck with railings and piers, about 3 m above the water), reached by long rounded approaches you can take at full speed, and boats pass underneath. The first road runs north from the start.
 
@@ -226,6 +226,7 @@ A graph plots the last 120 frames against the 60 and 30 fps lines. Browsers usua
 | Parameter | Effect |
 | --- | --- |
 | `?seed=N` | Generate world N |
+| `?region=desert\|frost\|woods\|meadow\|highlands\|snow` | Start on a road in that region: in world N if the link has a seed, otherwise in a new world that has it nearby. A word of its name works too (`frostlands`, `peaks`) |
 | `?quality=low\|medium\|high\|auto` | Force a graphics level |
 | `?weather=rain\|snow\|snowstorm\|sandstorm\|clear` | Force the weather |
 | `?time=H` | Start at hour H (for example `18.5` for 18:30) |
@@ -246,7 +247,7 @@ Test modes keep their trip records separate from normal play. The `seed=3` world
 | --- | --- |
 | Page and UI | `index.html`, `style.css` (menus, HUD, touch controls) |
 | Main loop | `game.mjs`: rendering, streaming, vehicle animation, audio, input |
-| World | `world.mjs` (terrain, props, vehicle physics), `landforms.mjs` (plains, hills, mountain ranges, dunes, mesas), `noise.mjs`, `terrain.mjs` (terrain meshes and colours), `roads.mjs` (road network, junctions, roundabouts, lanes, bridges, road maps), `rivers.mjs`, `lakes.mjs`, `streaming-layout.mjs`, `world-worker.mjs` (background generation) |
+| World | `world.mjs` (terrain, props, vehicle physics), `regions.mjs` (every region: where it lies, its land, ground, plants, weather, light, sound and name), `prop-types.mjs` (every kind of tree, cactus, bush and stone), `planting.mjs` (what grows where), `landforms.mjs` (plains, hills, mountain ranges, and the climate that places the regions), `noise.mjs`, `terrain.mjs` (terrain meshes, colours and what the ground is made of), `roads.mjs` (road network, junctions, roundabouts, lanes, bridges, road maps), `rivers.mjs`, `lakes.mjs`, `streaming-layout.mjs`, `world-worker.mjs` (background generation) |
 | Vehicle | `vehicle-model.mjs` (loads the glTFs), `vehicle-presentation.mjs` (smooth motion between physics steps), `amphibious-motion.mjs` (boat), `flight-motion.mjs` (the ATLAS as a plane), `cycle-flight.mjs` (the Light Cycle as a jet), `roadster-motion.mjs` (the Roadster's handling and thrusters), `controls.mjs` (steering response) |
 | Water | `water-data.mjs` (meshes, built in the worker), `water.mjs` (shader and wakes) |
 | Weather and sky | `daylight.mjs` (the clock, sun and moon paths, light colours), `sky.mjs` (sky dome, sun, moon, stars, clouds), `synthwave.mjs` (the synthwave look's palette, light and ground grid), `sixteen-bit.mjs` (16-bit mode's canvas size and its colour pass), `weather.mjs` (regional odds), `weather-effects.mjs` (rain, snow, fog colour), `clouds.mjs` (cloud banks), `storm.mjs` (lightning and thunder) |
@@ -255,6 +256,27 @@ Test modes keep their trip records separate from normal play. The `seed=3` world
 | Sound | `vehicle-audio.mjs`, `break-audio.mjs`, `music.mjs` |
 | Tools | `quality.mjs` (presets and Auto), `perf-meter.mjs`, `profiling.mjs` |
 | Assets | `assets/vehicles/`, `assets/nature/` (Blender sources and exports), `scripts/` (build, export and profiling scripts) |
+
+### Adding a region
+
+Everything about a region is in its entry in `regions.mjs`; the land, the shader, the weather, the minimap and the rest read it from there. Only `id`, `name`, `place` and `weather` are needed, and the comments in that file say what each of the others does and what you get without it.
+
+```js
+{
+  id: 'salt', name: 'THE SALT FLATS',
+  place: slot({ cold: [.5, .6], dry: [.54, 1] }),
+  relief: { swell: 1, hills: .1, rollers: 0 },
+  ground: { color: '#e6e4dc', is: { sand: 1 } },
+  plants: { stones: .5, list: [{ under: 1, type: 'tree', variant: 'dead' }] },
+  weather: { falls: 'rain', chance: .05, cloudy: .1 },
+}
+```
+
+1. **Pick its place on the climate chart.** `cold` and `dry` both run from 0 to 1 and bunch around the middle: half the land lies between .38 and .61. The desert has the hot, dry side and the Frostlands everything colder than about .63, so new regions come out of the woods and meadows between. Put the entry where the table says new regions go.
+2. **Say what its ground is made of** (`is`: shares of grass, sand, snow and rock). Roads, verges and the ground's fine texture go by this and never by its colour, so pale sand isn't taken for snow.
+3. **Choose its plants** from `prop-types.mjs`, or add a type or model there first. A dense region can raise `tries` from the usual 30 a chunk.
+4. **Run `node --test tests/regions.test.mjs`.** It picks up the new entry by itself and checks that the region can be reached, has room on the chart, gets its weather, ground and plants, and stays under a million triangles of scenery around the car.
+5. **Drive there** with `?region=salt`.
 
 ### Tests
 
@@ -270,6 +292,7 @@ On macOS the browser tests render on the GPU through ANGLE Metal and take a few 
 The tests cover, among other things:
 
 - **Terrain and world:** terrain continuity, seeded regeneration, mountain ranges and snow, scenery clearances, cliffs, and slope limits.
+- **Regions:** every region in the table, new ones included: its place, land, weather, plants and drawing cost, and that one entry is all a new region needs.
 - **Driving:** jumps and ramp launches, top speed, drift and collisions.
 - **Boat and flight:** transformations, buoyancy, flight physics, take-offs and landings.
 - **Roadster:** the exported model and its thruster layout, launch times and top speeds against the published figures, the gas tank, hovering, and crossing lakes on the thrusters.

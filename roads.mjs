@@ -6,7 +6,7 @@
 //
 // Every route depends only on its two waypoints and the land between them, so
 // the network is endless and the same whichever way you reach it.
-import { hash, smoothstep, clamp } from './noise.mjs?v=terrain-1';
+import { hash, smoothstep, clamp } from './noise.mjs?v=regions-1';
 
 export const ROAD_CELL = 1400;
 export const ROAD_HALF = 4.7;
@@ -41,7 +41,7 @@ const gcd = (a, b) => b ? gcd(b, a % b) : a;
 const MOVES = [];
 for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) if ((dx || dz) && gcd(Math.abs(dx), Math.abs(dz)) === 1) MOVES.push([dx, dz]);
 
-export function createRoads({ seed, ground, mountainAt, woodlandAt = () => 0, wet, riverCost = () => 0, riverAt = () => null, prepareRivers = () => true }) {
+export function createRoads({ seed, ground, mountainAt, wildAt = () => false, wet, riverCost = () => 0, riverAt = () => null, prepareRivers = () => true }) {
   const nodes = new Map(), edges = new Map(), building = new Map(), buckets = new Map();
   const bounded = (map, limit) => { if (map.size > limit) map.delete(map.keys().next().value); };
 
@@ -214,10 +214,11 @@ export function createRoads({ seed, ground, mountainAt, woodlandAt = () => 0, we
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (let i = 0; i < count; i++) { x0 = Math.min(x0, points[i * 2]); x1 = Math.max(x1, points[i * 2]); z0 = Math.min(z0, points[i * 2 + 1]); z1 = Math.max(z1, points[i * 2 + 1]); }
     yield;
-    // A country road through forest or mountains is a dirt track.
+    // A country road through mountains or wild country (forest: dirtRoads,
+    // regions.mjs) is a dirt track.
     if (kind === 'road') {
       let wild = 0;
-      for (let i = 0; i < count; i++) if (woodlandAt(points[i * 2], points[i * 2 + 1]) > .55 || mountainAt(points[i * 2], points[i * 2 + 1]) > .4) wild++;
+      for (let i = 0; i < count; i++) if (wildAt(points[i * 2], points[i * 2 + 1]) || mountainAt(points[i * 2], points[i * 2 + 1]) > .4) wild++;
       if (wild / count > .55) kind = 'dirt';
     }
     if (kind === 'track') kind = 'dirt';

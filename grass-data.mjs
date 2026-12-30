@@ -1,5 +1,5 @@
-import { CHUNK, GRID, hash, noise, random, smoothstep, cellWeights } from './world.mjs?v=smooth-1';
-import { TREELINE } from './landforms.mjs?v=climate-1';
+import { CHUNK, GRID, hash, noise, random, smoothstep, cellWeights } from './world.mjs?v=regions-1';
+import { TREELINE, presence, regionsOf } from './regions.mjs?v=regions-1';
 
 // 1.2 m cells; noise clumps decide which are filled, so meadows get thick
 // patches with gaps between them rather than an even sprinkle.
@@ -12,6 +12,8 @@ export function buildGrass(world, cx, cz, ground) {
   const roots = [], shapes = [], colors = [], stride = CHUNK / GRID + 1;
   const step = CHUNK / GRASS_GRID, wx = cx * CHUNK, wz = cz * CHUNK;
   const yAt = (x, z) => ground.position[(z * stride + x) * 3 + 1];
+  // The regions with no grass, and those where it thins out (regions.mjs).
+  const bare = regionsOf(world).filter(region => region.grass?.until !== undefined), thin = regionsOf(world).filter(region => region.grass?.over);
   // Every site whose clearing could reach into this chunk, looked up once.
   const sites = world.featuresNear(wx + CHUNK / 2, wz + CHUNK / 2, 275 + CHUNK);
   const colorAt = (x, z, k) => ground.color ? ground.color[(z * stride + x) * 3 + k] : [.21, .28, .1][k];
@@ -26,12 +28,12 @@ export function buildGrass(world, cx, cz, ground) {
     // The slope of the triangle it stands on (the same split as the mesh).
     const at = (s, t) => { const q = cellWeights(s, t, a, b, c, d); return a * q[0] + b * q[1] + c * q[2] + d * q[3]; };
     const su = u > .5 ? -.05 : .05, sv = v > .5 ? -.05 : .05, slope = Math.hypot(at(u + su, v) - h, at(u, v + sv) - h) / (.05 * GRID);
-    const plains = (1 - smoothstep(.25, .55, world.mountainAt(px, pz)))
-      * (1 - smoothstep(.55, .75, world.woodlandAt(px, pz)))
-      * (1 - smoothstep(.22, .5, slope)) * (1 - smoothstep(TREELINE - 30, TREELINE + 10, h));
+    let plains = 1 - smoothstep(.25, .55, world.mountainAt(px, pz));
+    for (const region of thin) plains *= 1 - smoothstep(region.grass.over[0], region.grass.over[1], presence(world, region, px, pz, h));
+    plains = plains * (1 - smoothstep(.22, .5, slope)) * (1 - smoothstep(TREELINE - 30, TREELINE + 10, h));
     const clump = smoothstep(.3, .72, noise(px * .07, pz * .07, world.seed + 909));
     const density = plains * (.22 + .73 * clump) * (.65 + .35 * noise(px * .045, pz * .045, world.seed + 906));
-    if (hash(gx, gz, world.seed + 903) > density || world.desertAt(px, pz, h) > .12 || (world.frostAt?.(px, pz) ?? 0) > .3) continue;
+    if (hash(gx, gz, world.seed + 903) > density || bare.some(region => presence(world, region, px, pz, h) > region.grass.until)) continue;
     if (world.roadAt(px, pz).d < 7.5 || world.waterAt?.(px, pz) || world.iceAt?.(px, pz) || world.reserved(px, pz, sites)) continue;
     roots.push(x, h - .035, z);
     // Taller in the heart of a clump; coloured like the ground beneath it.
