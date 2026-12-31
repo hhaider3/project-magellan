@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createWorld, createVehicle, stepVehicle, FIXED_DT, VARIANT, ICE } from '../world.mjs';
 import { weatherAt, regionWeights, WEATHER_AREA, WEATHER_CELL } from '../weather.mjs';
 import { lakeRadius } from '../lakes.mjs';
+import { sharedWorld } from './worlds.mjs';
 
 // Seed 77 starts in the Frostlands, with Mirror Lake frozen over.
 const SEED = 77;
@@ -26,7 +27,7 @@ function slide(world, kind) {
 test('the Frostlands are broad regions of their own, far from the sand', () => {
   const STEP = 200, SPAN = 60, SIZE = 2 * SPAN + 1;
   for (const seed of [3, 77, 12345]) {
-    const world = createWorld(seed), frosty = new Uint8Array(SIZE * SIZE);
+    const world = sharedWorld(seed), frosty = new Uint8Array(SIZE * SIZE);
     let frost = 0;
     for (let i = 0; i < SIZE; i++) for (let j = 0; j < SIZE; j++) {
       const x = (j - SPAN) * STEP, z = (i - SPAN) * STEP, f = world.frostAt(x, z);
@@ -43,11 +44,11 @@ test('the Frostlands are broad regions of their own, far from the sand', () => {
     assert.ok(broad / inside > .95, `seed ${seed}: ${(broad / inside * 100).toFixed(0)}% broad`);
     if (seed === 3) assert.ok(frost / frosty.length > .08 && frost / frosty.length < .4, `${(frost / frosty.length * 100).toFixed(0)}% Frostlands`);
   }
-  assert.ok(createWorld(SEED).frostAt(0, 0) > .9);
+  assert.ok(sharedWorld(SEED).frostAt(0, 0) > .9);
 });
 
 test('snow-covered pines grow there: no cherries, cacti or dead snags', () => {
-  const world = createWorld(SEED);
+  const world = sharedWorld(SEED);
   let pines = 0;
   for (let cx = -3; cx < 3; cx++) for (let cz = -3; cz < 3; cz++) for (const p of world.props(cx, cz)) {
     if (world.frostAt(p.x, p.z) < .7) continue;
@@ -59,7 +60,7 @@ test('snow-covered pines grow there: no cherries, cacti or dead snags', () => {
 });
 
 test('its lakes freeze over: the ice is ground to drive on, with nothing growing on it', () => {
-  const world = createWorld(SEED), lake = world.starterLake;
+  const world = sharedWorld(SEED), lake = world.starterLake;
   assert.ok(world.frozen(lake));
   assert.equal(world.waterAt(lake.x, lake.z), null);
   const frozen = world.iceAt(lake.x, lake.z);
@@ -67,7 +68,7 @@ test('its lakes freeze over: the ice is ground to drive on, with nothing growing
   assert.equal(world.surface(lake.x, lake.z), lake.level);
   for (let cx = 0; cx < 8; cx++) for (let cz = 0; cz < 8; cz++) for (const p of world.props(cx, cz)) assert.equal(world.iceAt(p.x, p.z), null, p.id);
   // Lakes outside the Frostlands still hold open water.
-  const open = createWorld(3);
+  const open = sharedWorld(3);
   assert.ok(!open.frozen(open.starterLake) && open.waterAt(open.starterLake.x, open.starterLake.z));
 });
 
@@ -88,8 +89,8 @@ test('synthwave has no Frostlands: no snow to slip on, and they come back after'
   const world = createWorld(SEED);
   world.setSynthwave(true);
   assert.equal(world.frostAt(0, 0), 0);
-  const glass = createVehicle(world, 0, 0, 0), everyday = createVehicle(createWorld(SEED), 0, 0, 0);
-  advance(glass, { up: true }, world, 2); advance(everyday, { up: true }, createWorld(SEED), 2);
+  const glass = createVehicle(world, 0, 0, 0), everyday = createVehicle(sharedWorld(SEED), 0, 0, 0);
+  advance(glass, { up: true }, world, 2); advance(everyday, { up: true }, sharedWorld(SEED), 2);
   assert.ok(glass.speed > everyday.speed, `${glass.speed} m/s on the grid, ${everyday.speed} m/s on packed snow`);
   world.setSynthwave(false);
   assert.ok(world.frostAt(0, 0) > .9);
@@ -97,7 +98,7 @@ test('synthwave has no Frostlands: no snow to slip on, and they come back after'
 
 test('the ATLAS drives straight across a frozen lake on its wheels, and the Roadster too', () => {
   for (const kind of ['atlas', 'roadster']) {
-    const world = createWorld(SEED), lake = world.starterLake;
+    const world = sharedWorld(SEED), lake = world.starterLake;
     const car = createVehicle(world, lake.x, lake.z - lake.rz * 1.12, 0, kind);
     let onIce = 0;
     for (let i = 0; i < 120 * 30 && car.z < lake.z + lake.rz * 1.1; i++) {

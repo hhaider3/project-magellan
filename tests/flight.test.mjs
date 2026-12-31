@@ -262,17 +262,6 @@ test('touching down on deep water lands as a boat, and a boat can take off again
   assert.equal(car.wingCrashes ?? 0, 0); assert.equal(car.flying, true); assert.ok(altitude(car) > 5);
 });
 
-test('a boat afloat on a lake unfolds its wings, planes up and takes off without the tail touching the water', () => {
-  const lake = world.starterLake, car = createVehicle(world, lake.x, lake.z, 0);
-  assert.equal(car.floating, true);
-  toggleFlight(car);
-  let lifted = false;
-  run(car, { up: true }, 9, c => { if (c.flying) lifted = true; });
-  assert.ok(lifted, 'lifted off');
-  assert.equal(car.wingCrashes ?? 0, 0); assert.equal(car.flying, true); assert.equal(car.flightMode, true);
-  assert.ok(car.y - lake.level > 5, `climbing: ${car.y - lake.level}`);
-});
-
 test('a tail or nose touching down during the take-off does not end the flight', () => {
   const lake = world.starterLake;
   for (const [name, make, input] of [

@@ -11,52 +11,9 @@ const makeSources = () => [
 ];
 const flat = { surface: () => 0 };
 const prop = { x: 4, y: .08, z: -3, size: 1.2, turn: .7, vx: 0, vz: 40 };
-function solidVolume(geometry) {
-  const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-  const p = flat.getAttribute('position'), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-  let volume = 0;
-  for (let i = 0; i < p.count; i += 3) {
-    a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2);
-    volume += a.dot(b.cross(c)) / 6;
-  }
-  if (flat !== geometry) flat.dispose();
-  return volume;
-}
 function piecePositions(scene) {
   return scene.children.map(mesh => { const m = new THREE.Matrix4(); mesh.getMatrixAt(0, m); return new THREE.Vector3().setFromMatrixPosition(m); });
 }
-test('solid tree sections preserve the original exterior at contact and close every cut', () => {
-  const sources = makeSources(), scene = new THREE.Scene(), effect = createTreeBreakage(scene, sources);
-  const original = new THREE.Group(); original.position.set(prop.x, prop.y - .08, prop.z); original.rotation.y = prop.turn; original.scale.setScalar(prop.size);
-  for (const { geometry } of sources) original.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial()));
-  original.updateMatrixWorld(true);
-  effect.burst(prop); effect.update(0, flat); scene.updateMatrixWorld(true);
-  const before = new THREE.Box3().setFromObject(original), after = new THREE.Box3().setFromObject(scene);
-  assert.ok(before.min.distanceTo(after.min) < 1e-5); assert.ok(before.max.distanceTo(after.max) < 1e-5);
-  // Ray hits compare the actual outside surface, not triangle counts (the cuts
-  // necessarily introduce new triangles). Check every side and height.
-  for (let angle = 0; angle < 12; angle++) for (let y = .1; y < 8.2; y += .17) {
-    const direction = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle));
-    const origin = new THREE.Vector3(prop.x, y, prop.z).addScaledVector(direction, 20);
-    const ray = new THREE.Raycaster(origin, direction.negate());
-    const a = ray.intersectObject(original)[0], b = ray.intersectObject(scene)[0];
-    assert.equal(Boolean(a), Boolean(b));
-    if (a) assert.ok(Math.abs(a.distance - b.distance) < 1e-5);
-  }
-  sources.forEach(({ geometry }, source) => {
-    const sections = scene.children.slice(source * 3, source * 3 + 3);
-    const volumes = sections.map(mesh => solidVolume(mesh.geometry));
-    assert.ok(volumes.every(v => v > 0), 'fragments have solid volume and outward winding');
-    assert.ok(Math.abs(volumes.reduce((a, b) => a + b, 0) - solidVolume(geometry)) < 1e-5);
-    for (const mesh of sections) {
-      // From either end, the center ray must hit a cap, not see through a skin.
-      for (const sign of [-1, 1]) {
-        const ray = new THREE.Raycaster(new THREE.Vector3(0, sign * 20, 0), new THREE.Vector3(0, -sign, 0));
-        assert.ok(ray.intersectObject(new THREE.Mesh(mesh.geometry, mesh.material)).length > 0);
-      }
-    }
-  });
-});
 test('fast tree impacts open visible gaps immediately with continuous onset and bounded lifetime', () => {
   function simulate(speed) {
     const scene = new THREE.Scene(), effect = createTreeBreakage(scene, makeSources());

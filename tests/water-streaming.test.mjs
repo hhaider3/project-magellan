@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
-import { createWorld } from '../world.mjs';
 import { createTerrain } from '../terrain.mjs';
 import { createWater } from '../water.mjs';
 import { buildWaterData, buildDistantWater } from '../water-data.mjs';
 import { farCoverage, farIndices } from '../streaming-layout.mjs';
+import { sharedWorld } from './worlds.mjs';
 
 test('requesting and installing lakes never samples terrain on the main thread', () => {
-  const workerWorld = createWorld(3), lakes = workerWorld.lakesNear(0, 0, 1000);
+  const workerWorld = sharedWorld(3), lakes = workerWorld.lakesNear(0, 0, 1000);
   const mainWorld = { lakesNear: () => lakes, surface: () => assert.fail('terrain work belongs in the worker') };
   const scene = new Scene(), water = createWater(scene);
   const requests = water.sync(mainWorld, 0, 0);
@@ -29,7 +29,7 @@ test('requesting and installing lakes never samples terrain on the main thread',
 });
 
 test('late lake results are rejected and discarded lake geometry is disposed', () => {
-  const world = createWorld(3), scene = new Scene(), water = createWater(scene);
+  const world = sharedWorld(3), scene = new Scene(), water = createWater(scene);
   const first = water.sync(world, 0, 0)[0], data = buildWaterData(world, first);
   water.install(first, data);
   let disposed = 0; scene.children.at(-1).geometry.addEventListener('dispose', () => disposed++);
@@ -44,7 +44,7 @@ test('late lake results are rejected and discarded lake geometry is disposed', (
 });
 
 test('worker water keeps the terrain grid, winding, depth and embedded typed arrays', () => {
-  const world = createWorld(3), lake = world.starterLake, data = buildWaterData(world, lake);
+  const world = sharedWorld(3), lake = world.starterLake, data = buildWaterData(world, lake);
   assert.ok(data.position instanceof Float32Array && data.index instanceof Uint16Array);
   assert.ok(data.index.length > 0);
   for (let i = 0; i < data.bedDepth.length; i++) {
@@ -89,7 +89,7 @@ test('coarse coverage masks detect arrivals, removals and negative tiles with ju
 });
 
 test('distant water faces up, so lakes beyond the detailed patches are drawn from the air', () => {
-  const world = createWorld(3), terrain = createTerrain(world), data = buildDistantWater(world, terrain, 0, 500);
+  const world = sharedWorld(3), terrain = createTerrain(world), data = buildDistantWater(world, terrain, 0, 500);
   assert.ok(data.ranges.length > 10 && data.index.length > 0);
   for (let i = 0; i < data.index.length; i += 3) {
     const [a, b, c] = data.index.slice(i, i + 3);

@@ -10,6 +10,7 @@ import { buildGrass } from '../grass-data.mjs';
 import { weatherAt } from '../weather.mjs';
 import { assembleNatureLibrary, NATURE_FILES } from '../nature-models.mjs';
 import { loadFieldProps, cherry } from './field-props.mjs';
+import { sharedWorld } from './worlds.mjs';
 
 // These run on every region in the table (regions.mjs), so a new one is
 // checked as soon as it has an entry. Regions of the climate chart, and those
@@ -43,7 +44,7 @@ const bladesOf = grass => grass.roots.length;
 
 for (const region of REGIONS) test(`${region.name}: a link reaches it, and its land, weather, props and drawing cost are sound`, () => {
   for (const seed of SEEDS) {
-    const world = createWorld(seed), at = world.startIn(region);
+    const world = sharedWorld(seed), at = world.startIn(region);
     assert.ok(at, `none within reach of the start in world ${seed}`);
     assert.equal(regionHere(world, at.x, at.z).id, region.id);
     assert.ok(!world.waterAt(at.x, at.z) && !world.iceAt(at.x, at.z), 'starts on dry land');
@@ -130,7 +131,7 @@ const salt = {
   weather: { falls: 'rain', chance: .05, cloudy: .1 }, light: '#c8c4b8', map: { hue: 50, sat: 12, lift: 30 },
 };
 test('one entry is all a new region needs', () => {
-  const regions = withRegions(salt), region = regions.find(({ id }) => id === 'salt'), world = createWorld(42, { regions }), before = createWorld(42);
+  const regions = withRegions(salt), region = regions.find(({ id }) => id === 'salt'), world = createWorld(42, { regions }), before = sharedWorld(42);
   const at = world.startIn(region);
   assert.ok(at); assert.equal(regionHere(world, at.x, at.z).name, 'THE SALT FLATS'); assert.notEqual(regionHere(before, at.x, at.z).id, 'salt');
   assert.ok(regionWeights(world, at.x, at.z).salt > .9); assert.equal(weatherAt(world, at.x, at.z, 0).region, 'salt');
@@ -145,12 +146,13 @@ test('one entry is all a new region needs', () => {
   assert.ok(own.length > 50 && own.every(p => p.type === 'rock' || p.type === 'tree' && p.variant === VARIANT.tree.dead));
   assert.deepEqual(world.props(cx, cz), createWorld(42, { regions }).props(cx, cz), 'the same every time');
   // Every other region stays where it was, and the land away from it.
-  let away = 0;
+  let away = 0; const land = createLandforms(42, regions), landBefore = createLandforms(42);
   for (let i = 0; i < 1500; i++) {
     const x = i * 737.3 % 24000 - 12000, z = i * 1913.7 % 24000 - 12000;
     assert.equal(world.frostAt(x, z), before.frostAt(x, z));
-    if (world.regionAt('salt', x, z)) continue;
+    if (world.regionAt('salt', x, z, 0)) continue; // (at sea level: finding the height there would mean working out its roads)
     away++; assert.equal(world.desertAt(x, z, 0), before.desertAt(x, z, 0));
+    assert.equal(land.sample(x, z).height, landBefore.sample(x, z).height);
   }
   assert.ok(away > 1000);
 });

@@ -1,17 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
-import { createWorld, CHUNK } from '../world.mjs';
+import { CHUNK } from '../world.mjs';
 import { createTerrain } from '../terrain.mjs';
 import { buildGrass, MAX_GRASS_PER_CHUNK } from '../grass-data.mjs';
 import { createGrass, CALM } from '../grass.mjs';
 import { qualityLevels } from '../quality.mjs';
 import { SNOW_LINE } from '../landforms.mjs';
+import { sharedWorld } from './worlds.mjs';
 
 test('grass is seeded, bounded and follows terrain triangles while leaving roads, sand and ramps clear', () => {
   let total = 0;
   for (const seed of [3, 77, 100003]) {
-    const world = createWorld(seed), terrain = createTerrain(world);
+    const world = sharedWorld(seed), terrain = createTerrain(world);
     for (const [cx, cz] of [[0, 0], [-1, -1], [1, 1]]) {
       const ground = terrain.build(cx * CHUNK, cz * CHUNK, CHUNK, 4), data = buildGrass(world, cx, cz, ground);
       assert.deepEqual(data, buildGrass(world, cx, cz, ground));
@@ -29,7 +30,7 @@ test('grass is seeded, bounded and follows terrain triangles while leaving roads
 });
 
 test('grass has no placement in sand, snow or steep terrain', () => {
-  const world = createWorld(3), terrain = createTerrain(world), ground = terrain.build(0, 0, CHUNK, 4);
+  const world = sharedWorld(3), terrain = createTerrain(world), ground = terrain.build(0, 0, CHUNK, 4);
   assert.equal(buildGrass({ ...world, desertAt: () => 1 }, 0, 0, ground).roots.length, 0);
   const snowy = { position: ground.position.slice() }; for (let i = 1; i < snowy.position.length; i += 3) snowy.position[i] = SNOW_LINE;
   assert.equal(buildGrass(world, 0, 0, snowy).roots.length, 0);
@@ -38,7 +39,7 @@ test('grass has no placement in sand, snow or steep terrain', () => {
 });
 
 test('grass render cost, mobile density and buffer ownership remain bounded across streaming', () => {
-  const world = createWorld(3), terrain = createTerrain(world), data = buildGrass(world, 0, 0, terrain.build(0, 0, CHUNK, 4));
+  const world = sharedWorld(3), terrain = createTerrain(world), data = buildGrass(world, 0, 0, terrain.build(0, 0, CHUNK, 4));
   const center = { value: new THREE.Vector2() }, desktop = createGrass(center), phone = createGrass(center, qualityLevels(true)[1].grass);
   const a = desktop.build(data), b = desktop.build(data), mobile = phone.build(data);
   assert.ok(a && b && mobile);
@@ -63,7 +64,7 @@ test('grass render cost, mobile density and buffer ownership remain bounded acro
 });
 
 test('grass quality changes density and fade range live without rebuilding chunks', () => {
-  const world = createWorld(3), terrain = createTerrain(world), data = buildGrass(world, 0, 0, terrain.build(0, 0, CHUNK, 4));
+  const world = sharedWorld(3), terrain = createTerrain(world), data = buildGrass(world, 0, 0, terrain.build(0, 0, CHUNK, 4));
   const levels = qualityLevels(true), system = createGrass({ value: new THREE.Vector2() }, levels[3].grass), mesh = system.build(data);
   const total = mesh.geometry.userData.total;
   assert.equal(mesh.geometry.instanceCount, total);
@@ -79,7 +80,7 @@ test('grass quality changes density and fade range live without rebuilding chunk
 });
 
 test('each tuft takes the ground colour beneath it, and grass thins with distance but never pops', () => {
-  const world = createWorld(3), terrain = createTerrain(world), ground = terrain.build(0, 0, CHUNK, 4), data = buildGrass(world, 0, 0, ground);
+  const world = sharedWorld(3), terrain = createTerrain(world), ground = terrain.build(0, 0, CHUNK, 4), data = buildGrass(world, 0, 0, ground);
   assert.equal(data.colors.length, data.roots.length);
   for (let i = 0; i < data.colors.length; i += 3) {
     for (let k = 0; k < 3; k++) assert.ok(data.colors[i + k] >= 0 && data.colors[i + k] <= 1);

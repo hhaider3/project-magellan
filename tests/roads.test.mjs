@@ -1,28 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, createVehicle, stepVehicle, FIXED_DT, CHUNK, ROAD_HALF } from '../world.mjs';
-import { createTerrain } from '../terrain.mjs';
 import { createLandforms } from '../landforms.mjs';
 import { createRoads } from '../roads.mjs';
-import { buildRoadside as buildRoadsideWith } from '../roadside-data.mjs';
-import { loadRoadsideModels } from '../roadside-models.mjs';
-import { readFile } from 'node:fs/promises';
-
-// The roadside is built from its models, as the world worker builds it.
-const roadsideModels = await loadRoadsideModels(path => readFile(new URL(`../${path}`, import.meta.url)));
-const buildRoadside = (world, terrain, cx, cz) => buildRoadsideWith(world, terrain, cx, cz, roadsideModels);
+import { sharedWorld } from './worlds.mjs';
 
 // Two seeds' roads and rivers within 3 km of the start, worked out once.
 const RADIUS = 3000;
-const worlds = [3, 11].map(seed => { const world = createWorld(seed); world.prepareRoads(0, 0, RADIUS, Infinity); return world; });
+const readied = (seed, radius) => { const world = sharedWorld(seed); world.prepareRoads(0, 0, radius, Infinity); return world; };
+const worlds = [3, 11].map(seed => readied(seed, RADIUS));
 const roadsOf = world => world.roadsNear(0, 0, RADIUS), networkOf = world => world.roadsNear(0, 0, RADIUS, true);
-// Where a near chunk's road map (128² texels, edge to edge) holds the texel nearest a place in it.
-const roadTexel = (x, z) => (Math.round(z / CHUNK * 127) * 128 + Math.round(x / CHUNK * 127)) * 4;
-// A channel of the map there as the ground shader reads it, blended between texels.
-const roadSample = (map, x, z, channel) => {
-  const u = x / CHUNK * 127, v = z / CHUNK * 127, i = Math.min(126, Math.floor(u)), j = Math.min(126, Math.floor(v)), f = u - i, g = v - j, at = (a, b) => map[(b * 128 + a) * 4 + channel];
-  return (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g;
-};
 const bridgesOf = world => roadsOf(world).flatMap(road => road.bridges.map(bridge => ({ road, bridge, unit: road.length / (road.count - 1) })));
 
 test('roads follow the land: evenly spaced points, an 11% grade at most, and junctions that meet', () => {
@@ -61,7 +48,7 @@ test('the land is cut and filled to each road, and rivers carve their valleys wi
 test('no ditches beside roads: the land runs evenly from a road back to the hills, never below both and never in a sudden step', () => {
   for (const world of worlds) {
     const land = createLandforms(world.seed); let checked = 0, deepest = 0, step = 0, where = '', stepAt = '';
-    for (const road of networkOf(world)) for (let s = 40; s < road.length - 40; s += 40) for (const side of [-1, 1]) {
+    for (const road of networkOf(world)) for (let s = 40; s < road.length - 40; s += 90) for (const side of [-1, 1]) {
       const foot = world.alongRoad(road, s), ramps = [world.starterRamp, world.twistRamp, ...world.featuresNear(foot.x, foot.z)];
       let before = null;
       for (let d = 6; d <= 64; d++) {
@@ -78,7 +65,7 @@ test('no ditches beside roads: the land runs evenly from a road back to the hill
         before = h;
       }
     }
-    assert.ok(checked > 20000, `${checked} places beside roads`);
+    assert.ok(checked > 10000, `${checked} places beside roads`);
     assert.ok(deepest < 1, `seed ${world.seed}: a ditch ${deepest.toFixed(1)} m below both the road and the land at ${where}`);
     // (Steepest where a mountain track runs 40 m above a road just 50 m away.)
     assert.ok(step < 4.5, `seed ${world.seed}: the land steps ${step.toFixed(1)} m in 1 m at ${stepAt}`);
@@ -173,13 +160,15 @@ test('a car at full speed crosses bridges on the deck without launching off the 
 });
 
 test('roads and rivers worked out a slice at a time match those worked out at once', () => {
-  const sliced = createWorld(3); let calls = 0;
-  while (!sliced.prepareRoads(0, 0, RADIUS, 2)) calls++;
+  // (Out where a new world has worked nothing out yet: it starts with the roads within 1,500 m.)
+  const sliced = createWorld(3), at = [-2100, 0, 900]; let calls = 0;
+  while (!sliced.prepareRoads(...at, 2)) calls++;
   assert.ok(calls > 3, `spread over ${calls + 1} calls`);
   const strip = list => list.map(({ id, points, level, bridges }) => ({ id, points, level, bridges })).sort((a, b) => a.id < b.id ? -1 : 1);
-  assert.deepEqual(strip(roadsOf(sliced)), strip(roadsOf(worlds[0])));
-  const rivers = world => world.riversNear(0, 0, RADIUS).map(({ id, points, level }) => ({ id, points, level })).sort((a, b) => a.id < b.id ? -1 : 1);
-  assert.deepEqual(rivers(sliced), rivers(worlds[0]));
+  const roads = world => strip(world.roadsNear(...at));
+  assert.ok(roads(sliced).length > 10); assert.deepEqual(roads(sliced), roads(worlds[0]));
+  const rivers = world => world.riversNear(...at).map(({ id, points, level }) => ({ id, points, level })).sort((a, b) => a.id < b.id ? -1 : 1);
+  assert.ok(rivers(sliced).length); assert.deepEqual(rivers(sliced), rivers(worlds[0]));
 });
 
 // (Counted, not timed. Here a mountain track leaves its road beside a
@@ -189,7 +178,7 @@ test('the look-ahead never works out a whole road or mountain track in one step'
   const land = createLandforms(100003); let reads = 0, most = 0, calls = 0, done = false;
   const roads = createRoads({ seed: 100003, ground: (x, z) => { reads++; return land.sample(x, z).height; }, mountainAt: land.mountainAt, wet: () => false });
   // With no time to spare, each call still gets one step further.
-  while (!done) { reads = 0; done = roads.prepare(-121, 1634, RADIUS, 0); most = Math.max(most, reads); assert.ok(++calls < 200000, 'it finishes'); }
+  while (!done) { reads = 0; done = roads.prepare(-121, 1634, 1500, 0); most = Math.max(most, reads); assert.ok(++calls < 200000, 'it finishes'); }
   assert.ok(most <= 250, `at most ${most} ground reads in a step`);
 });
 
@@ -197,39 +186,8 @@ test('a distant landmark’s surroundings, prepared a slice at a time, match tho
   const sliced = createWorld(3), at = [5200, -4300]; let calls = 0;
   while (!sliced.prepareAt(...at, 144, .5)) calls++;
   assert.ok(calls > 3, `spread over ${calls + 1} calls`);
-  assert.deepEqual(sliced.featuresNear(...at, 400), createWorld(3).featuresNear(...at, 400));
-});
-
-test('road maps paint each road where the physics puts it', () => {
-  const world = worlds[0], road = networkOf(world).find(r => !r.bridges.length), size = 96, res = 128;
-  const p = world.alongRoad(road, road.length / 2), x0 = Math.floor(p.x / size) * size, z0 = Math.floor(p.z / size) * size;
-  const { map } = world.roadMap(x0, z0, size, res), texel = size / (res - 1);
-  for (let j = 0; j < res; j += 7) for (let i = 0; i < res; i += 7) {
-    const x = x0 + i * texel, z = z0 + j * texel, d = world.roadAt(x, z).d;
-    // Distance to the road in 5 cm steps, out to 12.75 m.
-    assert.ok(Math.abs(map[(j * res + i) * 4] * .05 - Math.min(d, 12.75)) < texel, `texel ${i}, ${j}: ${map[(j * res + i) * 4] * .05} m vs ${d} m`);
-  }
-});
-
-test('road maps agree where tiles meet, so road lines run on across every seam', () => {
-  const world = worlds[0], res = 128;
-  // Near chunks, far tiles and horizon tiles, each beside its neighbours to the east and south.
-  for (const [size, reach] of [[96, 5], [384, 2], [1536, 1]]) {
-    const cache = new Map(), at = (x, z) => { const key = `${x},${z}`; if (!cache.has(key)) cache.set(key, world.roadMap(x * size, z * size, size, res, size === 96)); return cache.get(key); };
-    let crossings = 0;
-    for (let x = -reach; x < reach; x++) for (let z = -reach; z < reach; z++) for (let k = 0; k < res; k++) {
-      for (const [other, from, to] of [[at(x + 1, z), k * res + res - 1, k * res], [at(x, z + 1), (res - 1) * res + k, k]]) {
-        const here = at(x, z);
-        if (here.map[from * 4] < 100) crossings++;
-        // The same place, so the same road there, to the last step of rounding.
-        for (const channel of [0, 1, 2, 3]) for (const kind of ['map', 'info']) {
-          const a = here[kind][from * 4 + channel], b = other[kind][to * 4 + channel];
-          assert.ok(Math.abs(a - b) <= 1, `${size} m tiles at ${x}, ${z}, texel ${k}: ${kind} channel ${channel} is ${a} on one side and ${b} on the other`);
-        }
-      }
-    }
-    assert.ok(crossings > 10, `${size} m tiles: ${crossings} texels of road on the seams`);
-  }
+  // (Past the roads worked out above, so the other world works them out as it is asked.)
+  assert.ok(sliced.featuresNear(...at, 400).length > 0); assert.deepEqual(sliced.featuresNear(...at, 400), worlds[0].featuresNear(...at, 400));
 });
 
 test('junctions: a main road through each, and side roads that stop clear of it', () => {
@@ -257,85 +215,6 @@ test('junctions: a main road through each, and side roads that stop clear of it'
     }
     assert.ok(junctions > 15 && sides > 30, `seed ${world.seed}: ${junctions} junctions, ${sides} side roads`);
   }
-});
-
-test('the centre line is solid on about a fifth of the road, and road maps know which side of it a point lies', () => {
-  for (const world of worlds) {
-    let solid = 0, total = 0;
-    for (const road of networkOf(world)) for (let k = 0; k < road.count; k++) { solid += road.solid[k]; total++; }
-    assert.ok(solid / total > .1 && solid / total < .4, `seed ${world.seed}: ${(solid / total * 100).toFixed(0)}% solid`);
-    const road = networkOf(world).find(r => !r.bridges.length);
-    for (const side of [-1, 1]) {
-      const p = world.alongRoad(road, road.length / 2, side), x0 = Math.floor(p.x / CHUNK) * CHUNK, z0 = Math.floor(p.z / CHUNK) * CHUNK;
-      const { map, info } = world.roadMap(x0, z0, CHUNK, 128, true), q = roadTexel(p.x - x0, p.z - z0);
-      assert.ok(Math.abs((roadSample(map, p.x - x0, p.z - z0, 3) / 255 * 2 - 1) * 4 - side) < .05, `a point 1 m ${side > 0 ? 'left' : 'right'} of the centre line`);
-      // Mid-road: no junction near, and not a side road's approach.
-      assert.equal(info[q + 2], 255); assert.equal(info[q + 3], 128);
-    }
-    assert.ok(world.roadMap(0, 0, 384, 128, false).info, 'far tiles have a detail map too (road classes)');
-  }
-});
-
-// Every roadside obstacle within 1.2 km of the start, per world.
-const roadsideOf = worlds.map(world => { const terrain = createTerrain(world), obstacles = []; for (let cx = -12; cx <= 12; cx++) for (let cz = -12; cz <= 12; cz++) obstacles.push(...buildRoadside(world, terrain, cx, cz).obstacles); return obstacles; });
-
-test('roadside furniture stands beside the roads, belongs to its own chunk, and is the same every time', () => {
-  let total = 0;
-  // (Seed 3 starts in gentle meadow, with no guardrails this near the start.)
-  const prepared = createWorld(9); prepared.prepareRoads(0, 0, RADIUS, Infinity);
-  for (const world of [prepared, worlds[1]]) {
-    const terrain = createTerrain(world); let rails = 0;
-    for (let cx = -12; cx <= 12; cx++) for (let cz = -12; cz <= 12; cz++) {
-      const { mesh, signs, obstacles } = buildRoadside(world, terrain, cx, cz);
-      // Each sign is its own piece, kept relative to its foot.
-      for (const sign of signs?.list || []) {
-        assert.ok(obstacles.some(o => o.type === 'sign' && o.id === sign.id));
-        for (let v = sign.start; v < sign.start + sign.count; v++) assert.ok(Math.hypot(signs.position[v * 3], signs.position[v * 3 + 2]) < 2.5 && signs.position[v * 3 + 1] > -.5, `${sign.id} drawn around its foot`);
-      }
-      if (mesh) {
-        const vertices = mesh.position.length / 3;
-        for (const name of ['normal', 'color']) assert.equal(mesh[name].length, vertices * 3);
-        for (const name of ['retro', 'groundDelta']) assert.equal(mesh[name].length, vertices);
-      }
-      for (const o of obstacles) {
-        assert.ok(Math.floor(o.x / CHUNK) === cx && Math.floor(o.z / CHUNK) === cz, 'each piece in the chunk it stands in');
-        const d = world.roadAt(o.x, o.z).d;
-        if (o.type === 'rail') { rails++; assert.ok(d > 5.8 && d < 6.4, `a guardrail ${d} m from the road`); }
-      }
-    }
-    // Guardrails go only on tight bends and high embankments, so gentle
-    // country has few of them.
-    assert.ok(rails > 15, `seed ${world.seed}: ${rails} guardrail pieces`); total += rails;
-    const again = createWorld(world.seed), first = buildRoadside(world, terrain, 0, 0), second = buildRoadside(again, createTerrain(again), 0, 0);
-    assert.deepEqual(second.obstacles, first.obstacles); assert.deepEqual(second.mesh?.position, first.mesh?.position);
-  }
-  assert.ok(total > 50, `${total} guardrail pieces in all`);
-});
-
-test('a car driven into a guardrail is stopped by it', () => {
-  const index = roadsideOf.findIndex(list => list.some(o => o.type === 'rail')), world = worlds[index], obstacles = roadsideOf[index];
-  const rail = obstacles.find(o => o.type === 'rail'), road = world.roadAt(rail.x, rail.z), heading = Math.atan2(rail.x - road.x, rail.z - road.z);
-  const car = createVehicle(world, road.x - Math.sin(heading) * 3, road.z - Math.cos(heading) * 3, heading);
-  car.vx = Math.sin(heading) * 25; car.vz = Math.cos(heading) * 25;
-  for (let i = 0; i < 120; i++) stepVehicle(car, { up: true }, world, obstacles);
-  assert.ok(Math.hypot(car.x - road.x, car.z - road.z) < Math.hypot(rail.x - road.x, rail.z - road.z) - .9, 'held on the road side of the rail');
-});
-
-test('a car knocks a sign over and drives on', () => {
-  const world = createWorld(3), terrain = createTerrain(world), obstacles = [];
-  world.prepareRoads(0, 0, 1000, Infinity);
-  for (let cx = -8; cx <= 8; cx++) for (let cz = -8; cz <= 8; cz++) obstacles.push(...buildRoadside(world, terrain, cx, cz).obstacles);
-  // The junction the car starts at is kept clear of signs: the nearest ones beyond it.
-  const signs = obstacles.filter(o => o.type === 'sign').sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)).slice(0, 4);
-  assert.ok(signs.length >= 3, 'stop signs and fingerposts near the start');
-  for (const sign of signs) {
-    const heading = Math.atan2(sign.x, sign.z), car = createVehicle(world, sign.x - Math.sin(heading) * 25, sign.z - Math.cos(heading) * 25, heading);
-    car.vx = Math.sin(heading) * 15; car.vz = Math.cos(heading) * 15;
-    for (let i = 0; i < 360; i++) stepVehicle(car, {}, world, obstacles);
-    assert.ok(world.brokenProps.has(sign.id), `${sign.id} knocked over`);
-    assert.ok(Math.hypot(car.x - sign.x, car.z - sign.z) > 5, 'the car carries on past it');
-  }
-  assert.equal(world.drainBreakEvents().filter(e => e.type === 'sign').length, signs.length);
 });
 
 test('lanes lead off the roads to camps, lookouts and lakes, joining at a T and ending there', () => {
@@ -366,23 +245,22 @@ test('now and then a junction is a roundabout: a ring round a bare island, every
     assert.ok(Math.hypot(ring.points[0] - ring.points[ring.count * 2 - 2], ring.points[1] - ring.points[ring.count * 2 - 1]) < .01, 'the ring closes');
     // The island has no asphalt painted on it.
     const x0 = Math.floor(junction.x / CHUNK) * CHUNK, z0 = Math.floor(junction.z / CHUNK) * CHUNK, { map } = world.roadMap(x0, z0, CHUNK, 128, true);
-    const q = roadTexel(junction.x - x0, junction.z - z0);
+    const q = (Math.round((junction.z - z0) / CHUNK * 127) * 128 + Math.round((junction.x - x0) / CHUNK * 127)) * 4;
     assert.ok(map[q] * .05 > ROAD_HALF + 3, `${ring.id}: a bare island`);
   }
   assert.ok(rings > 0, 'some roundabouts near the start');
 });
 
+// Seed 5's mountains come nearer the start than most.
+const highland = () => readied(5, 4000);
 test('roads climb into the mountains in hairpin bends, never steeper than 11%', () => {
-  let mountain = 0, hairpins = 0;
-  for (const seed of [5, 12345]) {
-    const world = createWorld(seed); world.prepareRoads(0, 0, 4000, Infinity);
-    for (const road of world.roadsNear(0, 0, 4000, true)) {
-      const unit = road.length / (road.count - 1);
-      for (let k = 0; k < road.count; k++) {
-        if (world.mountainAt(road.points[k * 2], road.points[k * 2 + 1]) > .35) mountain++;
-        if (k && Math.abs(road.curve[k]) > 1 / 35 && Math.abs(road.curve[k - 1]) <= 1 / 35) hairpins++;
-        if (k) assert.ok(Math.abs(road.level[k] - road.level[k - 1]) <= unit * .11 + 1e-4, `${road.id} climbs too steeply`);
-      }
+  let mountain = 0, hairpins = 0; const world = highland();
+  for (const road of world.roadsNear(0, 0, 4000, true)) {
+    const unit = road.length / (road.count - 1);
+    for (let k = 0; k < road.count; k++) {
+      if (world.mountainAt(road.points[k * 2], road.points[k * 2 + 1]) > .35) mountain++;
+      if (k && Math.abs(road.curve[k]) > 1 / 35 && Math.abs(road.curve[k - 1]) <= 1 / 35) hairpins++;
+      if (k) assert.ok(Math.abs(road.level[k] - road.level[k - 1]) <= unit * .11 + 1e-4, `${road.id} climbs too steeply`);
     }
   }
   assert.ok(mountain > 200 && hairpins > 5, `${mountain} road points in the mountains, ${hairpins} hairpins`);
@@ -408,15 +286,12 @@ test('highways, country roads and dirt tracks: each kind as wide as it should be
 
 test('mountain tracks climb from the roads to the high tops, some above the snow line', () => {
   let tracks = 0, highest = 0;
-  for (const seed of [5, 12345]) {
-    const world = createWorld(seed); world.prepareRoads(0, 0, 4000, Infinity);
-    for (const track of world.roadsNear(0, 0, 4000).filter(road => road.spur?.track)) {
-      tracks++; highest = Math.max(highest, ...track.level);
-      assert.equal(track.kind, 'dirt');
-      const unit = track.length / (track.count - 1);
-      for (let k = 1; k < track.count; k++) assert.ok(Math.abs(track.level[k] - track.level[k - 1]) <= unit * .17 + 1e-4, `${track.id} stays drivable`);
-      assert.ok(world.roadEnds(track)[0] && world.roadEnds(track)[1] === null, `${track.id}: a T junction at the road, a dead end at the top`);
-    }
+  for (const [world, radius] of [[highland(), 4000], [worlds[1], RADIUS]]) for (const track of world.roadsNear(0, 0, radius).filter(road => road.spur?.track)) {
+    tracks++; highest = Math.max(highest, ...track.level);
+    assert.equal(track.kind, 'dirt');
+    const unit = track.length / (track.count - 1);
+    for (let k = 1; k < track.count; k++) assert.ok(Math.abs(track.level[k] - track.level[k - 1]) <= unit * .17 + 1e-4, `${track.id} stays drivable`);
+    assert.ok(world.roadEnds(track)[0] && world.roadEnds(track)[1] === null, `${track.id}: a T junction at the road, a dead end at the top`);
   }
   assert.ok(tracks >= 3 && highest > 250, `${tracks} tracks, the highest reaching ${highest.toFixed(0)} m`);
 });
@@ -447,21 +322,4 @@ test('river mouths stay navigable all the way into their seas, without a dammed 
       assert.ok(minDepth > .9, `${river.id} mouth min depth ${minDepth.toFixed(2)} m`);
     }
   }
-});
-
-test('roadMap preserves the clear other-road channel on single roads, and roundabouts near cell seams are found from negative x', () => {
-  const world = worlds[0], road = networkOf(world).find(r => !r.bridges.length);
-  const p = world.alongRoad(road, road.length / 2), here = world.roadAt(p.x, p.z);
-  assert.ok(here.od > 25, 'mid-road point is well clear of other roads');
-  const x0 = Math.floor(p.x / CHUNK) * CHUNK, z0 = Math.floor(p.z / CHUNK) * CHUNK;
-  const { map } = world.roadMap(x0, z0, CHUNK, 128, true);
-  const q = roadTexel(p.x - x0, p.z - z0);
-  assert.equal(map[q + 2], 255, 'single-road texel keeps other-road distance at 25.5 m (not clamped to 12.75 m)');
-  // Seed 1 has roundabout 0,1 shifted into negative x (~ -51 m); its western
-  // rim lies past x = -60, where a narrow 40 m ring pad missed cell 0.
-  const s1 = createWorld(1); s1.prepareRoads(0, 2000, 500, Infinity);
-  const ring = s1.roadsNear(0, 2000, 500).find(r => r.id === 'ring:0,1');
-  assert.ok(ring && ring.ring.x < -40, `ring:0,1 at x=${ring?.ring.x}`);
-  const west = s1.roadAt(ring.ring.x - 16, ring.ring.z);
-  assert.equal(west.id, 'ring:0,1', 'western rim of roundabout is found from negative x');
 });

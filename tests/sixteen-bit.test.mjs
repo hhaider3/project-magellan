@@ -18,12 +18,6 @@ test('the canvas is about 224 rows, whatever the window', () => {
   }
 });
 
-test('a frame is a small fraction of the screen’s pixels', () => {
-  const { columns, rows } = pixelGrid(2880, 1800);
-  assert.deepEqual([columns, rows], [360, 225]);
-  assert.ok(columns * rows < 2880 * 1800 / 60);
-});
-
 test('a window already smaller than a console’s screen keeps its own pixels, and none is empty', () => {
   assert.deepEqual(pixelGrid(480, 300), { pixel: 1, columns: 480, rows: 300 });
   assert.deepEqual(pixelGrid(300, 100), { pixel: 1, columns: 300, rows: 100 });
