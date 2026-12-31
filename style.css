@@ -1008,8 +1008,8 @@ body.roadster.touch #dashboard, body.lightcycle.touch #dashboard { bottom:170px;
 
 /* The Roadster's HUD: red telemetry on black glass, after its own track
    interface. The in-game panels take red lines and accents; the minimap is
-   tinted red; a telemetry panel sits above the speed. The menus keep their
-   colours. */
+   tinted red (the lookouts' map keeps its own colours); a telemetry panel sits
+   above the speed. The menus keep their colours. */
 body.roadster .in-game, body.roadster #touch, body.roadster header {
   --yellow:#ff3b2f;
   --line:rgba(255,59,47,.38);
@@ -1023,7 +1023,7 @@ body.roadster #mapPanel, body.roadster #driveHint kbd, body.roadster #telemetry,
 }
 body.roadster #rampHint, body.roadster #lakeHint { color:#ff6a5f; }
 body.roadster .map-heading, body.roadster .map-footer { border-color:rgba(255,59,47,.2); }
-body.roadster #minimap { filter:grayscale(1) contrast(1.7) brightness(.5) sepia(1) saturate(6) hue-rotate(-38deg); }
+body.roadster #mapPanel:not(.charted) #minimap { filter:grayscale(1) contrast(1.7) brightness(.5) sepia(1) saturate(6) hue-rotate(-38deg); }
 body.roadster .speed-row strong { text-shadow:0 0 22px rgba(255,40,30,.45); }
 body.roadster .speed-track { height:3px; box-shadow:0 0 10px rgba(255,59,47,.35); }
 body.roadster .gas-track i { background:var(--yellow); box-shadow:0 0 8px rgba(255,59,47,.6); }
@@ -1620,3 +1620,74 @@ body.neon-on #ctBoost { margin-bottom:-2px; justify-self:end; }
 #cycleTelemetry .tm-dynamics dd { text-shadow:0 0 6px rgba(95,240,255,.6); }
 /* Phones: LIFT and LOWER fill the row over the steering, with JUMP beside the slider. */
 #touch .steer-jump { flex:1; min-width:46px; height:auto; align-self:stretch; font-size:9px; letter-spacing:.08em; }
+
+/* The minimap opens the big map. On charted land (chart.mjs) it is the map. */
+#mapOpen { display:block; width:100%; padding:0; border:0; background:none; }
+body.driving #mapOpen { pointer-events:auto; }
+#mapOpen:hover #minimap, #mapPanel.charted #minimap { opacity:1; }
+body.sixteen-bit #mapPanel.charted #minimap { image-rendering:pixelated; }
+/* (Synthwave's sun never moves, so its time keys leave the hint bar's room to the map's.) */
+body.synthwave #driveHint>span:last-child { display:none; }
+/* Phones have no minimap, so a button at the top opens the map. */
+#mapBtn { display:none; }
+body.touch #mapBtn { display:grid; }
+
+/* The big map: the land takes all the room, between a line that says what is
+   on it and the key. */
+#mapDialog {
+  width:calc(100vw - 2*clamp(10px,3vw,44px));
+  height:calc(100dvh - 2*clamp(10px,3vw,36px));
+  max-width:none;
+  max-height:none;
+  padding:0;
+  overflow:hidden;
+  overscroll-behavior:contain;
+  border:1px solid var(--line);
+  border-radius:6px;
+  background:#1a2b25;
+  color:var(--cream);
+}
+#mapDialog[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; animation:garage-in .18s ease-out; }
+#mapDialog::backdrop { background:rgba(9,18,15,.62); overflow:hidden; overscroll-behavior:contain; }
+/* Reaching a lookout (rise.mjs), the map first lies clear over the whole view,
+   its two lines just out of sight, and then settles into its frame. The canvas
+   keeps the window's size until it has, so the land doesn't move under it. */
+#mapDialog.rising { width:100vw; height:100dvh; border-color:transparent; border-radius:0; background:none; animation:none; }
+#mapDialog.rising::backdrop { background:none; }
+#mapDialog.rising .map-top { transform:translateY(-100%); }
+#mapDialog.rising .map-key { transform:translateY(100%); }
+#mapDialog.rising .map-sheet { margin:calc(-1*var(--map-top)) 0 calc(-1*var(--map-key)); }
+#mapDialog.rising .map-tools { opacity:0; }
+#mapDialog.rising :is(.map-top,.map-key,.map-tools) { visibility:hidden; }
+#mapDialog:is(.rising,.settling) #bigMap { inset:50% auto auto 50%; width:100vw; height:100dvh; transform:translate(-50%,-50%); cursor:default; }
+#mapDialog.settling, #mapDialog.settling::backdrop, #mapDialog.settling :is(.map-top,.map-key,.map-sheet,.map-tools) { transition:.6s cubic-bezier(.35,0,.15,1); transition-property:width,height,border-color,border-radius,background-color,transform,margin,opacity; }
+body.rising :is(header,.in-game,#touch) { opacity:0; pointer-events:none; transition:opacity .4s; }
+.map-top { display:flex; align-items:center; gap:18px; padding:10px 12px 10px 20px; }
+.map-top h2 { margin:0; font-family:'Manrope',sans-serif; font-size:17px; font-weight:600; letter-spacing:-.01em; }
+#mapStatus { flex:1; min-width:0; margin:0; font-size:12.5px; line-height:1.4; color:rgba(245,241,223,.78); }
+#mapClose { flex:none; height:34px; padding:0 12px; border:1px solid var(--line); border-radius:4px; background:none; font-size:12px; }
+#mapClose kbd { margin-left:6px; }
+#mapClose:hover { border-color:var(--yellow); }
+.map-sheet { position:relative; min-height:0; overflow:hidden; }
+#bigMap { position:absolute; inset:0; width:100%; height:100%; display:block; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
+#bigMap:focus { outline:none; } /* (focused only so the map's keys work at once: Tab never stops here) */
+#bigMap.held { cursor:grabbing; }
+body.sixteen-bit #bigMap { image-rendering:pixelated; }
+.map-tools { position:absolute; right:14px; bottom:14px; display:grid; border:1px solid rgba(245,241,223,.3); border-radius:4px; overflow:hidden; background:#1a2b25; }
+.map-tools button { width:38px; height:38px; display:grid; place-items:center; padding:0; border:0; background:none; }
+.map-tools button+button { border-top:1px solid rgba(245,241,223,.18); }
+.map-tools button:hover { background:rgba(245,241,223,.12); }
+.map-tools button:focus-visible { outline-offset:-3px; }
+.map-key { display:flex; flex-wrap:wrap; align-items:center; gap:4px 20px; padding:8px 20px; font-size:12px; color:rgba(245,241,223,.82); }
+.map-key>span { display:flex; align-items:center; gap:6px; }
+.map-key canvas { width:22px; height:22px; }
+.map-key .map-scale { margin-left:auto; gap:9px; }
+#mapScale { display:block; height:5px; border:1px solid currentColor; border-top:0; }
+#mapScaleLabel { min-width:38px; font-weight:500; font-variant-numeric:tabular-nums; }
+body.touch #mapClose, body.touch .map-tools button { min-width:44px; min-height:44px; }
+body.touch #mapClose kbd { display:none; }
+/* A phone on its side: the land gets the key's room too. */
+@media(max-height:520px) { .map-key { display:none; } .map-top { padding:4px 6px 4px 14px; } }
+@media(max-width:620px) { .map-key { gap:2px 12px; padding:8px 12px; font-size:11px; } }
+body.synthwave #mapDialog:not(.rising), body.synthwave .map-tools { background:#1c0b36; }
+body.synthwave #mapDialog:not(.rising) { border-color:rgba(95,240,255,.35); }

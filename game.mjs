@@ -41,6 +41,9 @@ import { CHUNK, GRID, ROAD_HALF, FIXED_DT, FEATURE_SPACING, featurePoint, clamp,
 import { REGIONS, presence, regionHere, regionCalled, mapColour as regionMapColour } from './regions.mjs?v=canyons-1';
 import { ROAD_MAP } from './roads.mjs?v=canyons-1';
 import { TOWERS } from './arches.mjs?v=canyons-1';
+import { createRise, PACE_SECONDS, RISE_SECONDS } from './rise.mjs?v=chart-1';
+import { across, createChart, down, drawCar, drawSite, strokeRoads } from './chart.mjs?v=chart-1';
+import { createMapView } from './map-view.mjs?v=chart-1';
 import { STRATA_GLSL, TEXELS, strataTexels } from './strata.mjs?v=canyons-1';
 import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=canyons-1';
 import { createMotionBlur } from './motion-blur.mjs?v=blur-5';
@@ -53,7 +56,7 @@ const phone = coarse && Math.min(screen.width, screen.height) < 600;
 const landscape = matchMedia('(orientation: landscape)');
 const upright = () => phone && !landscape.matches;
 const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const testMode = ['drive', 'ramp', 'twist', 'smash', 'tree-smash', 'sakura-smash', 'browser', 'water', 'boat', 'fly', 'sea'].includes(new URLSearchParams(location.search).get('test'));
+const testMode = ['drive', 'ramp', 'twist', 'smash', 'tree-smash', 'sakura-smash', 'browser', 'water', 'boat', 'fly', 'sea', 'lookout'].includes(new URLSearchParams(location.search).get('test'));
 const profiler = createProfiler(testMode);
 const bootStarted = performance.now();
 if (coarse) document.body.classList.add('touch');
@@ -137,9 +140,15 @@ function startInRegion(word) {
   vehicle = createVehicle(world, 0, 0, world.startHeading, vehicleKind);
   return `None of ${region.name} near the start of this world`;
 }
+// Preview reaching a lookout: 75 m short of the nearest, heading for it.
+const lookoutTest = new URLSearchParams(location.search).get('test') === 'lookout';
+if (lookoutTest) {
+  const away = p => Math.hypot(p.x - vehicle.x, p.z - vehicle.z), tower = world.featuresNear(vehicle.x, vehicle.z, 3000).filter(({ type }) => type === 'lookout').sort((a, b) => away(a) - away(b))[0];
+  if (tower) vehicle = createVehicle(world, tower.x, tower.z - 75, 0, vehicleKind);
+}
 let contextLost = false; // until the browser restores the graphics context
 let running = false, started = false, cameraMode = 0, muted = true, lightsOn = false, lightsChosen = false, bestDistance = 0;
-// Sound is on unless you've muted it (M or the speaker button); test modes stay silent.
+// Sound is on unless you've muted it (K or the speaker button); test modes stay silent.
 if (!testMode) try { muted = localStorage.getItem('endless-drive-muted') === '1'; bestDistance = Number(JSON.parse(localStorage.getItem('endless-drive-records') || '{}').distance) || 0; } catch {}
 const input = {}, keyStates = new Set(), touchStates = new Map();
 // Graphics and touch preferences. Tests use fixed, device-appropriate settings
@@ -434,7 +443,7 @@ function setTheme(next) {
     button.dataset.theme = other; button.querySelector('span').textContent = offer.label;
     button.setAttribute('aria-label', offer.aria); button.title = offer.title;
   });
-  if (themeReady) applyQuality(qualityLevel);
+  if (themeReady) { applyQuality(qualityLevel); syncChart(); }
   motionBlur.reset();
 }
 const roadLinesGlsl = `
@@ -578,7 +587,8 @@ function updateWeather(dt) {
   world.wind.turbulence = synthwave.on ? 0 : Math.max(rain * .7, snow * .5, weather.sand, weather.blizzard);
   // The sandstorm's streaks and billows carry spindrift in a snowstorm.
   weatherFx.setSandColor(driftColor.copy(SAND_GRAIN).lerp(SNOW_DRIFT, snowDrift));
-  weatherFx.update({ rainAmount: rain, snowAmount: snow, sandAmount: smoothstep(0, .85, Math.max(weather.sand, weather.blizzard)) * aloft, cameraVelocity: weather.cameraVelocity, gust: weather.gust, pixels: renderer.domElement.height, fov: camera.fov }, step);
+  const below = rise ? 1 - rise.shot.clear : 1; // (over a lookout the camera climbs out of it)
+  weatherFx.update({ rainAmount: rain * below, snowAmount: snow * below, sandAmount: smoothstep(0, .85, Math.max(weather.sand, weather.blizzard)) * aloft, cameraVelocity: weather.cameraVelocity, gust: weather.gust, pixels: renderer.domElement.height, fov: camera.fov }, step);
   if ((petalCheck -= step) <= 0 || !started) { petalCheck = .5; petals.setTrees(blossomNearby()); }
   petals.update({ pixels: renderer.domElement.height, fov: camera.fov }, step);
   return cover;
@@ -1906,7 +1916,7 @@ function beginWorldLoad(continueDriving = false) {
   for (const chunk of chunks.values()) disposeChunk(chunk); chunks.clear();
   for (const tile of farTiles.values()) disposeTile(tile); farTiles.clear();
   for (const tile of ultraTiles.values()) disposeTile(tile); ultraTiles.clear();
-  terrain = createTerrain(world);
+  terrain = createTerrain(world); syncChart();
   waterSystem.clear(); distantAt = { x: Infinity, z: Infinity }; distantReady = false;
   workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=canyons-1', import.meta.url), { type: 'module' }));
   const failed = message => { streamError = message; running = false; $('loadError').hidden = false; $('startBtn').firstElementChild.textContent = 'Unable to prepare the world'; };
@@ -2144,17 +2154,22 @@ function resume() {
   if (startNote) { toast(startNote); startNote = ''; }
   if (settings.tilt) { requestTilt(); tilt.neutral = null; } // re-centre the climb/dive tilt
   $('menu').classList.add('closed'); $('menu').inert = true; $('menu').setAttribute('aria-hidden', 'true');
-  $('pauseBtn').hidden = false; $('switchBtn').hidden = false; document.body.classList.add('driving'); renderer.domElement.focus({ preventScroll: true });
+  $('pauseBtn').hidden = false; $('switchBtn').hidden = false; $('mapBtn').hidden = false; document.body.classList.add('driving'); renderer.domElement.focus({ preventScroll: true });
   if (!muted) { initAudio(); startMusic(); }
   // The effects come back in; the music clears from behind the menu.
   if (audio) { audio.sfx.gain.setTargetAtTime(volumeGain(settings.sfxVolume), audio.context.currentTime, .05); audio.music.setMenu(false); }
 }
+// Stops the drive: behind the menu (or the map) the car falls silent and the
+// music plays on, muffled.
+function halt() {
+  running = false; clearInput(); saveRecord();
+  if (audio) { audio.sfx.gain.setTargetAtTime(0, audio.context.currentTime, .08); audio.music.setMenu(true); }
+}
 function pause() {
   if (!running) return;
-  running = false; clearInput(); saveRecord(); document.body.classList.remove('driving');
-  // Behind the menu the car falls silent and the music plays on, muffled.
-  if (audio) { audio.sfx.gain.setTargetAtTime(0, audio.context.currentTime, .08); audio.music.setMenu(true); }
-  $('menu').classList.remove('closed'); $('menu').inert = false; $('menu').removeAttribute('aria-hidden'); $('pauseBtn').hidden = true; $('switchBtn').hidden = true;
+  if (rise) { halt(); return; } // the map is on its way up: no menu under it
+  halt(); document.body.classList.remove('driving');
+  $('menu').classList.remove('closed'); $('menu').inert = false; $('menu').removeAttribute('aria-hidden'); $('pauseBtn').hidden = true; $('switchBtn').hidden = true; $('mapBtn').hidden = true;
   $('menuTitle').innerHTML = 'Room to<br><em>breathe.</em>'; $('menuCopy').innerHTML = 'Your road will still be here.<br>Pick up where you left off.';
   $('startBtn').firstElementChild.textContent = 'Keep exploring'; $('menuStats').hidden = false;
   $('pauseTools').hidden = false; syncTime();
@@ -2446,15 +2461,16 @@ $('copySeed').onclick = async () => {
   try { await navigator.clipboard.writeText(url.href); toast('World link copied. Bring a friend.'); } catch { history.replaceState(null, '', url); toast('Your world link is in the address bar.'); }
 };
 addEventListener('keydown', e => {
+  if (mapView.open) { mapView.key(e); return; }
   // The sound panel keeps its own keys (arrows move a slider); Escape closes it.
   if (!$('soundPanel').hidden) {
     if (e.code === 'Escape') { e.preventDefault(); openSoundPanel(false); $('soundBtn').focus(); return; }
-    if (e.target.closest?.('#soundPanel') && e.code !== 'KeyM') return;
+    if (e.target.closest?.('#soundPanel') && e.code !== 'KeyK') return;
   }
   if (garage.open) {
     if (e.code === 'Escape') { e.preventDefault(); closeGarage(); }
     if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && !e.repeat) { e.preventDefault(); stepGarage(e.code === 'ArrowRight' ? 1 : -1); }
-    if (e.code === 'KeyM' && !e.repeat) toggleSound();
+    if (e.code === 'KeyK' && !e.repeat) toggleSound();
     return;
   }
   if (e.code === 'Escape' && !$('settingsSheet').hidden) { e.preventDefault(); openSettings(false); return; }
@@ -2470,7 +2486,8 @@ addEventListener('keydown', e => {
     return;
   }
   if (e.repeat) return;
-  if (e.code === 'KeyM') toggleSound();
+  if (e.code === 'KeyK') toggleSound();
+  if (e.code === 'KeyM') openMap();
   if (!running) return;
   if (e.code === 'KeyC') cycleCamera();
   if (e.code === 'KeyV') switchVehicle();
@@ -2700,11 +2717,84 @@ function enterFullscreen() {
 }
 addEventListener('pointerdown', enterFullscreen, { capture: true });
 landscape.addEventListener('change', () => { if (!landscape.matches && fullscreenElement()) (document.exitFullscreen ?? document.webkitExitFullscreen)?.call(document)?.catch?.(() => {}); });
+// The map (chart.mjs): each lookout tower you reach puts the land around it
+// on it, and the minimap shows that land as the map does. M, or a click on
+// the minimap, opens it in full (map-view.mjs) and holds the drive until it closes.
+const LOOKOUT_REACH = 30, LOOKOUT_HEIGHT = 45; // m from a tower that counts as there, and above its foot
+const LOOKOUT_NEAR = 320; // m: from here on its land is drawn, so the map is ready as you arrive
+const chart = createChart({ store: testMode ? null : localStorage, changed: () => mapView.refresh() });
+let drivingBehindMap = false; // the map was opened mid-drive, which carries on as it closes
+const mapView = createMapView({ chart, car: () => vehicle, hurry: () => { if (rise) rise.rate = 5; }, closed: () => {
+  if (rise && !rise.covered) comeDown();
+  rise = null;
+  if (!drivingBehindMap) return;
+  drivingBehindMap = false; resume();
+  if (!running) { running = true; pause(); } // it can't carry on just now (a phone turned upright): to the menu
+} });
+function syncChart() { chart.use({ seed, synthwave: synthwave.on, sixteen: theme === '16bit' }); }
+function openMap() {
+  if (!started || loading || garage.open || mapView.open || !$('settingsSheet').hidden) return;
+  drivingBehindMap = running;
+  if (running) halt();
+  mapView.show();
+}
+let lookoutAhead = null; // the one whose land is being drawn as you approach
+function visitLookouts(sites) {
+  if (!running || rise) return;
+  for (const site of sites) {
+    if (site.type !== 'lookout') continue;
+    const away = Math.hypot(site.x - vehicle.x, site.z - vehicle.z);
+    if (away < LOOKOUT_NEAR && lookoutAhead !== site.id && !chart.visited(site.id)) { lookoutAhead = site.id; chart.prepare(site); }
+    if (away > LOOKOUT_REACH || vehicle.y - world.surface(site.x, site.z) > LOOKOUT_HEIGHT || !chart.visit(site)) continue;
+    mapTime = 1; // (the minimap shows it at once)
+    toast('Lookout reached · the land around it is on your map');
+    // (Other test drives go on past.)
+    if (!testMode || lookoutTest) startRise(site);
+    return;
+  }
+}
+// Reaching a lookout, the drive slows to a stop while the camera climbs to
+// straight above the tower (rise.mjs), and from up there the land you see
+// turns into the map, which then opens as M opens it.
+let rise = null; // the climb, while it lasts; covered: once the map is all there is to see
+const riseAim = new THREE.Euler(0, 0, 0, 'YXZ');
+function startRise(site) {
+  if (reducedMotion) { openMap(); standStill(); return; }
+  drivingBehindMap = true;
+  riseAim.setFromQuaternion(camera.quaternion, 'YXZ');
+  const from = { x: camera.position.x, y: camera.position.y, z: camera.position.z, heading: riseAim.y - Math.PI, pitch: -riseAim.x, roll: riseAim.z, fov: camera.fov };
+  // (16-bit mode draws the land only so far off, so its map comes in lower down.)
+  const path = createRise({ from, tower: { x: site.x, y: world.surface(site.x, site.z), z: site.z }, height: renderer.domElement.clientHeight, scale: mapView.rise(site), ...(theme === '16bit' ? { wipe: [330, 1250], lens: 57 } : {}) });
+  rise = { path, site, fov: camera.fov, elapsed: 0, rate: 1, spread: 0, covered: false, shot: path.at(0) };
+  document.body.classList.add('rising');
+}
+function climb(seconds) {
+  // The map spreads only over land that is drawn; the climb waits for the rest.
+  const drawn = chart.error ? Infinity : chart.drawnRound(rise.site) * rise.shot.scale / (Math.hypot(innerWidth, innerHeight) / 2);
+  rise.elapsed += seconds * rise.rate * (drawn < rise.shot.spread ? .2 : 1);
+  const share = rise.elapsed / RISE_SECONDS, shot = rise.shot = rise.path.at(share);
+  rise.spread += (Math.min(shot.spread, drawn) - rise.spread) * (1 - Math.exp(-seconds * rise.rate * 9));
+  if (rise.spread > .985 || rise.covered) rise.spread = 1;
+  mapView.follow(shot.scale, rise.spread);
+  if (rise.spread === 1 && !rise.covered) { rise.covered = true; if (running) halt(); comeDown(); }
+  if (rise.covered && share >= 1) rise = null;
+}
+// The car stands by the tower, rather than carry on into it as the map closes
+// (a plane flies on).
+function standStill() { if (!vehicle.flying && (vehicle.grounded || vehicle.floating)) vehicle.vx = vehicle.vz = vehicle.speed = 0; }
+// The camera is back behind the car, unseen under the map.
+function comeDown() {
+  standStill();
+  document.body.classList.remove('rising');
+  camera.fov = rise.fov; camera.updateProjectionMatrix(); resetCamera(); idleRenderAt = 0;
+}
+$('mapOpen').onclick = $('mapBtn').onclick = openMap;
+
 // Phones don't play upright: a notice asks to turn the phone sideways, and
 // the drive pauses until it is.
 function syncOrientation() {
   document.body.classList.toggle('upright', upright());
-  if (upright()) pause();
+  if (upright()) { if (mapView.open) mapView.close(); pause(); }
 }
 landscape.addEventListener('change', syncOrientation); syncOrientation();
 
@@ -2728,19 +2818,23 @@ function drawMap() {
   const mapStarted = performance.now();
   // The map zooms out as the plane climbs, so the view below stays useful.
   const altitude = Math.max(0, vehicle.y - world.surface(vehicle.x, vehicle.z));
-  const ctx = mapContext, w = 288, h = 240, range = 155 * (1 + Math.min(1.6, altitude / 120)), scale = w / (2 * range);
+  // On charted land it takes in three times as much, enough for the relief to read.
+  const charted = chart.covers(vehicle.x, vehicle.z);
+  const ctx = mapContext, w = 288, h = 240, range = (charted ? 460 : 155) * (1 + Math.min(1.6, altitude / 120)), scale = w / (2 * range), view = { x: vehicle.x, z: vehicle.z, scale };
+  $('mapPanel').classList.toggle('charted', charted);
   // Synthwave draws it in neon: dark violet land, teal on the heights, pink water and cyan roads.
   const neon = synthwave.on, water = neon ? '#b02a74' : '#548c99';
   const size = Math.round(12 / scale / GRID) * GRID, side = Math.ceil(size * scale) + 1;
   if (mapLand.world !== world || mapLand.neon !== neon || mapLand.size !== size) mapLand = { world, neon, size, squares: new Map() };
   const kept = new Map(), halfX = w / 2 / scale, halfZ = h / 2 / scale;
   for (let j = Math.round((vehicle.z - halfZ) / size); j <= Math.round((vehicle.z + halfZ) / size); j++) for (let i = Math.round((vehicle.x - halfX) / size); i <= Math.round((vehicle.x + halfX) / size); i++) {
+    if (chart.shows(i * size, j * size)) continue; // the relief covers it
     const key = i * 1e7 + j, colour = mapLand.squares.get(key) ?? mapColour(i * size, j * size);
     kept.set(key, colour); ctx.fillStyle = colour;
     ctx.fillRect(Math.floor(w / 2 - ((i + .5) * size - vehicle.x) * scale), Math.floor(h / 2 - ((j + .5) * size - vehicle.z) * scale), side, side);
   }
   mapLand.squares = kept;
-  const toMap = (x, z) => [w / 2 - (x - vehicle.x) * scale, h / 2 - (z - vehicle.z) * scale];
+  const toMap = (x, z) => [across(view, w, x), down(view, h, z)];
   // Rivers beneath the roads, as wide as they are (at least a line).
   ctx.strokeStyle = water; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const river of world.riversNear(vehicle.x, vehicle.z, range * 1.5 + 40)) {
@@ -2749,7 +2843,10 @@ function drawMap() {
     for (let k = 0; k < river.count; k += 2) { const [mx, my] = toMap(river.points[k * 2], river.points[k * 2 + 1]); if (k) ctx.lineTo(mx, my); else ctx.moveTo(mx, my); }
     ctx.stroke();
   }
-  for (const road of world.roadsNear(vehicle.x, vehicle.z, range * 1.5 + 40)) {
+  chart.paint(ctx, view);
+  const roads = world.roadsNear(vehicle.x, vehicle.z, range * 1.5 + 40);
+  if (charted) strokeRoads(ctx, roads, view, { neon, unit: 1.6 });
+  else for (const road of roads) {
     // Highways bold, dirt tracks thin and dashed.
     ctx.strokeStyle = neon ? road.kind === 'highway' ? '#28e2ff' : road.kind === 'dirt' ? '#a868e0' : '#86ecff' : road.kind === 'highway' ? '#f0e2b0' : road.kind === 'dirt' ? '#b8a27a' : '#d6c99c';
     ctx.lineWidth = road.kind === 'highway' ? 3.6 : road.kind === 'dirt' ? 1.6 : 2.4; ctx.setLineDash(road.kind === 'dirt' ? [4, 3] : []);
@@ -2761,28 +2858,19 @@ function drawMap() {
     ctx.stroke();
   }
   ctx.setLineDash([]);
-  ctx.strokeStyle = neon ? '#ff2bd650' : '#eee7cc18'; ctx.lineWidth = 1;
-  for (let i = 24; i < w; i += 48) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, h); ctx.stroke(); }
-  for (let i = 24; i < h; i += 48) { ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(w, i); ctx.stroke(); }
-  for (const f of world.featuresNear(vehicle.x, vehicle.z, range * 1.4)) {
-    const mx = w / 2 - (f.x - vehicle.x) * scale, my = h / 2 - (f.z - vehicle.z) * scale;
-    ctx.save(); ctx.translate(mx, my); ctx.fillStyle = f.type === 'ramp' ? f.twist ? '#c69bf0' : '#ffb15e' : '#d8e4ce'; ctx.strokeStyle = neon ? '#140726' : '#24382e'; ctx.lineWidth = 2;
-    if (f.type === 'ramp') { ctx.rotate(-f.heading); ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(7, 5); ctx.lineTo(-7, 5); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-    else { ctx.fillRect(-4, -4, 8, 8); ctx.strokeRect(-4, -4, 8, 8); }
-    ctx.restore();
+  if (!charted) {
+    ctx.strokeStyle = neon ? '#ff2bd650' : '#eee7cc18'; ctx.lineWidth = 1;
+    for (let i = 24; i < w; i += 48) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, h); ctx.stroke(); }
+    for (let i = 24; i < h; i += 48) { ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(w, i); ctx.stroke(); }
   }
-  // Natural arches as little arches, and towers of rock as tall triangles.
-  ctx.fillStyle = neon ? '#ff7ad9' : '#e58a55'; ctx.strokeStyle = neon ? '#140726' : '#4a2417'; ctx.lineWidth = 1.5;
-  for (const tile of farTiles.values()) for (const rock of tile.userData.rocksAt ?? []) {
-    if (Math.hypot(rock.x - vehicle.x, rock.z - vehicle.z) > range * 1.4) continue;
-    ctx.save(); ctx.translate(w / 2 - (rock.x - vehicle.x) * scale, h / 2 - (rock.z - vehicle.z) * scale); ctx.beginPath();
-    if (TOWERS.includes(rock.form)) { ctx.moveTo(0, -8); ctx.lineTo(4.5, 5); ctx.lineTo(-4.5, 5); ctx.closePath(); }
-    else { ctx.arc(0, 0, 7, Math.PI, 0); ctx.lineTo(7, 5); ctx.lineTo(3.2, 5); ctx.lineTo(3.2, 0); ctx.arc(0, 0, 3.2, 0, Math.PI, true); ctx.lineTo(-3.2, 5); ctx.lineTo(-7, 5); ctx.closePath(); }
-    ctx.fill(); ctx.stroke(); ctx.restore();
+  // Landmarks, natural arches and towers of rock, then the lookouts over them.
+  const sites = world.featuresNear(vehicle.x, vehicle.z, range * 1.4);
+  for (const tile of farTiles.values()) for (const rock of tile.userData.rocksAt ?? []) if (Math.hypot(rock.x - vehicle.x, rock.z - vehicle.z) < range * 1.4) sites.push({ ...rock, type: TOWERS.includes(rock.form) ? 'spire' : 'arch' });
+  for (const site of sites.sort((a, b) => (a.type === 'lookout') - (b.type === 'lookout'))) {
+    const [mx, my] = toMap(site.x, site.z), lookout = site.type === 'lookout';
+    drawSite(ctx, site, mx, my, lookout ? 1.25 : charted ? .8 : 1, { neon, visited: lookout && chart.visited(site.id) });
   }
-  ctx.save(); ctx.translate(w / 2, h / 2); ctx.rotate(-vehicle.heading);
-  ctx.fillStyle = neon ? '#ffe85a' : '#f6e3b7'; ctx.shadowBlur = 10; ctx.shadowColor = neon ? '#ff2bd6aa' : '#eaca8688';
-  ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(7, 9); ctx.lineTo(0, 5); ctx.lineTo(-7, 9); ctx.closePath(); ctx.fill(); ctx.restore();
+  drawCar(ctx, w / 2, h / 2, vehicle.heading, 1.1, neon);
   profiler.record('minimap', performance.now() - mapStarted);
 }
 // The Roadster's telemetry: thruster pressure (the tank's 10,000 psi when
@@ -2885,11 +2973,12 @@ function updateHUD() {
     const arrow = Math.cos(angle) < -.5 ? '↓' : Math.sin(angle) > .2 ? '↖' : Math.sin(angle) < -.2 ? '↗' : '↑';
     $('lakeHint').textContent = vehicle.floating ? 'RETURN TO SHORE TO DRIVE' : `${arrow} ${world.frozen(lake) ? 'FROZEN ' : ''}${lake.sea ? 'SEA' : 'LAKE'} ${Math.round(Math.max(0, Math.hypot(lake.x - vehicle.x, lake.z - vehicle.z) - Math.min(lake.rx, lake.rz)))} M · ${world.frozen(lake) ? 'SLIPPERY' : roadster ? 'HOVER ACROSS' : cycle ? 'RIDE ACROSS' : 'AUTO BOAT'}`;
   } else $('lakeHint').textContent = roadster ? 'THRUSTERS CARRY YOU OVER WATER' : cycle ? 'WATER FIRES THE NEON BOOST' : 'DEEP WATER TRANSFORMS YOUR CAR';
-  const ramps = world.featuresNear(vehicle.x, vehicle.z, 450).filter(f => f.type === 'ramp').sort((a, b) => Math.hypot(a.x - vehicle.x, a.z - vehicle.z) - Math.hypot(b.x - vehicle.x, b.z - vehicle.z));
+  const sites = world.featuresNear(vehicle.x, vehicle.z, 450), ramps = sites.filter(f => f.type === 'ramp').sort((a, b) => Math.hypot(a.x - vehicle.x, a.z - vehicle.z) - Math.hypot(b.x - vehicle.x, b.z - vehicle.z));
   if (ramps.length) {
     const ramp = ramps[0], angle = Math.atan2(ramp.x - vehicle.x, ramp.z - vehicle.z) - vehicle.heading;
     $('rampHint').textContent = `${Math.sin(angle) > .2 ? '↖' : Math.sin(angle) < -.2 ? '↗' : Math.cos(angle) < 0 ? '↓' : '↑'} ${ramp.twist ? 'ROLL RAMP' : 'RAMP'} ${Math.round(Math.hypot(ramp.x - vehicle.x, ramp.z - vehicle.z))} M`;
   } else $('rampHint').textContent = 'EXPLORE FOR MORE RAMPS';
+  visitLookouts(sites);
   const headings = ['N', 'NW', 'W', 'SW', 'S', 'SE', 'E', 'NE'];
   $('headingTxt').textContent = headings[((Math.round(vehicle.heading / (Math.PI / 4)) % 8) + 8) % 8];
   const ice = world.iceAt(vehicle.x, vehicle.z);
@@ -3070,7 +3159,7 @@ function render(dt) {
   // and as rain, snow or blowing sand dim the sun (as of the last frame).
   // Synthwave's own sky reflects in full.
   shownAsset?.reflect(synthwave.on ? 1 : mix(.2, 1, dayLight.day) * mix(.55, 1, dayLight.keyIntensity > .01 ? Math.min(1, sun.intensity / dayLight.keyIntensity) : 1) / (dayLight.lift ?? 1)); // (not the sunset's exposure lift)
-  car.visible = cameraMode !== 2 || !running;
+  car.visible = cameraMode !== 2 || !running || Boolean(rise);
   // The soft shadow lies on the ground's own slope, both ways (as the wheels
   // meet it): tilted only fore and aft, on a sideways slope half of it sank
   // into the ground and cut a straight line along the car.
@@ -3097,7 +3186,12 @@ function render(dt) {
   const shake = pose.useAttitude && !reducedMotion ? vehicle.buffet || 0 : 0, beat = pose.time * 71;
   if (shake) { camera.position.x += shake * .05 * Math.sin(beat * 1.31); camera.position.y += shake * .07 * Math.sin(beat); }
   if (Math.abs(cameraBank) > 1e-4 || shake) camera.rotateZ(cameraBank + shake * .006 * Math.sin(beat * .83));
-  if (!started || running) {
+  const shot = rise && !rise.covered ? rise.shot : null;
+  if (shot) {
+    camera.position.set(shot.x, Math.max(shot.y, world.surface(shot.x, shot.z) + 1.8), shot.z);
+    camera.quaternion.setFromEuler(riseAim.set(-shot.pitch, shot.heading + Math.PI, shot.roll));
+    camera.fov = shot.fov; camera.updateProjectionMatrix();
+  } else if (!started || running) {
     const targetFov = cameraMode === 2 ? 67 : 57 + (reducedMotion ? 0 : Math.min(Math.abs(pose.speed) * .15, 8) + (vehicle.neonBoost ? 6 : 0));
     const nextFov = followValue(camera.fov, previousTargetFov, targetFov, rates.fov, dt);
     previousTargetFov = targetFov;
@@ -3108,7 +3202,7 @@ function render(dt) {
   // Cloud banks drift with the weather's wind, faster aloft and in storms.
   const aloftWind = Math.hypot(weather.gust.x, weather.gust.z) || 1, windSpeed = 7 + 9 * Math.max(weather.rain, weather.snow, weather.sand, weather.blizzard);
   // (Synthwave has none: hidden, and not worked out either.)
-  if (!synthwave.on) clouds.update(camera, running ? dt : 0, weather.gust.x / aloftWind * windSpeed, weather.gust.z / aloftWind * windSpeed, weather.clouds);
+  if (!synthwave.on) clouds.update(camera, running ? dt : 0, weather.gust.x / aloftWind * windSpeed, weather.gust.z / aloftWind * windSpeed, weather.clouds * (shot ? 1 - .85 * shot.clear : 1)); // (over a lookout they part)
   // From the air, see further: fog recedes onto the horizon terrain tier as
   // the camera climbs, and the near plane moves out to keep depth precision.
   const aloft = smoothstep(40, 320, camera.position.y - world.surface(camera.position.x, camera.position.z));
@@ -3121,10 +3215,10 @@ function render(dt) {
   // (Negative: with the aerial haze and the low sun's warmth in it, see sky.mjs; not in synthwave.)
   // 16-bit mode draws the land only out to a fog of its own, a few hundred
   // metres off (further from the air), where the weather's isn't closer.
-  const short = theme === '16bit', weatherNear = clearNear * (1.5 / clearNear) ** haze, weatherFar = clearFar * (stormFar / clearFar) ** haze;
+  const short = theme === '16bit', up = shot ? shot.distance * shot.clear : 0, weatherNear = Math.max(clearNear * (1.5 / clearNear) ** haze, up * 1.8), weatherFar = Math.max(clearFar * (stormFar / clearFar) ** haze, up * 5); // (up: the climb over a lookout leaves the murk behind)
   scene.fog.near = fogUniforms.uFogNear.value = (synthwave.on ? 1 : -1) * (short ? Math.min(weatherNear, SIXTEEN_BIT.fogNear + aloft * SIXTEEN_BIT.fogNearAloft) : weatherNear);
   scene.fog.far = fogUniforms.uFogFar.value = short ? Math.min(weatherFar, SIXTEEN_BIT.fogFar + aloft * SIXTEEN_BIT.fogFarAloft) : weatherFar;
-  const near = cameraMode === 2 && running ? .1 : .1 + aloft * 1.4;
+  const near = shot ? clamp(shot.distance * .03, .1, 60) : cameraMode === 2 && running ? .1 : .1 + aloft * 1.4;
   // Inside a thick sandstorm or snowstorm nothing past the fog can be seen,
   // so nothing past it is drawn. The sky turns to plain dust (or snow) first (matching the fully fogged
   // land), then, once the fog is closer than the near chunks reach (384 m at
@@ -3171,7 +3265,7 @@ function render(dt) {
   const timed = perfMeter.visible && gpuTimer;
   if (timed) gpuTimer.begin();
   // Through the motion blur while driving or flying (on the menus nothing moves).
-  present(scene, camera, car.visible ? car : null, settings.motionBlur && !blurShed && running, Math.abs(Math.sin(bikeLean)) * .2);
+  present(scene, camera, car.visible ? car : null, settings.motionBlur && !blurShed && running && !rise, Math.abs(Math.sin(bikeLean)) * .2);
   if (timed) gpuTimer.end();
   profiler.record('renderCPU', performance.now() - renderStarted, testMode ? { time: pose.time, transform: pose.transform, wakes: waterSystem.wakeCount } : undefined);
 }
@@ -3180,7 +3274,9 @@ function frame(now) {
   const frameStarted = performance.now();
   // Test mode catches up to real time even at software-rendering frame rates
   // (~4 fps); physics still advances in identical fixed steps.
-  const dt = clamp((now - previousTime) / 1000, 0, testMode ? .5 : .1); previousTime = now;
+  const real = clamp((now - previousTime) / 1000, 0, testMode ? .5 : .1); previousTime = now;
+  // Reaching a lookout, the drive slows to a stop as the camera leaves it.
+  const dt = rise && running ? real * Math.max(0, 1 - rise.elapsed / PACE_SECONDS) ** 2 : real;
   if (document.hidden || contextLost) return;
   if (running) profiler.record('frame', (now - (frame.lastNow || now)));
   // Auto quality reacts to sustained frame intervals while actually driving.
@@ -3204,7 +3300,8 @@ function frame(now) {
   freeLeftBehind(Math.min(allowed, performance.now() + .5));
   // Loading completion resets the clock; do not apply this frame’s old delta.
   if (wasLoading && !loading) { render(0); return; }
-  if (!running && !garage.open) { if (now - idleRenderAt < (loading ? 100 : 200)) return; idleRenderAt = now; }
+  if (rise) { if (running && rise.elapsed >= PACE_SECONDS) halt(); climb(real); }
+  if (!running && !garage.open && (!rise || rise.covered)) { if (now - idleRenderAt < (loading ? 100 : mapView.open ? 1000 : 200)) return; idleRenderAt = now; }
   if (running && carReady && drivable()) {
     const physicsStarted = performance.now();
     accumulator += dt;
@@ -3252,7 +3349,7 @@ function frame(now) {
     else if (!coarse && mapTime > .3) { mapTime = 0; drawMap(); } // phones have no minimap
     else if (uiTime > .12) { uiTime = 0; updateHUD(); }
   }
-  render(running ? dt : 0);
+  render(rise && !rise.covered ? real : running ? dt : 0);
   const frameCPU = performance.now() - frameStarted;
   if (running) profiler.record('frameCPU', frameCPU);
   if (perfMeter.visible) perfMeter.frame(frameCPU, now, { draws: drawStats.calls, triangles: drawStats.triangles, level: theme === '16bit' ? '16-bit' : qualityNames[levels[qualityLevel].name] ?? 'Medium+', pixelRatio: renderer.domElement.height / (innerHeight || 1), paused: !running }, gpuTimer ? gpuTimer.drain() : null);
