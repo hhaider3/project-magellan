@@ -3,13 +3,18 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { CHUNK, createVehicle, createWorld, resolveObstacles, stepVehicle } from '../world.mjs';
 import { REGIONS, regionCalled } from '../regions.mjs';
-import { PROP_TYPES, VARIANT, farModelName, farShape } from '../prop-types.mjs';
+import { PROP_TYPES, VARIANT, breaksAt, farModelName, farShape } from '../prop-types.mjs';
 import { HOLLOW, TUNNEL, gapTo, hollowSolids, tunnelSolids } from '../logs.mjs';
 import { ROAD_HALF } from '../roads.mjs';
 import { addNeonForest, assembleNatureLibrary, fieldPropPath, NATURE_FILES } from '../nature-models.mjs';
+import { wingStrikes } from '../flight-motion.mjs';
+import { createTreeBreakage } from '../tree-breakage.mjs';
+import * as THREE from '../vendor/three.module.js';
 import { loadFieldProps, cherry } from './field-props.mjs';
 import { sharedWorld } from './worlds.mjs';
 
+// The game's models, with synthwave's copies of the forests' own.
+const library = addNeonForest(assembleNatureLibrary((await loadFieldProps(NATURE_FILES)).scene, cherry()));
 const FORESTS = ['rainforest', 'sequoia'].map(id => regionCalled(id)), SEEDS = [3, 42];
 // Everything that grows within `reach` chunks of where a drive in a region starts.
 function propsOf(world, region, reach = 3) {
@@ -89,6 +94,77 @@ test('a road runs clean through a tunnel log, and nowhere else through it', () =
   assert.equal(tunnelSolids({ id: 'a', x: 0, y: 0, z: 0, turn: 0, size: 1 }).length, 7);
 });
 
+test('every vehicle smashes through a fallen log at speed and is stopped by it at a crawl, and a standing tree never breaks', () => {
+  const met = new Set();
+  for (const seed of SEEDS) {
+    const world = sharedWorld(seed), props = FORESTS.flatMap(region => propsOf(world, region, 2).list);
+    for (const variant of Object.values(VARIANT.log)) for (const log of props.filter(p => p.type === 'log' && p.variant === variant).slice(0, 4)) for (const kind of ['atlas', 'roadster', 'lightcycle']) for (const fast of [true, false]) {
+      // Square on, a car's length short of it (of one side of a tunnel log).
+      const speed = breaksAt(log) + (fast ? 3 : -3), heading = log.turn + Math.PI / 2, s = Math.sin(heading), c = Math.cos(heading), along = log.solids ? 12 : 0, off = log.r + 3;
+      const car = Object.assign(createVehicle(world, log.x - c * along - s * off, log.z + s * along - c * off, heading, kind), { vx: s * speed, vz: c * speed, y: log.y }), past = () => (car.x - log.x) * s + (car.z - log.z) * c;
+      for (let i = 0; i < 120 && past() < off; i++) { car.x += car.vx / 60; car.z += car.vz / 60; resolveObstacles(car, [log], world); }
+      const events = world.drainBreakEvents(), broken = world.brokenProps.has(log.id); world.brokenProps.clear();
+      assert.equal(broken, fast, `${kind} at ${speed} m/s, ${log.id}`); assert.equal(past() >= off, fast);
+      // One break, of the log itself: the game takes all of it away.
+      assert.deepEqual(events.map(({ id, type }) => [id, type]), fast ? [[log.id, 'log']] : []);
+      if (fast) { assert.ok(car.smashed === 1 && Math.hypot(car.vx, car.vz) > speed * .8); assert.ok(gapTo(log, events[0].hitX, events[0].hitZ) < log.r + 1); }
+      met.add(variant);
+    }
+    // The hollow sequoias' walls, and every other great tree, stay up.
+    for (const tree of props.filter(great).slice(0, 40)) {
+      const car = drive(world, tree.x - Math.cos(tree.turn) * 2.8, tree.z + Math.sin(tree.turn) * 2.8, tree.turn + Math.PI / 2, 120);
+      car.y = tree.y; resolveObstacles(car, [tree], world); assert.ok(!world.brokenProps.size, tree.id);
+    }
+  }
+  assert.equal(met.size, 3);
+});
+
+test('a plane\'s wing breaks a fallen log anywhere along it, and flies clear through the way in a tunnel log', () => {
+  const world = sharedWorld(3), logs = FORESTS.flatMap(region => propsOf(world, region, 2).list).filter(p => p.type === 'log');
+  const plane = (log, along, up, over = 0) => {
+    const heading = log.turn + Math.PI / 2, s = Math.sin(heading), c = Math.cos(heading), half = heading / 2;
+    // (along: how far along the log, from its middle; over: how far past it.)
+    return Object.assign(createVehicle(world, log.x - c * along + s * over, log.z + s * along + c * over, heading), { flight: 1, flying: true, flightMode: true, airspeed: 45, vx: s * 45, vy: 0, vz: c * 45, y: log.y + up, qx: 0, qy: Math.sin(half), qz: 0, qw: Math.cos(half) });
+  };
+  for (const variant of Object.values(VARIANT.log)) {
+    const log = logs.find(p => p.variant === variant), half = Math.hypot(log.bx - log.ax, log.bz - log.az) / 2;
+    for (const end of [-1, 1]) {
+      // Past the end of the log, with one wing across it halfway up.
+      const car = plane(log, end * (half + 1.5), log.h / 2 - 1.2), strikes = wingStrikes(car, [log], world), [event] = world.drainBreakEvents();
+      assert.equal(strikes, 1); assert.equal(event?.id, log.id); assert.ok(gapTo(log, event.hitX, event.hitZ) < log.r + .1);
+      assert.equal(wingStrikes(car, [log], world), 0, 'once broken, it is gone'); world.brokenProps.clear();
+    }
+    assert.equal(wingStrikes(plane(log, 0, log.h + 3), [log], world), 0, 'over it');
+    if (log.solids) for (let over = -8; over <= 8; over++) assert.equal(wingStrikes(plane(log, 0, .6, over), [log], world), 0, `${over} m through the way`);
+  }
+});
+
+test('a log comes apart in closed lengths of itself, open where it was hit', () => {
+  const ground = { surface: () => -9 }, volume = (geometry, { x, y, z }) => {
+    const p = geometry.attributes.position, [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3()); let sum = 0;
+    for (let i = 0; i < p.count; i += 3) { [a, b, c].forEach((v, k) => { v.fromBufferAttribute(p, i + k); v.x += x; v.y += y; v.z += z; }); sum += a.dot(b.cross(c)) / 6; }
+    return sum;
+  };
+  for (const [as, variant] of Object.entries(VARIANT.log)) {
+    const whole = library.variants.log[variant].geometry, { fragments } = library.treeSources.find(source => source.type === 'log' && source.variant === variant);
+    assert.equal(fragments.length, as === 'nurse' ? 6 : 12);
+    // (A cut face left open, or facing inward, would change how much they hold.)
+    const held = fragments.reduce((sum, { geometry, center }) => sum + volume(geometry, center), 0), before = volume(whole, new THREE.Vector3());
+    assert.ok(Math.abs(held - before) < before * .002, `${as}: ${held} m³ of ${before}`);
+    const scene = new THREE.Scene(), effect = createTreeBreakage(scene, library.treeSources), shown = () => scene.children.filter(mesh => mesh.count);
+    effect.burst({ type: 'log', variant, x: 0, y: .08, z: 0, turn: 0, size: 1, vx: 40, vz: 0, hitX: -2, hitZ: 12 * (as === 'tunnel') });
+    effect.update(0, ground); scene.updateMatrixWorld(true);
+    assert.equal(shown().length, fragments.length, 'its own pieces, and none of a tree');
+    const box = new THREE.Box3().setFromObject(scene), { min, max } = whole.boundingBox;
+    assert.ok(box.min.distanceTo(min) < .01 && box.max.distanceTo(max) < .01, `${as} starts where it lay`);
+    // The length of a great one that was hit is gone at once; a small one's all tumble.
+    effect.update(.15, ground);
+    assert.ok(as === 'nurse' ? shown().length === 6 : shown().length < 12 && shown().length >= 8, `${as}: ${shown().length} left`);
+    effect.update(3, ground); assert.equal(shown().length, 0);
+  }
+  assert.equal(library.treeSources.filter(({ type }) => type === 'log').length, 6, 'and so do the synthwave copies');
+});
+
 test('every vehicle drives through the hollow of an ancient sequoia, both ways, and only there', () => {
   let trees = 0;
   for (const seed of SEEDS) {
@@ -125,7 +201,6 @@ test('no car brings down a great tree, and its trunk narrows for what flies past
 });
 
 test('every great tree has a far model of the same height that is far lighter, and neon ones for synth mode', async () => {
-  const library = addNeonForest(assembleNatureLibrary((await loadFieldProps(NATURE_FILES)).scene, cherry()));
   for (const type of ['giant', 'sequoia', 'log']) PROP_TYPES[type].models.forEach(({ name, height, long }, variant) => {
     const { geometry, standin } = library.variants[type][variant], count = g => g.attributes.position.count / 3;
     geometry.computeBoundingBox();

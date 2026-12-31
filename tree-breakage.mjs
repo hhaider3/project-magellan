@@ -53,9 +53,12 @@ function splitGeometry(source) {
   return fragments;
 }
 
+// Half the length of a piece of a great log, at least (m): more than any of a
+// smaller log's.
+const GREAT = 1.5;
 const WHITE = new THREE.Color(1, 1, 1);
 export function createTreeBreakage(scene, sources, capacity = 8) {
-  const fragments = sources.flatMap(({ geometry, color, fragments: authored, vertexColors = false, variant, material: sourceMaterial }) => {
+  const fragments = sources.flatMap(({ geometry, color, fragments: authored, vertexColors = false, type = 'tree', variant, material: sourceMaterial }) => {
     const material = sourceMaterial || (authored?.every(part => part.material) ? null : new THREE.MeshStandardMaterial({ color, vertexColors, roughness: .94 }));
     // Imported Blender trees supply closed sections made from the exact tree
     // geometry. This preserves branch gaps, silhouette and vertex colors.
@@ -70,14 +73,17 @@ export function createTreeBreakage(scene, sources, capacity = 8) {
       // colour is set up for that draw too.
       mesh.setMatrixAt(0, new THREE.Matrix4().makeScale(0, 0, 0)); mesh.setColorAt(0, WHITE);
       mesh.count = 1; mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; scene.add(mesh);
-      return { ...part, mesh, variant };
+      return { ...part, mesh, type, variant };
     });
   });
+  // The trees, and the logs, coming apart.
   const trees = [], dummy = new THREE.Object3D(), root = new THREE.Object3D();
   const axis = new THREE.Vector3(), spin = new THREE.Quaternion();
   function burst(prop) {
     if (trees.length >= capacity) trees.shift();
-    trees.push({ ...prop, age: 0 });
+    // How far along a log, from its middle, it was hit (as its model has it).
+    const struck = prop.type === 'log' ? ((prop.hitX - prop.x) * Math.sin(prop.turn) + (prop.hitZ - prop.z) * Math.cos(prop.turn)) / prop.size : null;
+    trees.push({ ...prop, struck, age: 0 });
   }
   function update(dt, world) {
     for (let i = trees.length - 1; i >= 0; i--) { trees[i].age += dt; if (trees[i].age >= 2.8) trees.splice(i, 1); }
@@ -88,8 +94,8 @@ export function createTreeBreakage(scene, sources, capacity = 8) {
       // gaps in the next few frames. Faster impacts separate more forcefully.
       const travel = t - .02 * (1 - Math.exp(-t / .02));
       root.position.set(tree.x, tree.y - .08, tree.z); root.rotation.set(0, tree.turn, 0); root.scale.setScalar(tree.size); root.updateMatrix();
-      fragments.forEach(({ mesh, center, half, variant, motionGroup }, index) => {
-        if (variant !== undefined && variant !== tree.variant) return;
+      fragments.forEach(({ mesh, center, half, type, variant, motionGroup }, index) => {
+        if (type !== (tree.type ?? 'tree') || variant !== undefined && variant !== tree.variant) return;
         const part = motionGroup ?? index;
         const direction = part * 2.399 + tree.turn;
         dummy.position.copy(center).applyMatrix4(root.matrix);
@@ -99,7 +105,11 @@ export function createTreeBreakage(scene, sources, capacity = 8) {
         axis.set(Math.cos(direction), .35, Math.sin(direction)).normalize();
         spin.setFromAxisAngle(axis, Math.min(travel, 1.1) * (2 + part % 3) * force);
         dummy.quaternion.copy(root.quaternion).multiply(spin);
-        dummy.scale.setScalar(tree.size * Math.min(1, (2.8 - t) / .65)); dummy.updateMatrix();
+        // The length of a great log that was hit bursts into splinters at once
+        // (debris.mjs), so the way through is open and the camera sees along it.
+        const burst = tree.struck !== null && half.z > GREAT && Math.abs(center.z - tree.struck) < half.z + 1;
+        if (burst && t >= .12) return;
+        dummy.scale.setScalar(tree.size * Math.min(1, (2.8 - t) / .65, burst ? 1 - t / .12 : 1)); dummy.updateMatrix();
         const e = dummy.matrix.elements, extentY = Math.abs(e[1]) * half.x + Math.abs(e[5]) * half.y + Math.abs(e[9]) * half.z;
         dummy.position.y = Math.max(dummy.position.y, world.surface(dummy.position.x, dummy.position.z) + extentY);
         dummy.updateMatrix(); mesh.setColorAt(mesh.count, tree.tint ?? WHITE); mesh.setMatrixAt(mesh.count++, dummy.matrix);

@@ -2,7 +2,7 @@
 // lit from the north-west, each region in its own ground's colour, with the
 // water, and the roads and landmarks to draw over it. Pure logic (no browser
 // or renderer): map-worker.mjs builds the tiles, chart.mjs shows them.
-import { SNOW_LINE, TREELINE, presence, regionsOf } from './regions.mjs?v=forest-1';
+import { SNOW_LINE, TREELINE, presence, regionsOf } from './regions.mjs?v=logs-1';
 import { TOWERS } from './arches.mjs?v=canyons-1';
 import { clamp, mix, smoothstep } from './noise.mjs?v=regions-1';
 

@@ -3,7 +3,7 @@
 // road with a way sawn through them, as Tunnel Log does in Sequoia National
 // Park. Pure logic, no renderer.
 import { clamp, hash } from './noise.mjs?v=regions-1';
-import { PROP_TYPES, VARIANT, propSize } from './prop-types.mjs?v=forest-1';
+import { PROP_TYPES, VARIANT, propSize } from './prop-types.mjs?v=logs-1';
 import { ROAD_HALF } from './roads.mjs?v=forest-1';
 
 // How far a point is from a segment, or from a prop: a log's whole length counts.

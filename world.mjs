@@ -6,16 +6,16 @@ import { createRoads, ROAD_HALF, ROAD_CELL } from './roads.mjs?v=forest-1';
 import { createRivers } from './rivers.mjs?v=ocean-1';
 import { stepAmphibious } from './amphibious-motion.mjs?v=dive-1';
 import { controlAxis } from './controls.mjs?v=slider-1';
-import { stepFlight, wingStrikes } from './flight-motion.mjs?v=forest-1';
-import { stepCycleFlight, CYCLE_FRAME } from './cycle-flight.mjs?v=forest-1';
+import { stepFlight, wingStrikes } from './flight-motion.mjs?v=logs-1';
+import { stepCycleFlight, CYCLE_FRAME } from './cycle-flight.mjs?v=logs-1';
 import { ROADSTER, SUCTION, hoverWorld, overWater, roadsterAcceleration, roadsterDrag, fireThrusters, roadsterState } from './roadster-motion.mjs?v=regions-1';
 import { clamp, mix, smoothstep, hash, random, noise } from './noise.mjs?v=regions-1';
-import { createLandforms, TREELINE } from './landforms.mjs?v=forest-1';
-import { REGIONS, TRIES, presence, regionsOf, regionHere } from './regions.mjs?v=forest-1';
-import { PROP_TYPES, VARIANT, SAKURA_HEIGHT, propSize } from './prop-types.mjs?v=forest-1';
+import { createLandforms, TREELINE } from './landforms.mjs?v=logs-1';
+import { REGIONS, TRIES, presence, regionsOf, regionHere } from './regions.mjs?v=logs-1';
+import { PROP_TYPES, VARIANT, SAKURA_HEIGHT, breaksAt, propSize } from './prop-types.mjs?v=logs-1';
 import { ARCHES, createRocks, reachOf } from './arches.mjs?v=canyons-1';
-import { createTunnelLogs, gapTo, hollowSolids, lengthOf, segmentGap } from './logs.mjs?v=forest-1';
-import { createPlanting } from './planting.mjs?v=forest-1';
+import { createTunnelLogs, gapTo, hollowSolids, lengthOf, segmentGap } from './logs.mjs?v=logs-1';
+import { createPlanting } from './planting.mjs?v=logs-1';
 export { clamp, mix, smoothstep, hash, random, noise, VARIANT, SAKURA_HEIGHT };
 export const CHUNK = 96;
 export const GRID = 4;
@@ -73,9 +73,10 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
   const mountainAt = land.mountainAt;
   const featureCache = new Map(), spurSpecs = new Map();
   const brokenProps = new Set(), breakEvents = [];
-  function breakProp(prop, vx, vz) {
+  // at: what hit it, where that matters (a log breaks where it is hit).
+  function breakProp(prop, vx, vz, at = prop) {
     if (brokenProps.has(prop.id)) return;
-    brokenProps.add(prop.id); breakEvents.push({ ...prop, vx, vz });
+    brokenProps.add(prop.id); breakEvents.push({ ...prop, vx, vz, hitX: at.x, hitZ: at.z });
   }
   // How far a point is from the nearest road of any kind other than a site's
   // own lane (the network, the mountain tracks and the slipways into lakes),
@@ -608,7 +609,7 @@ export function resolveObstacles(car, obstacles, world) {
     // Small rocks are forgiving ground detail. Trees collide only with their
     // trunks; airborne cars can clear props, and canopies never form walls.
     const tall = car.kind === 'lightcycle' ? 1.8 : 2.3;
-    if (world?.brokenProps?.has(o.id) || car.y + .2 > o.y + o.h || car.y + tall < o.y) continue;
+    if (world?.brokenProps?.has(o.id) || world?.brokenProps?.has(obstacle.id) || car.y + .2 > o.y + o.h || car.y + tall < o.y) continue;
     // (A great trunk narrows as it rises, for what flies between them.)
     const kind = PROP_TYPES[o.type], obstacleRadius = (o.r || (kind?.bump ? kind.bump * o.size : 0)) * (kind?.taper ? 1 - kind.taper * clamp((car.y - o.y) / o.h, 0, 1) : 1);
     if (!obstacleRadius) continue;
@@ -622,8 +623,10 @@ export function resolveObstacles(car, obstacles, world) {
     if (o.roof && car.y + tall / 2 < o.y) { car.y = o.y - tall; car.vy = Math.min(car.vy, 0); continue; }
     const nx = d > 1e-6 ? dx / d : -Math.sin(car.heading), nz = d > 1e-6 ? dz / d : -Math.cos(car.heading);
     const impactSpeed = -(car.vx * nx + car.vz * nz);
-    if (kind?.breaks && world?.breakProp && impactSpeed >= kind.breaks) {
-      world.breakProp(o, car.vx, car.vz); car.smashed++;
+    // (What is solid of a tunnel log breaks as the one log it is; the walls of
+    // a hollow sequoia are part of a tree that never does.)
+    if (world?.breakProp && impactSpeed >= breaksAt(obstacle)) {
+      world.breakProp(obstacle, car.vx, car.vz, car); car.smashed++;
       car.vx *= .88; car.vz *= .88; car.impact = Math.max(car.impact, .2);
       continue;
     }

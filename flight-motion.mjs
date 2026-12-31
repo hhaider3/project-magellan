@@ -2,7 +2,7 @@
 // shared by the game and the tests, with no renderer required.
 import { waterWave } from './lakes.mjs?v=ocean-1';
 import { controlAxis } from './controls.mjs?v=slider-1';
-import { PROP_TYPES } from './prop-types.mjs?v=forest-1';
+import { PROP_TYPES } from './prop-types.mjs?v=logs-1';
 export const FLIGHT_TRANSFORM_SECONDS = 1.6;
 export const TAKEOFF_SPEED = 32; // m/s, 115 km/h: the propeller lifts it off here
 export const STALL_SPEED = 26; // m/s; level flight is impossible below this
@@ -524,6 +524,17 @@ function worldPoint(car, q, p, pivot) {
   const r = rotate(q, [p[0], p[1] - pivot, p[2]]);
   return [car.x + r[0], car.y + pivot + r[1], car.z + r[2]];
 }
+// Where a log comes nearest a wing, seen from above: from one to the other and
+// back a few times, which closes in on it.
+function nearestAlong({ ax, az, bx, bz }, root, dx, dz, length2) {
+  const ex = bx - ax, ez = bz - az, long2 = ex * ex + ez * ez || 1e-9;
+  let x = (ax + bx) / 2, z = (az + bz) / 2;
+  for (let i = 0; i < 6; i++) {
+    const t = clamp(((x - root[0]) * dx + (z - root[2]) * dz) / length2, 0, 1), u = clamp(((root[0] + dx * t - ax) * ex + (root[2] + dz * t - az) * ez) / long2, 0, 1);
+    x = ax + ex * u; z = az + ez * u;
+  }
+  return { x, z };
+}
 export function wingStrikes(car, obstacles, world, frame = ATLAS_FRAME) {
   if (car.flight < .3 || !obstacles?.length) return 0; // flying or taxiing with the wings out
   const span = frame.span(car.flight), wingAt = frame.wing;
@@ -532,9 +543,12 @@ export function wingStrikes(car, obstacles, world, frame = ATLAS_FRAME) {
     const q = car.flying ? [car.qx, car.qy, car.qz, car.qw] : attitudeFromEuler(car.heading, car.pitch || 0, car.roll || 0);
     const root = worldPoint(car, q, wingAt(side * frame.root), frame.pivot), tip = worldPoint(car, q, wingAt(side * span), frame.pivot);
     const dx = tip[0] - root[0], dz = tip[2] - root[2], length2 = dx * dx + dz * dz || 1e-9;
-    for (const o of obstacles) {
-      const wing = o.wing ?? PROP_TYPES[o.type]?.wing, reach = (wing?.reach ?? 0) * (o.size || 1);
-      if (!reach || world.brokenProps?.has(o.id)) continue;
+    struck: for (const whole of obstacles) for (const part of whole.type === 'log' && whole.solids || [whole]) {
+      // A log is met all along its length: the point on it nearest the wing.
+      // (A tunnel log is what is solid of it, so the way through stays open.)
+      const lying = part.type === 'log', o = lying ? { ...part, ...nearestAlong(part, root, dx, dz, length2) } : part;
+      const wing = o.wing ?? PROP_TYPES[o.type]?.wing, reach = lying ? o.r : (wing?.reach ?? 0) * (o.size || 1);
+      if (!reach || world.brokenProps?.has(whole.id)) continue;
       const t = clamp(((o.x - root[0]) * dx + (o.z - root[2]) * dz) / length2, 0, 1);
       const px = root[0] + dx * t, pz = root[2] + dz * t, py = root[1] + (tip[1] - root[1]) * t;
       // A pine's canopy is a cone: a wing passing over its tip misses it.
@@ -543,7 +557,7 @@ export function wingStrikes(car, obstacles, world, frame = ATLAS_FRAME) {
       if (gap > canopy || py < o.y - .3 || py > o.y + o.h) continue;
       const speed = Math.hypot(car.vx, car.vy, car.vz), heavy = Boolean(wing.heavy);
       const broke = !wing.solid && speed >= (heavy ? 26 : 12) && Boolean(world.breakProp);
-      if (broke) world.breakProp(o, car.vx, car.vz);
+      if (broke) world.breakProp(whole, car.vx, car.vz, { x: px, z: pz });
       const lever = (frame.root + t * (span - frame.root)) / span; // 0 at the body, 1 at the tip
       const scrub = broke ? wing.scrub : Math.min(wing.scrub, .7);
       car.vx *= scrub; car.vz *= scrub; car.vy *= scrub;
@@ -560,7 +574,7 @@ export function wingStrikes(car, obstacles, world, frame = ATLAS_FRAME) {
       car.impact = Math.max(car.impact, heavy ? .3 : .18);
       car.airspeed = Math.hypot(car.vx, car.vy, car.vz); car.wingStrikes = (car.wingStrikes || 0) + 1; strikes++;
       car.lastStrike = { x: px, z: pz, heavy: heavy && !broke }; // where it hit, for the sound
-      break; // one strike per wing per step; the attitude has changed
+      break struck; // one strike per wing per step; the attitude has changed
     }
   }
   return strikes;

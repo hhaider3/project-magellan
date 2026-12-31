@@ -7,7 +7,7 @@
 // flat plains, rising through hills to mountains near 1. Ranges follow long,
 // warped belts, so they read as chains of peaks rather than round blobs.
 import { noise, fbm, rotate, smoothstep, clamp, mix } from './noise.mjs?v=regions-1';
-import { REGIONS, SNOW_LINE, TREELINE } from './regions.mjs?v=forest-1';
+import { REGIONS, SNOW_LINE, TREELINE } from './regions.mjs?v=logs-1';
 export { SNOW_LINE, TREELINE };
 
 // Ridged multifractal, 0–1: sharp crests, and each octave's detail weighted by

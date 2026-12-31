@@ -28,15 +28,18 @@
 //           model's height; or sparse, is mostly air (game.mjs, fitStandins)
 // taper     how much of its radius a trunk loses by the top (0: none)
 // long      half the length of a trunk lying along its z, × size
-// breaks    the speed a car smashes it at (m/s), the sound it makes
+// breaks    the speed a car smashes it at (m/s; a model may have its own),
+//           the sound it makes
 //           (break-audio.mjs), and dip, how far the music drops for it
 // wing      what a wing meets: how far it reaches × size, and what the strike
 //           does to the plane (flight-motion.mjs)
 // debris    its pieces: how many, their colours and shape (debris.mjs)
+// cuts      where along its z a log breaks into lengths, and wood, the colour
+//           it is inside (nature-models.mjs, logSections)
 // Cherries stand twice a pine's height of trunk and crown, along the shores.
 export const SAKURA_HEIGHT = 10.2;
 export const SWAP = [260, 80], SWAP_LOW = 255;
-const STONE_PIECES = { count: 12, color: '#92958a' };
+const STONE_PIECES = { count: 12, color: '#92958a' }, REDWOOD_PIECES = { count: 36, color: '#8a4d35', leaves: '#b7896c', splinters: true };
 export const PROP_TYPES = {
   tree: {
     models: [
@@ -96,10 +99,14 @@ export const PROP_TYPES = {
     wing: { reach: 3.6, heavy: true, solid: true, scrub: .6, yaw: .3, roll: .35 },
   },
   // Fallen trunks, lying along their own z: a car meets them all along their
-  // length (half of it: long).
+  // length (half of it: long), and smashes through at speed. The great ones
+  // take a boulder's worth; the tunnel log's middle cuts are the way through.
   log: {
-    models: [{ name: 'Log_Nurse', as: 'nurse' }, { name: 'Log_Sequoia', as: 'sequoia', far: 'own', radius: 1.8, height: 3.3, long: 13 }, { name: 'Log_Tunnel', as: 'tunnel', far: 'own', radius: 4.2, height: 8.4, long: 22.5 }],
+    models: [{ name: 'Log_Nurse', as: 'nurse' }, { name: 'Log_Sequoia', as: 'sequoia', far: 'own', radius: 1.8, height: 3.3, long: 13, breaks: 26, cuts: [-9, -4.5, 0, 4.5, 9], wood: '#b7896c', debris: REDWOOD_PIECES }, { name: 'Log_Tunnel', as: 'tunnel', far: 'own', radius: 4.2, height: 8.4, long: 22.5, breaks: 26, cuts: [-14, -5.4, 0, 5.4, 14], wood: '#b7896c', debris: { ...REDWOOD_PIECES, count: 56 } }],
     radius: .7, height: 1.1, long: 5.3, swap: [140, 50], shade: [.6, .9],
+    wing: { reach: 1, heavy: true, scrub: .85, yaw: .25, roll: .3 }, // (its own radius, all along it)
+    breaks: 18, sound: 'tree', dip: .45, cuts: [-3.5, -1.8, 0, 1.7, 3.4], wood: '#a08058',
+    debris: { count: 14, color: '#91724c', leaves: '#4d6236', splinters: true },
   },
   stump: {
     models: [{ name: 'Stump_Mossy', as: 'mossy' }, { name: 'Stump_Sequoia', as: 'sequoia', radius: 2.9, height: 3.6 }],
@@ -112,6 +119,8 @@ export const PROP_TYPES = {
 };
 // The named models' places in their type's list: VARIANT.tree.snow is 2.
 export const VARIANT = Object.fromEntries(Object.entries(PROP_TYPES).map(([type, { models }]) => [type, Object.fromEntries(models.flatMap(({ as }, i) => as ? [[as, i]] : []))]).filter(([, named]) => Object.keys(named).length));
+// How fast a car must meet a prop to smash it (undefined: nothing does).
+export const breaksAt = ({ type, variant }) => PROP_TYPES[type]?.models[variant]?.breaks ?? PROP_TYPES[type]?.breaks;
 // The stand-in of one of a type's models: a shape, 'own', or null for none.
 export const farShape = (type, variant) => { const own = PROP_TYPES[type].models[variant]?.far; return own === undefined ? PROP_TYPES[type].far ?? null : own; };
 // The types with a stand-in for the far tiles to carry.

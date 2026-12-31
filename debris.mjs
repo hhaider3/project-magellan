@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { random, hash } from './world.mjs?v=forest-1';
-import { PROP_TYPES } from './prop-types.mjs?v=forest-1';
+import { random, hash } from './world.mjs?v=logs-1';
+import { PROP_TYPES } from './prop-types.mjs?v=logs-1';
 
 // One draw call and a fixed particle pool, even when ploughing through a grove.
 export function createDebris(scene, capacity = 192) {
@@ -24,14 +24,18 @@ export function createDebris(scene, capacity = 192) {
   function burst(prop, synthwave = false) {
     const rng = random(hash(Math.round(prop.x), Math.round(prop.z), 701) * 4294967296);
     // (A tree breaks into its own sections, tree-breakage.mjs: these are the splinters and leaves around them.)
-    const { count, color, leaves, splinters: tree = false, tall = 1 } = PROP_TYPES[prop.type].debris;
+    const kind = PROP_TYPES[prop.type], { count, color, leaves, splinters: tree = false, tall = 1 } = kind.models[prop.variant]?.debris ?? kind.debris;
+    // A log's come from all along it, and two in three from where it was hit.
+    const lying = prop.ax !== undefined, ex = prop.bx - prop.ax, ez = prop.bz - prop.az, long = Math.hypot(ex, ez);
+    const hit = lying ? ((prop.hitX - prop.ax) * ex + (prop.hitZ - prop.az) * ez) / long ** 2 : 0;
     for (let i = 0; i < count; i++) {
       if (pieces.length >= capacity) pieces.shift();
-      const leafy = tree && i > 4, size = prop.size * (tree ? .06 + rng() * .12 : .2 + rng() * .35);
-      pieces.push({ x: prop.x + (rng() - .5) * prop.size, y: prop.y + .3 + rng() * (tree ? 1.2 : prop.h), z: prop.z + (rng() - .5) * prop.size,
+      const leafy = tree && (lying ? i % 3 === 2 : i > 4), size = prop.size * (tree ? .06 + rng() * .12 : .2 + rng() * .35) * (lying ? 1 + prop.r * .35 : 1);
+      const at = !lying ? 0 : i % 3 ? Math.min(1, Math.max(0, hit + (rng() - .5) * 5 / long)) : rng(), x = lying ? prop.ax + ex * at : prop.x, z = lying ? prop.az + ez * at : prop.z;
+      pieces.push({ x: x + (rng() - .5) * prop.size, y: prop.y + .3 + rng() * (tree && !lying ? 1.2 : prop.h), z: z + (rng() - .5) * prop.size,
         vx: prop.vx * (.12 + rng() * .15) + (rng() - .5) * 9, vy: 3 + rng() * 7, vz: prop.vz * (.12 + rng() * .15) + (rng() - .5) * 9,
         rx: rng() * 6, rz: rng() * 6, spin: (rng() - .5) * 12, age: 0, size,
-        tall: tree && !leafy ? 2.4 : tall,
+        tall: tree && (!leafy || lying) ? 2.4 : tall,
         color: synthwave ? i % 3 ? '#1c0d30' : i % 2 ? '#28e2ff' : '#ff2bd6' : leafy ? leaves : color });
     }
   }

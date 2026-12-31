@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/libs/meshopt_decoder.module.js';
-import { assembleSakura, SAKURA_URL } from './sakura-model.mjs?v=forest-1';
-import { PROP_TYPES, farModelName, farShape } from './prop-types.mjs?v=forest-1';
+import { assembleSakura, SAKURA_URL } from './sakura-model.mjs?v=logs-1';
+import { PROP_TYPES, farModelName, farShape } from './prop-types.mjs?v=logs-1';
 import { FIELD_TAG, fieldPropPath } from './field-props.mjs?v=field-1';
 
 export { fieldPropPath };
@@ -128,7 +128,9 @@ function bakeShade(parts, kind) {
 // height, wood first, as the authored sections used to. Every triangle lands
 // in exactly one section, unchanged.
 const SECTIONS = 6;
-function treeSections(geometry) {
+// The separate pieces a mesh is made of, as the vertices of each: how low and
+// high it is, and its colours added up.
+function loosePieces(geometry) {
   const position = geometry.getAttribute('position'), color = geometry.getAttribute('color'), count = position.count;
   const parent = Int32Array.from({ length: count }, (_, i) => i);
   const find = i => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
@@ -144,8 +146,11 @@ function treeSections(geometry) {
     piece.vertices.push(i); piece.low = Math.min(piece.low, position.getY(i)); piece.high = Math.max(piece.high, position.getY(i));
     piece.rgb[0] += color.getX(i); piece.rgb[1] += color.getY(i); piece.rgb[2] += color.getZ(i);
   }
+  return [...pieces.values()];
+}
+function treeSections(geometry) {
   const wood = [], leafy = [];
-  for (const piece of pieces.values()) {
+  for (const piece of loosePieces(geometry)) {
     const [r, g, b] = piece.rgb.map(c => c / piece.vertices.length);
     (r >= g && Math.max(r, g, b) < .3 ? wood : leafy).push(piece);
   }
@@ -177,6 +182,59 @@ function treeSections(geometry) {
   });
 }
 
+// A log in the lengths it breaks into, cut across at each of cuts and, if it
+// is a great one (more than THICK from its middle to its side), split down the
+// middle too. The cut faces
+// are closed, in the colour of the wood inside. Whatever is small enough (a
+// fern, a root, a broken stub) stays whole, on the length its middle is over.
+const THICK = 1.5;
+function logSections(geometry, { cuts, wood }) {
+  const arrays = ['position', 'normal', 'color'].map(name => geometry.getAttribute(name)), inside = new THREE.Color(wood).toArray();
+  const corner = i => arrays.flatMap(a => [a.getX(i), a.getY(i), a.getZ(i)]); // [x y z, normal, colour]
+  // One side of a plane across an axis (side 1: above it), closed if it's solid.
+  function half(faces, axis, at, side, solid) {
+    const kept = [], edge = new Map();
+    for (const face of faces) {
+      const out = [];
+      face.forEach((a, i) => {
+        const b = face[(i + 1) % face.length], da = (a[axis] - at) * side, db = (b[axis] - at) * side;
+        if (da >= 0) out.push(a);
+        if (da >= 0 === db >= 0) return;
+        const t = da / (da - db), v = a.map((value, k) => value + (b[k] - value) * t); v[axis] = at;
+        out.push(v); edge.set(v.slice(0, 3).map(value => Math.round(value * 1e4)).join(), v);
+      });
+      if (out.length > 2) kept.push(out);
+    }
+    if (!solid || edge.size < 3) return kept;
+    const [u, w] = [0, 1, 2].filter(k => k !== axis), ring = [...edge.values()], middle = [0, 0, 0], normal = [0, 0, 0];
+    for (const v of ring) for (let k = 0; k < 3; k++) middle[k] += v[k] / ring.length;
+    normal[axis] = -side; ring.sort((a, b) => Math.atan2(a[w] - middle[w], a[u] - middle[u]) - Math.atan2(b[w] - middle[w], b[u] - middle[u]));
+    const flat = v => [...v.slice(0, 3), ...normal, ...inside], turned = (axis === 1 ? -1 : 1) * normal[axis] < 0;
+    ring.forEach((v, i) => { const next = ring[(i + 1) % ring.length]; kept.push([flat(middle), ...(turned ? [next, v] : [v, next]).map(flat)]); });
+    return kept;
+  }
+  const bounds = [-Infinity, ...cuts, Infinity], sections = cuts.concat(0).map(() => [[], []]), pieces = loosePieces(geometry).sort((a, b) => b.vertices.length - a.vertices.length);
+  const split = Math.max(...pieces[0].vertices.map(i => arrays[0].getX(i))) > THICK;
+  pieces.forEach(({ vertices }, order) => {
+    const faces = []; let low = Infinity, high = -Infinity, left = Infinity, right = -Infinity;
+    for (let i = 0; i < vertices.length; i += 3) faces.push([corner(vertices[i]), corner(vertices[i + 1]), corner(vertices[i + 2])]);
+    for (const [x, , z] of faces.flat()) { low = Math.min(low, z); high = Math.max(high, z); left = Math.min(left, x); right = Math.max(right, x); }
+    const trunk = order === 0, mid = (low + high) / 2;
+    if (!trunk && high - low < (cuts.at(-1) - cuts[0]) / 2) { sections[bounds.findLastIndex(at => at <= mid)][split && left + right > 0 ? 1 : 0].push(...faces); return; }
+    for (let k = 0; k < sections.length; k++) {
+      let length = faces;
+      if (k > 0) length = half(length, 2, bounds[k], 1, trunk);
+      if (k < cuts.length) length = half(length, 2, bounds[k + 1], -1, trunk);
+      if (split) for (const side of [0, 1]) sections[k][side].push(...half(length, 0, 0, side ? 1 : -1, trunk)); else sections[k][0].push(...length);
+    }
+  });
+  return sections.flat().filter(faces => faces.length).map(faces => {
+    const corners = faces.flatMap(face => face.slice(2).flatMap((c, i) => [face[0], face[i + 1], c])), part = new THREE.BufferGeometry();
+    ['position', 'normal', 'color'].forEach((name, k) => part.setAttribute(name, new THREE.Float32BufferAttribute(corners.flatMap(c => c.slice(k * 3, k * 3 + 3)), 3)));
+    return part;
+  });
+}
+
 // The same light and dark in another color, which is what its average becomes.
 function recolour(parts, to) {
   const bright = c => i => (c.getX(i) + c.getY(i) + c.getZ(i)) / 3;
@@ -186,9 +244,10 @@ function recolour(parts, to) {
 }
 
 // One Blender asset from its root (at its ground contact): its meshes merged
-// into one geometry, and for a tree, each mesh as a breakable section. With
+// into one geometry, and for a tree, each mesh as a breakable section (a log
+// is cut into its own: cut, its entry in prop-types.mjs). With
 // shade, the everyday models get their baked shading (bakeShade) and a far colour.
-function assembleRoot(scene, name, kind, shade = false) {
+function assembleRoot(scene, name, kind, shade = false, cut = null) {
   const { of = name, color } = recoloured[name] ?? {}, root = scene.getObjectByName(of);
   if (!root) throw new Error(`Scenery asset is missing ${name}`);
   const inverse = root.matrixWorld.clone().invert();
@@ -216,7 +275,8 @@ function assembleRoot(scene, name, kind, shade = false) {
   const geometry = mergeParts(parts);
   // Which of its points are leaves, for synthwave's copies (addNeonForest).
   const leafy = Uint8Array.from(parts.flatMap(part => Array(part.getAttribute('position').count).fill(part.userData.part === 'Foliage' ? 1 : 0)));
-  const fragments = kind === 'tree' ? parts.map(part => {
+  const sections = kind === 'tree' ? parts : cut ? logSections(geometry, cut) : null;
+  const fragments = sections?.map(part => {
     const geometry = mergeParts([part]); geometry.computeBoundingBox();
     const center = geometry.boundingBox.getCenter(new THREE.Vector3());
     const half = geometry.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(.5);
@@ -224,9 +284,9 @@ function assembleRoot(scene, name, kind, shade = false) {
     if (center.y - half.y < 0) half.y = Math.max(0, center.y);
     geometry.translate(-center.x, -center.y, -center.z);
     return { geometry, center, half };
-  }) : null;
+  }) ?? null;
   for (const part of parts) part.dispose();
-  return { geometry, fragments, sections: parts.length, farColor, twoSided, leafy };
+  return { geometry, fragments, sections: fragments?.length ?? 0, farColor, twoSided, leafy };
 }
 const disposeScene = scene => scene.traverse(node => {
   if (!node.isMesh) return;
@@ -249,9 +309,9 @@ export function assembleNatureLibrary(scene, treeOverrides = new Map()) {
         stats.push({ name: replacement.name, kind, triangles: replacement.triangles, fragments: replacement.treeSource.fragments.length });
         return replacement;
       }
-      const { geometry, fragments, sections, farColor, twoSided, leafy } = assembleRoot(scene, name, kind, true);
-      if (fragments) treeSources.push({ fragments, color: '#ffffff', vertexColors: true, variant });
-      stats.push({ name, kind, triangles: geometry.attributes.position.count / 3, fragments: fragments ? sections : 0 });
+      const { geometry, fragments, sections, farColor, twoSided, leafy } = assembleRoot(scene, name, kind, true, kind === 'log' ? { ...PROP_TYPES.log, ...PROP_TYPES.log.models[variant] } : null);
+      if (fragments) treeSources.push({ fragments, color: '#ffffff', vertexColors: true, type: kind, variant });
+      stats.push({ name, kind, triangles: geometry.attributes.position.count / 3, fragments: sections });
       const far = farShape(kind, variant) === 'own' ? assembleRoot(scene, farModelName(name), kind, true) : null;
       return { name, geometry, material: twoSided && kind !== 'tree' ? leafMaterial : material, farColor, leafy, ...(far && { standin: far.geometry, farLeafy: far.leafy }) };
     });
@@ -410,8 +470,8 @@ export function addNeonForest(library) {
     const to = library.variants[kind].push(copy) - 1;
     (swaps[kind] ??= {})[variant] = to;
     library.stats.push({ name: copy.name, kind, triangles: copy.geometry.attributes.position.count / 3, fragments: 0 });
-    const source = library.treeSources.find(({ variant: of }) => kind === 'tree' && of === variant);
-    if (source) library.treeSources.push({ fragments: source.fragments.map(part => ({ ...part, geometry: neon(part.geometry, null, pair) })), vertexColors: true, variant: to, material: breaking });
+    const source = library.treeSources.find(({ type = 'tree', variant: of }) => kind === type && of === variant);
+    if (source) library.treeSources.push({ fragments: source.fragments.map(part => ({ ...part, geometry: neon(part.geometry, null, pair) })), vertexColors: true, type: kind, variant: to, material: breaking });
   }
   const variantFor = library.variantFor;
   library.variantFor = (prop, synthwave = false) => synthwave && swaps[prop.type]?.[prop.variant] || variantFor(prop, synthwave);

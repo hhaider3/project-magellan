@@ -11,8 +11,8 @@
 // changing to a cheaper shape, ending) is done by the vertex shader before the
 // gathering leaves a plant out or swaps its shape.
 import * as THREE from 'three';
-import { CHUNK, smoothstep } from './world.mjs?v=forest-1';
-import { STRIDE, PATCHES, PATCH } from './undergrowth-data.mjs?v=forest-1';
+import { CHUNK, smoothstep } from './world.mjs?v=logs-1';
+import { STRIDE, PATCHES, PATCH } from './undergrowth-data.mjs?v=logs-1';
 import { KINDS, buildShape } from './undergrowth-models.mjs?v=forest-1';
 
 // How far the car goes before the plants are gathered again (m), and how far

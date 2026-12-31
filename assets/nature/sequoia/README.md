@@ -20,6 +20,7 @@ Original Blender models for the giant sequoia groves: two colossal sequoias and 
 - **Trunks.** The great sequoias' bark is plates between deep furrows below about 10 to 17 m, single ridges above that, and plain higher still, so most of the detail is where a car passes. The giant has a fire scar on +Z; the ancient's hollow goes right through, from +Z to -Z, and a car drives through it: about 4 m wide up to 2 m high, narrowing to a point near 7 m (`HOLLOW` in `logs.mjs` is what the game leaves open).
 - **Below the ground.** Trees and logs go on under y = 0 for slopes: 3.5 m for the great sequoias, 1.2 m for the other trees, and about 1 m for the logs and the stump.
 - **The Tunnel Log.** It lies along Z, and the road goes through along X. The opening is 11 m wide (z -5.5 to 5.5) under a flat roof at 5.4 m, with at least 2.7 m of log above. Nothing of either version is inside it.
+- **Breaking.** The two logs are cut into the lengths they break into as the rainforest's is (see its README), and split down the middle too. The tunnel log's middle cuts (z ±5.4) fall just inside the opening, so move them with it.
 - **Far versions.** The same origin, height and outline as the full models. Their leaves are lumps fitted around the full crown, and their colours are its averages, corrected until renders of the two matched (`TUNE` in the script).
 - **Faces.** All single-sided, with no gap that shows an inside, but for the manzanita's leaves, which are single sheets in a double-sided material.
 

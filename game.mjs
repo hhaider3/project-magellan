@@ -1,39 +1,39 @@
 import { createCycleTrail, createWaterSpray } from './cycle-trail.mjs?v=realism-1';
 import { skimWorld, CYCLE_MAX_LEAN } from './cycle-motion.mjs?v=review-1';
-import { createTerrain } from './terrain.mjs?v=forest-1';
+import { createTerrain } from './terrain.mjs?v=logs-1';
 import { createWater } from './water.mjs?v=dive-1';
 import { beachStart, offshore, reefStart } from './oceans.mjs?v=ocean-1';
 import { BELOW_GLSL, CAUSTICS_GLSL, cameraHaze, cameraImmersion, createDepths, createDiveParticles, underwaterLight, waterBelow } from './underwater.mjs?v=dive-1';
 import { createReef } from './reef.mjs?v=forest-1';
-import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=forest-1';
+import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=logs-1';
 import { forgetReflections, loadVehicleModel, poseRoadsterWing, VEHICLE_NAMES } from './vehicle-model.mjs?v=dive-1';
 import { createShowroom } from './garage.mjs?v=dive-1';
 import { vehicleOrder, vehicleForTheme, VEHICLE_SPECS, PREVIEWS } from './vehicle-specs.mjs?v=dive-1';
 import { createProfiler } from './profiling.mjs?v=timing-1';
-import { createDebris } from './debris.mjs?v=forest-1';
+import { createDebris } from './debris.mjs?v=logs-1';
 import { createDust } from './dust.mjs?v=review-1';
 import { createThrusterPlumes, createVapour } from './thrusters.mjs?v=roadster-1';
 import { ROADSTER, hoverWorld } from './roadster-motion.mjs?v=regions-1';
 import { createVehiclePresentation } from './vehicle-presentation.mjs?v=dive-1';
 import { followTarget, followValue } from './camera-motion.mjs?v=review-1';
-import { createTreeBreakage } from './tree-breakage.mjs?v=realism-1';
-import { loadNatureLibrary, palmMaterial } from './nature-models.mjs?v=forest-1';
-import { keepCoverage } from './sakura-model.mjs?v=forest-1';
+import { createTreeBreakage } from './tree-breakage.mjs?v=logs-1';
+import { loadNatureLibrary, palmMaterial } from './nature-models.mjs?v=logs-1';
+import { keepCoverage } from './sakura-model.mjs?v=logs-1';
 import { createBreakAudio } from './break-audio.mjs?v=review-1';
 import { createVehicleAudio } from './vehicle-audio.mjs?v=dive-1';
 import { createMusic, volumeGain } from './music.mjs?v=review-1';
 import { installSunShadowFade, separateVehicleShadow } from './shadow-fade.mjs?v=headroom-1';
-import { createGrass } from './grass.mjs?v=forest-1';
-import { createUndergrowth } from './undergrowth.mjs?v=forest-1';
+import { createGrass } from './grass.mjs?v=logs-1';
+import { createUndergrowth } from './undergrowth.mjs?v=logs-1';
 import { createPerfMeter, createGpuTimer } from './perf-meter.mjs?v=forest-1';
 import { QUALITY_PRESETS, qualityLevels, presetLevel, autoStartLevel, createAutoQuality } from './quality.mjs?v=forest-1';
 import { controlAxis, steerAxis } from './controls.mjs?v=slider-1';
 import { canDive, DIVE_MIN_DEPTH, toggleSubmarine } from './amphibious-motion.mjs?v=dive-1';
 import { readTilt, tiltAxes } from './tilt.mjs?v=tilt-1';
-import { toggleFlight, flightAxes, TAKEOFF_SPEED, STALL_SPEED } from './flight-motion.mjs?v=forest-1';
-import { toggleCycleFlight, CYCLE_LAUNCH_SPEED, CYCLE_STALL_SPEED } from './cycle-flight.mjs?v=forest-1';
-import { createClouds } from './clouds.mjs?v=forest-1';
-import { weatherAt, regionWeights } from './weather.mjs?v=forest-1';
+import { toggleFlight, flightAxes, TAKEOFF_SPEED, STALL_SPEED } from './flight-motion.mjs?v=logs-1';
+import { toggleCycleFlight, CYCLE_LAUNCH_SPEED, CYCLE_STALL_SPEED } from './cycle-flight.mjs?v=logs-1';
+import { createClouds } from './clouds.mjs?v=logs-1';
+import { weatherAt, regionWeights } from './weather.mjs?v=logs-1';
 import { createSky, installAerialHaze } from './sky.mjs?v=ocean-1';
 import { SYNTHWAVE, GRID_CELL, GRID_LINE, SYNTH_GRID_GLSL, synthwaveLight } from './synthwave.mjs?v=synth-1';
 import { daylight, advanceClock, clockLabel, startHour } from './daylight.mjs?v=realism-1';
@@ -41,17 +41,17 @@ import { createWeatherEffects, toneMappedHorizon } from './weather-effects.mjs?v
 import { createLightning, createThunder } from './storm.mjs?v=review-1';
 import { createPetals, TREES as PETAL_TREES } from './petals.mjs?v=review-1';
 import * as THREE from 'three';
-import { PROP_TYPES, FAR_TYPES, FAR_SHAPES, SWAP_LOW, farShape, swapOf } from './prop-types.mjs?v=forest-1';
-import { CHUNK, GRID, ROAD_HALF, FIXED_DT, FEATURE_SPACING, featurePoint, clamp, mix, smoothstep, hash, createWorld, createVehicle, stepVehicle, recoverVehicle, groundAt, VARIANT, SAKURA_HEIGHT } from './world.mjs?v=forest-1';
-import { REGIONS, presence, regionHere, regionCalled, mapColour as regionMapColour } from './regions.mjs?v=forest-1';
+import { PROP_TYPES, FAR_TYPES, FAR_SHAPES, SWAP_LOW, farShape, swapOf } from './prop-types.mjs?v=logs-1';
+import { CHUNK, GRID, ROAD_HALF, FIXED_DT, FEATURE_SPACING, featurePoint, clamp, mix, smoothstep, hash, createWorld, createVehicle, stepVehicle, recoverVehicle, groundAt, VARIANT, SAKURA_HEIGHT } from './world.mjs?v=logs-1';
+import { REGIONS, presence, regionHere, regionCalled, mapColour as regionMapColour } from './regions.mjs?v=logs-1';
 import { ROAD_MAP } from './roads.mjs?v=forest-1';
 import { TOWERS } from './arches.mjs?v=canyons-1';
-import { HOLLOW, TUNNEL } from './logs.mjs?v=forest-1';
+import { HOLLOW, TUNNEL } from './logs.mjs?v=logs-1';
 import { createRise, PACE_SECONDS, RISE_SECONDS } from './rise.mjs?v=chart-1';
-import { across, createChart, down, drawCar, drawSite, strokeRoads } from './chart.mjs?v=forest-1';
-import { createMapView } from './map-view.mjs?v=forest-1';
+import { across, createChart, down, drawCar, drawSite, strokeRoads } from './chart.mjs?v=logs-1';
+import { createMapView } from './map-view.mjs?v=logs-1';
 import { STRATA_GLSL, TEXELS, strataTexels } from './strata.mjs?v=canyons-1';
-import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=forest-1';
+import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=logs-1';
 import { createMotionBlur } from './motion-blur.mjs?v=blur-5';
 import { BAYER, createSixteenBit, pixelGrid } from './sixteen-bit.mjs?v=16bit-1';
 
@@ -1242,7 +1242,7 @@ function processBreakage() {
     const standin = farTiles.get(`${Math.floor(prop.x / FAR_SIZE)},${Math.floor(prop.z / FAR_SIZE)}`)?.userData.impostors?.ids.get(prop.id);
     if (standin) { standin.mesh.getMatrixAt(standin.index, matrix); matrix.scale(scaleVec.set(0, 0, 0)); standin.mesh.setMatrixAt(standin.index, matrix); standin.mesh.instanceMatrix.needsUpdate = true; }
     debris.burst(prop, synthwave.on);
-    if (prop.type === 'tree') treeBreakage.burst({ ...prop, variant: variantOf(prop), tint: propTint(Math.fround(swapDistance(prop)), new THREE.Color(1, 1, 1)) });
+    if (prop.type === 'tree' || prop.type === 'log') treeBreakage.burst({ ...prop, variant: variantOf(prop), tint: propTint(Math.fround(swapDistance(prop)), new THREE.Color(1, 1, 1)) });
     if (prop.type === 'tree' && prop.variant === VARIANT.tree.sakura) {
       petals.setTrees(blossomNearby()); petalCheck = .5;
     }
@@ -2004,7 +2004,7 @@ function beginWorldLoad(continueDriving = false) {
   for (const tile of ultraTiles.values()) disposeTile(tile); ultraTiles.clear();
   terrain = createTerrain(world); syncChart();
   waterSystem.clear(); reef?.clear(); distantAt = { x: Infinity, z: Infinity }; distantReady = false;
-  workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=forest-1', import.meta.url), { type: 'module' }));
+  workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=logs-1', import.meta.url), { type: 'module' }));
   const failed = message => { streamError = message; running = false; $('loadError').hidden = false; $('startBtn').firstElementChild.textContent = 'Unable to prepare the world'; };
   const received = ({ data }) => {
     if (data.generation !== generation) return;
@@ -3166,6 +3166,7 @@ function headroom(at, pose) {
   let most = 12;
   const cx = Math.floor(at.x / CHUNK), cz = Math.floor(at.z / CHUNK);
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of chunks.get(`${cx + i},${cz + j}`)?.passages ?? []) {
+    if (world.brokenProps.has(p.id)) continue;
     // The way goes across a log, and along a hollow trunk's own z.
     const s = Math.sin(p.turn), c = Math.cos(p.turn), dx = at.x - p.x, dz = at.z - p.z, own = Math.abs(dx * s + dz * c), other = Math.abs(dx * c - dz * s);
     const [across, along, half, deep, height] = p.type === 'log' ? [own, other, TUNNEL.half, TUNNEL.thick, 3.7] : [other, own, HOLLOW.half * p.size, HOLLOW.end * p.size, 3];
