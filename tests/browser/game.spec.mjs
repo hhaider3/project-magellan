@@ -58,9 +58,9 @@ test('worker loading, actual WebGL rendering, and stationary scenery stay stable
   expect(state.natureAsset.assets.map(({ name }) => name).sort()).toEqual([...everyday, ...neon].sort());
   expect(state.natureAsset.instances.tree).toBeGreaterThan(10); expect(state.natureAsset.instances.rock).toBeGreaterThan(0);
   expect(state.metrics.workerBuild.count).toBeGreaterThanOrEqual(162);
-  // The car: loaded, and its stowed boat and plane parts hidden, so driving keeps its draw budget.
+  // The car, including 32 submarine meshes. Stowed parts stay hidden so driving keeps its draw budget.
   expect(state.carAsset.ready).toBe(true); expect(state.carAsset.error).toBeNull();
-  expect(state.carAsset.triangles).toBeLessThan(90000); expect(state.carMeshes).toBeLessThanOrEqual(110);
+  expect(state.carAsset.triangles).toBeLessThan(75000); expect(state.carMeshes).toBeLessThanOrEqual(110 + 32);
   expect(state.carDraws).toBeLessThanOrEqual(72);
   await page.getByRole('button', { name: 'Start exploring', exact: true }).click();
   // The menu camera is already settled. Wait for gameplay to render before

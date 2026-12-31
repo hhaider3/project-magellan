@@ -74,6 +74,23 @@ test('dry driving avoids updating unused wake buffers', () => {
   water.clear();
 });
 
+test('the wake fades while Atlas is submerged and resumes at the waterline', () => {
+  const water = createWater(new Scene()), world = { waterAt: () => ({ level: 0 }) };
+  const pose = { x: 0, z: 0, y: -.52, heading: 0, speed: 8, transform: 1, time: 0 };
+  water.update(world, pose, .1);
+  assert.ok(water.wakeCount > 0);
+  pose.y = -6.5;
+  for (let i = 0; i < 180; i++) {
+    pose.time += 1 / 60; pose.z += pose.speed / 60;
+    water.update(world, pose, 1 / 60);
+  }
+  assert.equal(water.wakeCount, 0);
+  pose.y = -.52;
+  water.update(world, pose, .1);
+  assert.ok(water.wakeCount > 0);
+  water.clear();
+});
+
 test('coarse coverage masks detect arrivals, removals and negative tiles with just 16 lookups', () => {
   for (const tx of [-2, -1, 0, 3]) for (const tz of [-1, 0, 2]) {
     for (const mask of [0, 1, 0x8000, 0xa55a, 0xffff]) {

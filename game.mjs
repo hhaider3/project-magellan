@@ -1,35 +1,39 @@
 import { createCycleTrail, createWaterSpray } from './cycle-trail.mjs?v=realism-1';
 import { skimWorld, CYCLE_MAX_LEAN } from './cycle-motion.mjs?v=review-1';
-import { createTerrain } from './terrain.mjs?v=canyons-1';
-import { createWater } from './water.mjs?v=canyons-1';
-import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=canyons-1';
-import { forgetReflections, loadVehicleModel, poseRoadsterWing, VEHICLE_NAMES } from './vehicle-model.mjs?v=smooth-1';
-import { createShowroom } from './garage.mjs?v=smooth-1';
-import { vehicleOrder, vehicleForTheme, VEHICLE_SPECS, PREVIEWS } from './vehicle-specs.mjs?v=flight-2';
+import { createTerrain } from './terrain.mjs?v=ocean-1';
+import { createWater } from './water.mjs?v=dive-1';
+import { beachStart, offshore, reefStart } from './oceans.mjs?v=ocean-1';
+import { BELOW_GLSL, CAUSTICS_GLSL, cameraHaze, cameraImmersion, createDepths, createDiveParticles, underwaterLight, waterBelow } from './underwater.mjs?v=dive-1';
+import { createReef } from './reef.mjs?v=ocean-1';
+import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=ocean-1';
+import { forgetReflections, loadVehicleModel, poseRoadsterWing, VEHICLE_NAMES } from './vehicle-model.mjs?v=dive-1';
+import { createShowroom } from './garage.mjs?v=dive-1';
+import { vehicleOrder, vehicleForTheme, VEHICLE_SPECS, PREVIEWS } from './vehicle-specs.mjs?v=dive-1';
 import { createProfiler } from './profiling.mjs?v=timing-1';
-import { createDebris } from './debris.mjs?v=canyons-1';
+import { createDebris } from './debris.mjs?v=ocean-1';
 import { createDust } from './dust.mjs?v=review-1';
 import { createThrusterPlumes, createVapour } from './thrusters.mjs?v=roadster-1';
 import { ROADSTER, hoverWorld } from './roadster-motion.mjs?v=regions-1';
-import { createVehiclePresentation } from './vehicle-presentation.mjs?v=flight-2';
+import { createVehiclePresentation } from './vehicle-presentation.mjs?v=dive-1';
 import { followTarget, followValue } from './camera-motion.mjs?v=review-1';
 import { createTreeBreakage } from './tree-breakage.mjs?v=realism-1';
-import { loadNatureLibrary, palmMaterial } from './nature-models.mjs?v=canyons-1';
-import { keepCoverage } from './sakura-model.mjs?v=canyons-1';
+import { loadNatureLibrary, palmMaterial } from './nature-models.mjs?v=ocean-1';
+import { keepCoverage } from './sakura-model.mjs?v=ocean-1';
 import { createBreakAudio } from './break-audio.mjs?v=review-1';
-import { createVehicleAudio } from './vehicle-audio.mjs?v=review-1';
+import { createVehicleAudio } from './vehicle-audio.mjs?v=dive-1';
 import { createMusic, volumeGain } from './music.mjs?v=review-1';
 import { installSunShadowFade, separateVehicleShadow } from './shadow-fade.mjs?v=headroom-1';
-import { createGrass } from './grass.mjs?v=canyons-1';
+import { createGrass } from './grass.mjs?v=ocean-1';
 import { createPerfMeter, createGpuTimer } from './perf-meter.mjs?v=perf-2';
 import { QUALITY_PRESETS, qualityLevels, presetLevel, autoStartLevel, createAutoQuality } from './quality.mjs?v=blur-1';
 import { controlAxis, steerAxis } from './controls.mjs?v=slider-1';
+import { canDive, DIVE_MIN_DEPTH, toggleSubmarine } from './amphibious-motion.mjs?v=dive-1';
 import { readTilt, tiltAxes } from './tilt.mjs?v=tilt-1';
-import { toggleFlight, flightAxes, TAKEOFF_SPEED, STALL_SPEED } from './flight-motion.mjs?v=canyons-1';
-import { toggleCycleFlight, CYCLE_LAUNCH_SPEED, CYCLE_STALL_SPEED } from './cycle-flight.mjs?v=canyons-1';
-import { createClouds } from './clouds.mjs?v=canyons-1';
-import { weatherAt, regionWeights } from './weather.mjs?v=canyons-1';
-import { createSky, installAerialHaze } from './sky.mjs?v=review-1';
+import { toggleFlight, flightAxes, TAKEOFF_SPEED, STALL_SPEED } from './flight-motion.mjs?v=ocean-1';
+import { toggleCycleFlight, CYCLE_LAUNCH_SPEED, CYCLE_STALL_SPEED } from './cycle-flight.mjs?v=ocean-1';
+import { createClouds } from './clouds.mjs?v=ocean-1';
+import { weatherAt, regionWeights } from './weather.mjs?v=ocean-1';
+import { createSky, installAerialHaze } from './sky.mjs?v=ocean-1';
 import { SYNTHWAVE, GRID_CELL, GRID_LINE, SYNTH_GRID_GLSL, synthwaveLight } from './synthwave.mjs?v=synth-1';
 import { daylight, advanceClock, clockLabel, startHour } from './daylight.mjs?v=realism-1';
 import { createWeatherEffects, toneMappedHorizon } from './weather-effects.mjs?v=smooth-1';
@@ -37,15 +41,15 @@ import { createLightning, createThunder } from './storm.mjs?v=review-1';
 import { createPetals, TREES as PETAL_TREES } from './petals.mjs?v=review-1';
 import * as THREE from 'three';
 import { PROP_TYPES, FAR_TYPES, FAR_SHAPES, farShape } from './prop-types.mjs?v=canyons-1';
-import { CHUNK, GRID, ROAD_HALF, FIXED_DT, FEATURE_SPACING, featurePoint, clamp, mix, smoothstep, hash, createWorld, createVehicle, stepVehicle, recoverVehicle, groundAt, VARIANT, SAKURA_HEIGHT } from './world.mjs?v=canyons-1';
+import { CHUNK, GRID, ROAD_HALF, FIXED_DT, FEATURE_SPACING, featurePoint, clamp, mix, smoothstep, hash, createWorld, createVehicle, stepVehicle, recoverVehicle, groundAt, VARIANT, SAKURA_HEIGHT } from './world.mjs?v=dive-1';
 import { REGIONS, presence, regionHere, regionCalled, mapColour as regionMapColour } from './regions.mjs?v=canyons-1';
 import { ROAD_MAP } from './roads.mjs?v=canyons-1';
 import { TOWERS } from './arches.mjs?v=canyons-1';
 import { createRise, PACE_SECONDS, RISE_SECONDS } from './rise.mjs?v=chart-1';
-import { across, createChart, down, drawCar, drawSite, strokeRoads } from './chart.mjs?v=chart-1';
-import { createMapView } from './map-view.mjs?v=chart-1';
+import { across, createChart, down, drawCar, drawSite, strokeRoads } from './chart.mjs?v=ocean-1';
+import { createMapView } from './map-view.mjs?v=ocean-1';
 import { STRATA_GLSL, TEXELS, strataTexels } from './strata.mjs?v=canyons-1';
-import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=canyons-1';
+import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=ocean-1';
 import { createMotionBlur } from './motion-blur.mjs?v=blur-5';
 import { BAYER, createSixteenBit, pixelGrid } from './sixteen-bit.mjs?v=16bit-1';
 
@@ -56,7 +60,7 @@ const phone = coarse && Math.min(screen.width, screen.height) < 600;
 const landscape = matchMedia('(orientation: landscape)');
 const upright = () => phone && !landscape.matches;
 const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const testMode = ['drive', 'ramp', 'twist', 'smash', 'tree-smash', 'sakura-smash', 'browser', 'water', 'boat', 'fly', 'sea', 'lookout'].includes(new URLSearchParams(location.search).get('test'));
+const testMode = ['drive', 'ramp', 'twist', 'smash', 'tree-smash', 'sakura-smash', 'browser', 'water', 'boat', 'fly', 'sea', 'ocean', 'abyss', 'lookout'].includes(new URLSearchParams(location.search).get('test'));
 const profiler = createProfiler(testMode);
 const bootStarted = performance.now();
 if (coarse) document.body.classList.add('touch');
@@ -99,6 +103,13 @@ if (new URLSearchParams(location.search).get('test') === 'fly') {
   Object.assign(vehicle, { flightMode: true, flight: 1, flying: true, airspeed: 50, climb: 0, grounded: false, vz: 50, speed: 50 });
   vehicle.y += 120;
 }
+// Afloat over a coral reef, just off the first ocean's coast, or (abyss) out
+// past the drop-off, over deep water.
+if (['ocean', 'abyss'].includes(new URLSearchParams(location.search).get('test'))) {
+  const at = reefStart(world, world.starterOcean), deep = new URLSearchParams(location.search).get('test') === 'abyss';
+  for (let out = 0; deep && out < 2000 && world.oceanDepth(world.starterOcean, at.x, at.z) < 110; out += 10) { at.x += Math.sin(at.heading) * 10; at.z += Math.cos(at.heading) * 10; }
+  vehicle = createVehicle(world, at.x, at.z, at.heading, vehicleKind);
+}
 // Preview the starter inland sea from the air, approaching its coast.
 if (new URLSearchParams(location.search).get('test') === 'sea') {
   const sea = world.starterSea, heading = Math.atan2(sea.x, sea.z), back = Math.max(sea.rx, sea.rz) * 1.3 + 500;
@@ -129,6 +140,8 @@ if (sakuraImpactTarget) {
 const regionParam = new URLSearchParams(location.search).get('region');
 let startNote = regionParam ? startInRegion(regionParam) : ''; // why it couldn't, told as the drive starts
 function startInRegion(word) {
+  // (?region=ocean: on the first ocean's beach. Every world has one.)
+  if (/^oceans?$/i.test(word)) { const at = beachStart(world, world.starterOcean); vehicle = createVehicle(world, at.x, at.z, at.heading, vehicleKind); return ''; }
   const region = regionCalled(word), worlds = seedFromUrl > 0 ? 1 : 4;
   if (!region) return `No region called “${word}” · try ${REGIONS.map(({ id }) => id).join(', ')}`;
   if (startSynth && region.slip) return 'No snow in synth mode · starting in the usual place';
@@ -237,6 +250,9 @@ const fogUniforms = { uFogNear: { value: 350 }, uFogFar: { value: 1450 } }, stre
 // The water reflects the same sky and sun the scene is lit by (see the sky
 // dome and sun below; the sun keeps a fixed offset from the car).
 const waterSystem = createWater(scene, fogUniforms, streamCenterUniform, { sunDirection: new THREE.Vector3(-65, 100, 45), sunColor: '#fff0d2', skyTop: '#729eaf', skyBottom: '#b9cdd0' });
+// How much direct sunlight reaches the water, 0 to 1 (its caustics and shafts).
+const uSunlit = { value: 1 };
+let diveParticles, depths, reef;
 waterSystem.setDetail(qualityLevel > 0);
 const distantWater = scene.getObjectByName('Distant water');
 const skyColor = new THREE.Color('#b9cdd0');
@@ -342,7 +358,7 @@ function snapToTexels(target, span, size) {
 }
 // The sky dome follows the time of day (see sky.mjs and daylight.mjs) and
 // travels with the camera, so the horizon never runs out.
-const sky = createSky(scene);
+const sky = createSky(scene, waterSystem.causticUniforms);
 // Time of day, in hours. Each world starts at its own seeded time of day or
 // night (test modes at mid-morning, so their checks run in daylight);
 // ?time=18.5 starts at 18:30.
@@ -464,7 +480,7 @@ const headlightGlsl = `uniform vec4 uHeadlight; uniform vec3 uHeadlightDir;
   // How brightly the headlights shine back off a reflective surface here
   // (road paint, reflectors): inside their beam, fading with distance.
   float headlightGlow(vec3 world){vec3 to=world-uHeadlight.xyz;float dist=max(length(to),.001);return uHeadlight.w*smoothstep(.82,.97,dot(to/dist,uHeadlightDir))/(1.0+dist*dist/1600.0);}`;
-function updateWeather(dt) {
+function updateWeather(dt, immersion) {
   const step = running ? dt : 0;
   weather.clock += step;
   if ((weather.check -= step) <= 0 || !started) {
@@ -495,12 +511,12 @@ function updateWeather(dt) {
   // Heavy rain brings thunderstorms (snow never does): a strike's thunder
   // follows it by its distance at the speed of sound.
   const storm = smoothstep(.72, .92, weather.rain) * (1 - smoothstep(.1, .4, weather.snow));
-  const struck = lightning.update(step, storm, camera, (x, z) => world.surface(x, z), renderer.domElement.height), flash = lightning.flash;
+  const struck = lightning.update(step, storm, camera, world.top, renderer.domElement.height), flash = lightning.flash;
   if (struck && audio && !muted) audio.thunder.play(struck, panAt(struck.x, struck.z));
   // How thick the blowing sand or snow is around the camera: a storm hugs the
   // ground, so it thins out a few hundred metres up and you can fly out over
   // the top of it. Either one is the haze; its colour is theirs in proportion.
-  const above = camera.position.y - world.surface(camera.position.x, camera.position.z), aloft = 1 - smoothstep(140, 420, above);
+  const above = camera.position.y - world.top(camera.position.x, camera.position.z), aloft = 1 - smoothstep(140, 420, above);
   const sand = smoothstep(0, .5, weather.sand) * aloft, whiteout = smoothstep(0, .5, weather.blizzard) * aloft;
   const haze = weather.haze = Math.max(sand, whiteout), snowDrift = sand + whiteout > 0 ? whiteout / (sand + whiteout) : 0;
   // Sky, clouds and fog: blend toward an overcast mixed from rain's and
@@ -587,8 +603,8 @@ function updateWeather(dt) {
   world.wind.turbulence = synthwave.on ? 0 : Math.max(rain * .7, snow * .5, weather.sand, weather.blizzard);
   // The sandstorm's streaks and billows carry spindrift in a snowstorm.
   weatherFx.setSandColor(driftColor.copy(SAND_GRAIN).lerp(SNOW_DRIFT, snowDrift));
-  const below = rise ? 1 - rise.shot.clear : 1; // (over a lookout the camera climbs out of it)
-  weatherFx.update({ rainAmount: rain * below, snowAmount: snow * below, sandAmount: smoothstep(0, .85, Math.max(weather.sand, weather.blizzard)) * aloft, cameraVelocity: weather.cameraVelocity, gust: weather.gust, pixels: renderer.domElement.height, fov: camera.fov }, step);
+  const below = (rise ? 1 - rise.shot.clear : 1) * (1 - immersion);
+  weatherFx.update({ rainAmount: rain * below, snowAmount: snow * below, sandAmount: smoothstep(0, .85, Math.max(weather.sand, weather.blizzard)) * aloft * (1 - immersion), cameraVelocity: weather.cameraVelocity, gust: weather.gust, pixels: renderer.domElement.height, fov: camera.fov }, step);
   if ((petalCheck -= step) <= 0 || !started) { petalCheck = .5; petals.setTrees(blossomNearby()); }
   petals.update({ pixels: renderer.domElement.height, fov: camera.fov }, step);
   return cover;
@@ -692,7 +708,7 @@ float ultraBlend(){return smoothstep(${ULTRA_BLEND_START.toFixed(1)},${ULTRA_BLE
 const GRAIN_GLSL = `float grain(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
   float smoothGrain(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(grain(i),grain(i+vec2(1,0)),f.x),mix(grain(i+vec2(0,1)),grain(i+vec2(1,1)),f.x),f.y);}`;
 function compileTerrain(shader) {
-  Object.assign(shader.uniforms, streamUniforms, waterSystem.causticUniforms, roadLook, synthLook, strataLook);
+  Object.assign(shader.uniforms, streamUniforms, waterSystem.causticUniforms, { uSunlit }, roadLook, synthLook, strataLook);
   shader.vertexShader = lodDeclaration + 'varying vec2 vGroundXZ; varying vec3 vGroundWorld;\n' + shader.vertexShader;
   shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=mix(mix(objectNormal,coarseNormal,terrainBlend()),ultraNormal,ultraBlend());');
   shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvColor=mix(mix(vColor,coarseColor,terrainBlend()),ultraColor,ultraBlend());vMade=mix(mix(makeup,coarseMakeup,terrainBlend()),ultraMakeup,ultraBlend());vBeds=mix(mix(beds.x,beds.y,terrainBlend()),beds.z,ultraBlend());');
@@ -701,12 +717,14 @@ function compileTerrain(shader) {
   // (terrain.mjs). Never judged by colour: pale ground isn't always snow.
   // vBeds: how much its rock lies in coloured beds (strata.mjs).
   shader.fragmentShader = `varying vec2 vGroundXZ; varying vec3 vGroundWorld; varying vec2 vRoadUV; varying vec4 vMade; varying float vBeds;
-    uniform float uTime; uniform vec4 uCausticLake; uniform sampler2D uRoadMap, uRoadInfo; uniform float uWet, uSnowCover, uCalm; uniform vec3 uSkyReflection;
+    uniform float uTime, uSunlit; uniform vec4 uCausticLake; uniform vec2 uDive; uniform float uDapple; uniform sampler2D uRoadMap, uRoadInfo; uniform float uWet, uSnowCover, uCalm; uniform vec3 uSkyReflection;
     uniform float uSynth; uniform vec3 uSw_floor, uSw_road, uSw_gridLow, uSw_gridHigh, uSw_roadEdge, uSw_roadCentre;
     ${headlightGlsl}
     ${SYNTH_GRID_GLSL}
     float terrainRough=1.0, terrainMirror=0.0, terrainBump=0.0;
     ${GRAIN_GLSL}
+    ${CAUSTICS_GLSL}
+    ${BELOW_GLSL}
     // Soft 1D noise up a rock face: its beds, sharper-edged where there are pixels enough to show it.
     float rockBed(float s,float k,float span){float i=floor(s),w=clamp(.12+span*2.0,.12,.5);return mix(grain(vec2(i,k)),grain(vec2(i+1.0,k)),smoothstep(.5-w,.5+w,fract(s)));}
     ${STRATA_GLSL}
@@ -759,7 +777,9 @@ function compileTerrain(shader) {
     diffuseColor.rgb*=1.0-.18*uWet;
     // Fallen snow dusts the ground (thinner on slopes).
     float fallen=0.0;
-    if(uSnowCover>0.0){float level=abs(normalize(cross(dFdx(vGroundWorld),dFdy(vGroundWorld))).y);fallen=uSnowCover*.62*smoothstep(.55,.85,level);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.77,.78),fallen);}
+    // (Fallen snow doesn't settle on the bed of a lake.)
+    bool drowned=uCausticLake.z>0.0&&vGroundWorld.y<uCausticLake.w&&distance(p,uCausticLake.xy)<uCausticLake.z;
+    if(uSnowCover>0.0&&!drowned){float level=abs(normalize(cross(dFdx(vGroundWorld),dFdy(vGroundWorld))).y);fallen=uSnowCover*.62*smoothstep(.55,.85,level);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.77,.78),fallen);}
     // Away from roads (most of the ground) the asphalt work is skipped.
     if(rd<7.6+aa){
       vec3 base=diffuseColor.rgb;
@@ -846,7 +866,7 @@ function compileTerrain(shader) {
     // small-scale texture so no region reads as a smooth 4 m gradient. Every
     // pattern fades to its average where pixels outgrow it, so none can
     // shimmer in the distance.
-    float landSnow=max(smoothstep(.44,.76,vMade.z),uSnowCover*.8);
+    float landSnow=max(smoothstep(.44,.76,vMade.z),drowned?0.0:uSnowCover*.8);
     float landSand=smoothstep(.42,.78,vMade.y)*(1.0-landSnow);
     float landGreen=smoothstep(.28,.92,vMade.x)*(1.0-landSnow);
     float landRock=max(0.0,1.0-landSand-landSnow-landGreen), offRoad=1.0-shoulder;
@@ -903,14 +923,15 @@ function compileTerrain(shader) {
     // Sunlight focused by the waves dances over the bed of the lake nearest
     // the camera (xy centre, z reach, w surface level; reach 0 turns it off).
     float underwater=uCausticLake.w-vGroundWorld.y;
-    if(uCausticLake.z>0.0&&underwater>.02&&distance(p,uCausticLake.xy)<uCausticLake.z){
-      float fade=(1.0-smoothstep(35.0,75.0,distance(cameraPosition,vGroundWorld)))*smoothstep(.02,.35,underwater)*exp(-underwater*.16);
-      if(fade>.0){
-        vec2 q=p*.62; float t=uTime*.9;
-        vec2 a=q+vec2(sin(q.y*1.3+t),cos(q.x*1.1-t*.8))*.9, b=q*1.37+vec2(cos(q.y*.9-t*.7),sin(q.x*1.5+t*.6))*.8;
-        float c=pow(1.0-abs(sin(a.x)*sin(a.y)),7.0)+pow(1.0-abs(sin(b.x+.7)*sin(b.y-.4)),7.0);
-        diffuseColor.rgb*=1.0+c*.42*fade;
+    if(uDapple>0.0&&uCausticLake.z>0.0&&underwater>.02&&distance(p,uCausticLake.xy)<uCausticLake.z){
+      float fade=(1.0-smoothstep(mix(35.0,60.0,uDive.y),mix(75.0,110.0,uDive.y),distance(cameraPosition,vGroundWorld)))*smoothstep(.02,.35,underwater)*exp(-underwater*mix(.16,.045,uDive.y))*uDapple;
+      if(uDive.y>0.0){
+        // Sand under the swell lies in ripples; coral rubble and rock are rough.
+        float ridges=sin(dot(p,vec2(4.0,1.8))+smoothGrain(.36*p)*5.+sin(p.y*.7))*(1.0-smoothstep(.12,.5,foot));
+        terrainBump+=uDive.y*(ridges*.02*landSand+(smoothGrain(p*1.7)*.6+smoothGrain(p*4.3)*.4*fine-.5)*.16*(landRock+landGreen*.4));
+        diffuseColor.rgb*=1.0+uDive.y*(ridges*.05*landSand+(smoothGrain(p*.9)+smoothGrain(p*2.6)-1.0)*.3*(1.0-landSand));
       }
+      if(fade>.0)diffuseColor.rgb*=1.0+causticLight(p+vGroundWorld.y*.35)*mix(.45,.72,uDive.y)*uSunlit*fade;
     }
     }
     // Synthwave: dark glass ruled by a glowing grid, magenta on the low
@@ -922,7 +943,7 @@ function compileTerrain(shader) {
       totalEmissiveRadiance=neon*(grid.x*2.4+grid.y*.15)*(1.0-.9*synthRoad)+uSw_roadEdge*synthEdge*1.1+uSw_roadCentre*synthCentre*1.1;
       terrainRough=mix(1.0,.75,synthRoad); terrainMirror=.25*synthRoad;
     }
-  `);
+  `).replace('#include <fog_fragment>', '#include <fog_fragment>\ngl_FragColor.rgb=seenBelow(gl_FragColor.rgb,vGroundWorld);');
 }
 let terrain = createTerrain(world);
 function geometryFromData(data) {
@@ -1078,7 +1099,7 @@ let lastCX = Infinity, lastCZ = Infinity;
 // drive to keep up with, and the far work is the longer: the first worker
 // helps with it once it has no near chunks left to build.
 let workers = [], generation = 0, jobId = 0, jobs = [], pending = new Map(), completed = [];
-const laneOf = job => job.kind === 'near' ? 0 : 1, LANE_JOBS = 2; // jobs in flight per worker
+const laneOf = job => job.kind === 'near' || job.kind === 'seabed' ? 0 : 1, LANE_JOBS = 2; // jobs in flight per worker
 let loading = true, resumeAfterLoad = false, loadingStarted = bootStarted, streamError = null, roadsReady = false;
 // Distant water is rebuilt in the worker after every 500 m of travel.
 let distantAt = { x: Infinity, z: Infinity }, distantReady = false;
@@ -1694,10 +1715,41 @@ function refreshFarTile(tx, tz) {
 function desired(job) {
   if (job.kind === 'water') return waterSystem.wants(job.lake.id);
   if (job.kind === 'distant-water') return true;
+  if (job.kind === 'seabed') return Boolean(nearWater && reef?.wants(job.cx, job.cz));
   const cx = Math.floor(vehicle.x / CHUNK), cz = Math.floor(vehicle.z / CHUNK);
   if (job.kind === 'ultra') return Math.max(Math.abs(job.cx - Math.floor(vehicle.x / ULTRA_SIZE)), Math.abs(job.cz - Math.floor(vehicle.z / ULTRA_SIZE))) <= ULTRA_VIEW;
   return job.kind === 'near' ? Math.max(Math.abs(job.cx - cx), Math.abs(job.cz - cz)) <= view + 1
     : Math.max(Math.abs(job.cx - Math.floor(vehicle.x / FAR_SIZE)), Math.abs(job.cz - Math.floor(vehicle.z / FAR_SIZE))) <= FAR_VIEW;
+}
+// The lake, sea or ocean whose shore is nearest, once it is close enough for
+// its bed to be loaded (m): well before the bed comes into sight, so it is
+// there already when the car drives in. Not from high up in the air.
+const SEABED_NEAR = 400, SEABED_CEILING = 90;
+let nearWater = null, reefReady = false;
+const belowColor = new THREE.Color();
+function findWater() {
+  const slack = nearWater ? 1.4 : 1;
+  let found = null, least = SEABED_NEAR * slack;
+  for (const lake of world.lakesNear(vehicle.x, vehicle.z, least)) {
+    const away = offshore(lake, vehicle.x, vehicle.z);
+    if (away < least && vehicle.y - lake.level < SEABED_CEILING * slack) { least = away; found = lake; }
+  }
+  return found;
+}
+// Everything underwater is made the first time there is water near, and its
+// shaders built in the background then, so neither the shore nor the first
+// dive stutters: the reef shows once they are ready. (A drive that starts by
+// the water builds them with all the others, while it loads.)
+function createUnderwater() {
+  reef = createReef(scene, waterSystem.causticUniforms); depths = createDepths(scene); lamps.add(depths.beam); diveParticles = createDiveParticles(scene);
+  reef.setQuality(theme === '16bit' ? 0 : qualityLevel);
+}
+function tendReef() {
+  if (reef || !nearWater) return;
+  createUnderwater();
+  // (Within a few seconds at the most, ready or not.)
+  Promise.race([renderer.compileAsync(scene, camera).catch(() => {}), new Promise(done => setTimeout(done, 4000))]).then(() => { reefReady = true; });
+  if (Number.isFinite(lastCX)) streamWorld(true);
 }
 // Loads what has come into range and drops what has left it, on crossing into
 // a new chunk. True when it did.
@@ -1742,7 +1794,13 @@ function streamWorld(force = false) {
   for (let dx = -ULTRA_VIEW; dx <= ULTRA_VIEW; dx++) for (let dz = -ULTRA_VIEW; dz <= ULTRA_VIEW; dz++) enqueue('ultra', ux + dx, uz + dz, .5 + Math.hypot(dx, dz) - ahead(dx, dz));
   for (const lake of waterJobs) if (!existing.has(`water:${lake.id}`)) {
     jobs.push({ kind: 'water', lake, seed, synthwave: synthwave.on, generation, id: ++jobId,
-      priority: 2 + Math.max(0, Math.hypot(lake.x - vehicle.x, lake.z - vehicle.z) - Math.max(lake.rx, lake.rz)) / CHUNK });
+      priority: (lake.tile ? .7 : 2) + Math.max(0, Math.hypot(lake.x - vehicle.x, lake.z - vehicle.z) - Math.max(lake.rx, lake.rz)) / CHUNK });
+  }
+  // The seabed's life, only by the water (and none of it for dry land).
+  nearWater = findWater();
+  if (!nearWater) reef?.clear();
+  else if (reef) for (const { cx, cz, away } of reef.wanted(vehicle.x, vehicle.z)) {
+    if (offshore(nearWater, (cx + .5) * CHUNK, (cz + .5) * CHUNK) < CHUNK && !existing.has(`seabed:${cx},${cz}`)) jobs.push({ kind: 'seabed', cx, cz, seed, synthwave: synthwave.on, generation, id: ++jobId, priority: .3 + away * 1.6 });
   }
   if (!queuedDistant && Math.hypot(vehicle.x - distantAt.x, vehicle.z - distantAt.z) > 500 && ![...pending.values()].some(job => job.kind === 'distant-water')) {
     distantAt = { x: vehicle.x, z: vehicle.z };
@@ -1775,6 +1833,8 @@ function processStreaming() {
       profiler.measure('waterInstall', () => waterSystem.install(job.lake, job.water));
     } else if (job.kind === 'distant-water') {
       profiler.measure('distantWaterInstall', () => waterSystem.installDistant(job.water, job.ranges)); distantReady = true;
+    } else if (job.kind === 'seabed') {
+      profiler.measure('seabedInstall', () => reef.install(job));
     } else if (job.kind === 'near') {
       buildChunk(job);
       { const chunk = chunks.get(`${job.cx},${job.cz}`); chunk.group.visible = Math.max(Math.abs(job.cx - lastCX), Math.abs(job.cz - lastCZ)) <= view; if (chunk.riverMesh) chunk.riverMesh.visible = chunk.group.visible; }
@@ -1883,6 +1943,8 @@ function precompileShaders() {
   softenScenery(roadsideMaterial, 'fade'); softenScenery(rockMaterial, 'landmark');
   const natureWarm = nature && natureWarmup();
   if (natureWarm) scene.add(natureWarm);
+  nearWater = findWater();
+  if (nearWater && !reef) createUnderwater();
   renderer.compile(scene, camera);
   const warmups = [grass.warmup, waterSystem.riverWarmup, bridgeWarmup, roadsideWarmup, rockWarmup, rockStandinWarmup];
   for (const warmup of warmups) renderer.compile(warmup, camera, scene);
@@ -1895,13 +1957,13 @@ function precompileShaders() {
   const wasStarted = started; started = true;
   updateDesiredCamera(); camera.position.copy(desiredCamera); camera.lookAt(look); camera.updateMatrixWorld();
   if (plumes) for (const group of Object.values(plumes.groups)) for (const mesh of group.plumes) mesh.visible = true;
-  lightning.warm(true); petals.warm(true); cycleTrail.warm(true); weatherFx.warm(true);
+  lightning.warm(true); petals.warm(true); cycleTrail.warm(true); weatherFx.warm(true); reef?.warm(true); depths?.warm(true);
   // (Rivers, bridges, roadside and grass, out of sight or not, as one empty triangle each.)
   for (const warmup of warmups) { warmup.geometry = emptyTriangle; warmup.frustumCulled = false; scene.add(warmup); }
   const direct = screenMultisampled && !(settings.motionBlur && !blurShed);
   present(scene, camera, car, !direct);
   if (direct) motionBlur.release(); // (its shaders are built; its full-size targets wait until it's turned on)
-  plumes?.update({}, 1, 0); lightning.warm(false); petals.warm(false); cycleTrail.warm(false); weatherFx.warm(false);
+  plumes?.update({}, 1, 0); lightning.warm(false); petals.warm(false); cycleTrail.warm(false); weatherFx.warm(false); reef?.warm(false); depths?.warm(false); reefReady = Boolean(reef);
   for (const warmup of warmups) scene.remove(warmup);
   if (natureWarm) { scene.remove(natureWarm); natureWarm.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); }
   started = wasStarted; resetCamera();
@@ -1917,8 +1979,8 @@ function beginWorldLoad(continueDriving = false) {
   for (const tile of farTiles.values()) disposeTile(tile); farTiles.clear();
   for (const tile of ultraTiles.values()) disposeTile(tile); ultraTiles.clear();
   terrain = createTerrain(world); syncChart();
-  waterSystem.clear(); distantAt = { x: Infinity, z: Infinity }; distantReady = false;
-  workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=canyons-1', import.meta.url), { type: 'module' }));
+  waterSystem.clear(); reef?.clear(); distantAt = { x: Infinity, z: Infinity }; distantReady = false;
+  workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=ocean-1', import.meta.url), { type: 'module' }));
   const failed = message => { streamError = message; running = false; $('loadError').hidden = false; $('startBtn').firstElementChild.textContent = 'Unable to prepare the world'; };
   const received = ({ data }) => {
     if (data.generation !== generation) return;
@@ -1993,7 +2055,7 @@ const lightTarget = new THREE.Object3D(); lightTarget.position.set(0, 0, 25); he
 // bonnet view hides the car, and three.js skips a hidden group's lights too
 // (and builds every shader again for the new number of lights).
 const lamps = new THREE.Group(); scene.add(lamps); lamps.add(headlight, lightTarget);
-const headlightAt = new THREE.Vector3(), headlightAim = new THREE.Vector3();
+const headlightAt = new THREE.Vector3(), headlightAim = new THREE.Vector3(), beamAim = new THREE.Vector3(), FORWARD = new THREE.Vector3(0, 0, 1);
 // Headlights come on by themselves at dusk and go off after sunrise, until you
 // choose with L for the rest of the visit.
 function setHeadlights(on) {
@@ -2018,14 +2080,14 @@ function panAt(x, z) {
   return Math.max(-1, Math.min(1, (dx * cameraRight.x + dz * cameraRight.z) / Math.max(4, Math.hypot(dx, dz)))) * .8;
 }
 const heard = { impact: 0, wingStrikes: 0, wingCrashes: 0, landings: vehicle.landings, surface: 'road', surfaceCheck: 0, contact: -10 };
-function updateSound(throttle, splashes, dt) {
+function updateSound(throttle, splashes, dt, immersion) {
   const v = vehicle;
   if ((heard.surfaceCheck -= dt) <= 0) {
     heard.surfaceCheck = .25;
     heard.surface = v.onIce ? 'road' : v.onDirt ? 'dirt' : v.onRoad ? 'road' : REGIONS.some(region => region.sandy !== null && presence(world, region, v.x, v.z) > region.sandy) || world.waterAt(v.x, v.z) || world.lakesNear(v.x, v.z, 0).length ? 'sand' : 'dirt';
   }
   const slip = Math.abs(v.vx * Math.cos(v.heading) - v.vz * Math.sin(v.heading));
-  audio.vehicle.update({ speed: v.speed, throttle, grounded: v.grounded, floating: v.floating, flying: v.flying, airspeed: v.airspeed, power: v.power, buffet: v.buffet, transform: v.transform, flight: v.flight, slip, surface: heard.surface, waterDepth: v.waterDepth, rain: weather.rain, snow: weather.snow, sand: weather.haze,
+  audio.vehicle.update({ speed: v.speed, throttle, grounded: v.grounded, floating: v.floating, flying: v.flying, airspeed: v.airspeed, power: v.power, buffet: v.buffet, transform: v.transform, dive: v.dive, immersion, flight: v.flight, slip, surface: heard.surface, waterDepth: v.waterDepth, rain: weather.rain, snow: weather.snow, sand: weather.haze,
     electric: v.kind === 'roadster', cycle: v.kind === 'lightcycle', neon: v.neonBoost, wheelie: (v.wheelie ?? 0) / .68, lean: v.kind === 'lightcycle' ? Math.min(1, Math.abs(v.lean + v.turnLean) / CYCLE_MAX_LEAN) : 0, skimming: v.skimming, jumps: v.jumps, thrust: v.kind === 'roadster' ? Math.min(1, v.boost + v.lift + (v.overWater ? .25 : 0)) : v.kind === 'lightcycle' && v.flying ? Math.min(1, (v.power || 0) * .55 + (v.neonBoost ? .45 : 0)) * v.flight : 0 }, dt);
   // Events: a fresh rise in impact is a landing, bounce or knock; splashes come
   // from the water; the flight model counts wing strikes and scrapes.
@@ -2264,10 +2326,26 @@ function toggleFly() {
   }
   if (vehicle.kind !== 'atlas') return;
   const on = toggleFlight(vehicle);
+  if (vehicle.dive || vehicle.submarineMode) {
+    vehicle.submarineMode = false;
+    toast(on ? 'Surfacing before unfolding the wings' : 'Flight cancelled');
+    updateHUD(); return;
+  }
   toast(on ? vehicle.grounded || vehicle.floating ? `Wings out — lift off at ${Math.round(TAKEOFF_SPEED * 3.6)} km/h` : 'Wings out — glide!'
     : vehicle.flying ? 'Folding wings — touch down anywhere' : 'Wings stowed');
   updateHUD();
 }
+function toggleDive() {
+  if (!running || vehicle.kind !== 'atlas') return;
+  if (!vehicle.submarineMode && !canDive(vehicle)) {
+    toast(vehicle.flightMode || vehicle.flight > 0 ? 'Fold the wings before diving' : `Dive from boat mode in at least ${DIVE_MIN_DEPTH} m of water`);
+    return;
+  }
+  const diving = toggleSubmarine(vehicle);
+  toast(diving ? coarse ? 'Diving · hold UP or DOWN to change depth' : 'Diving · Space to rise · Shift to go deeper · G to surface' : 'Surfacing · returning to boat mode');
+  updateHUD();
+}
+$('diveBtn').addEventListener('pointerdown', e => { e.preventDefault(); toggleDive(); });
 // On the Roadster FLY is HOVER, held like the other driving buttons.
 $('flyBtn').addEventListener('pointerdown', e => {
   e.preventDefault(); if (!running) return;
@@ -2328,7 +2406,7 @@ function switchVehicle(requested = null) {
     audio?.vehicle.clear(); Object.assign(telemetry, { vx: 0, vz: 0, at: 0, long: 0, lat: 0 });
     clearInput(); vehiclePresentation.reset(vehicle); resetCamera(); updateHUD();
     if (!loading) { $('startBtn').disabled = false; $('startBtn').firstElementChild.textContent = started ? 'Keep exploring' : 'Start exploring'; }
-    toast(kind === 'lightcycle' ? 'Light Cycle · F neon boost · G fly · Q/E lean · ↓/↑ wheelie' : kind === 'roadster' ? 'Roadster · hold F to hover, E to boost' : 'ATLAS · it sails and flies');
+    toast(kind === 'lightcycle' ? 'Light Cycle · F neon boost · G fly · Q/E lean · ↓/↑ wheelie' : kind === 'roadster' ? 'Roadster · hold F to hover, E to boost' : 'ATLAS · it sails, dives and flies');
   }).catch(error => {
     if (request !== vehicleRequest) return;
     if (shownAsset) {
@@ -2350,6 +2428,7 @@ const FEATURE_ICONS = {
   jump: 'M3 20h18M6 16l6-12 6 12M8 8l4-4 4 4',
   plane: 'M2 13.5 22 9l-1.5-2L13 9.5 8 4H6l3 6.5-4.5 1.3L3 10H2l1 3.5ZM7 20h12',
   boat: 'M3 14h18l-2.5 4.5h-13L3 14Zm3 0V9h9l3 5M9 9V5.5h4L15 9M2 21c2 0 2-1 4-1s2 1 4 1 2-1 4-1 2 1 4 1 2-1 4-1',
+  submarine: 'M5 11h12a4 4 0 0 1 0 8H5a4 4 0 0 1 0-8Zm3 0V8h6v3m-3-3V4h3M6 15h.5m4 0h.5m4 0h.5M21 15l2-2v4z',
   climb: 'M2 20h20L14 6l-3.5 5-2-2.5L2 20Zm12-14 2-2.5 2 2.5',
   boost: 'M4 8l4 4-4 4m6-8 4 4-4 4m6-8 4 4-4 4',
   hover: 'M5 15h14l-1.5-4h-11L5 15Zm2 3v3m10-3v3M12 2v6m-3-3 3-3 3 3',
@@ -2495,7 +2574,7 @@ addEventListener('keydown', e => {
   if (!running) return;
   if (e.code === 'KeyC') cycleCamera();
   if (e.code === 'KeyV') switchVehicle();
-  if (e.code === 'KeyG') { if (vehicle.kind === 'lightcycle') toggleFly(); else toggleFans(); }
+  if (e.code === 'KeyG') { if (vehicle.kind === 'atlas') toggleDive(); else if (vehicle.kind === 'lightcycle') toggleFly(); else toggleFans(); }
   if (e.code === 'KeyR') recover();
   if (e.code === 'KeyF') {
     if (vehicle.kind === 'lightcycle') vehicle.neonRequested = true; // a quick tap can fall between physics ticks
@@ -2556,6 +2635,7 @@ function applyQuality(index) {
   for (const tile of farTiles.values()) for (const mesh of tile.userData.impostors?.meshes ?? []) mesh.visible = impostorsEnabled;
   // Low draws one wave layer with no reflected clouds, sparkle or caustics.
   waterSystem.setDetail(index > 0 && !sixteen);
+  reef?.setQuality(sixteen ? 0 : index);
   syncSettings();
 }
 const qualityNames = { auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High' };
@@ -2576,7 +2656,8 @@ function syncSettings() {
   document.body.classList.toggle('roadster', roadster);
   document.body.classList.toggle('lightcycle', cycle);
   const copy = $('menuVehicleCopy');
-  if (copy) copy.innerHTML = cycle ? 'Your Light Cycle leaves a wall of light behind it.<br>F neon boost to 500 km/h · G fly · Q/E lean · ↓/↑ front lift.' : roadster ? 'Your Roadster skims lakes on its thrusters.<br>Hold F to hover, E to boost.' : 'Find a lake. Your car becomes a boat.<br>Press F (or FLY) and it takes to the sky.';
+  if (copy) copy.innerHTML = cycle ? 'Your Light Cycle leaves a wall of light behind it.<br>F neon boost to 500 km/h · G fly · Q/E lean · ↓/↑ front lift.' : roadster ? 'Your Roadster skims lakes on its thrusters.<br>Hold F to hover, E to boost.'
+    : coarse ? 'Drive into a lake to sail.<br>Tap DIVE to submerge or FLY to take off.' : 'Drive into a lake to sail.<br>Press G to dive or F to fly.';
   $('menuFly').innerHTML = roadster ? '<kbd>F</kbd> HOVER' : cycle ? '<kbd>G</kbd> FLY' : '<kbd>F</kbd> FLY';
   settingValue('perfBtn', settings.perfMeter ? 'On' : 'Off'); $('perfBtn').setAttribute('aria-pressed', String(Boolean(settings.perfMeter)));
   const blurs = settings.motionBlur && !blurShed && theme !== '16bit'; // (16-bit mode never blurs)
@@ -2811,7 +2892,9 @@ let mapLand = { squares: new Map() };
 function mapColour(x, z) {
   // (Always a 4 m grid point, whose height is cached.)
   const neon = mapLand.neon, elev = world.height(x, z);
-  if (world.waterAt(x, z)) return neon ? '#b02a74' : '#548c99';
+  // (Water darkens with its depth: shallows and reefs, then the drop-off.)
+  const water = world.waterAt(x, z);
+  if (water) return neon ? '#b02a74' : water.depth < 9 ? '#6aa5a8' : water.depth < 34 ? '#548c99' : water.depth < 80 ? '#3f7285' : '#315a70';
   if (world.iceAt(x, z)) return neon ? '#e07ab4' : '#a8cad6';
   // Lighter with height; the square root keeps plains varied and peaks below white.
   const band = Math.floor(Math.sqrt(Math.max(0, elev)) * 1.2);
@@ -2821,7 +2904,7 @@ function mapColour(x, z) {
 function drawMap() {
   const mapStarted = performance.now();
   // The map zooms out as the plane climbs, so the view below stays useful.
-  const altitude = Math.max(0, vehicle.y - world.surface(vehicle.x, vehicle.z));
+  const altitude = Math.max(0, vehicle.y - world.top(vehicle.x, vehicle.z));
   // On charted land it takes in three times as much, enough for the relief to read.
   const charted = chart.covers(vehicle.x, vehicle.z);
   const ctx = mapContext, w = 288, h = 240, range = (charted ? 460 : 155) * (1 + Math.min(1.6, altitude / 120)), scale = w / (2 * range), view = { x: vehicle.x, z: vehicle.z, scale };
@@ -2922,7 +3005,8 @@ function updateHUD() {
   const hudStarted = performance.now();
   if (!$('soundPanel').hidden) syncTrack(); // the track can change while it is open
   // (The Light Cycle armed on the ground is still a bike, with a bike's controls.)
-  const flying = vehicle.flying, planeMode = vehicle.kind === 'lightcycle' ? flying : vehicle.flightMode || flying;
+  const diving = vehicle.submarineMode || vehicle.dive > 0;
+  const flying = vehicle.flying, planeMode = vehicle.kind === 'lightcycle' ? flying : !diving && (vehicle.flightMode || flying);
   const unfolding = vehicle.flight > 0 && vehicle.flight < 1, taxiing = vehicle.flightMode && vehicle.flight === 1 && !flying;
   const speed = Math.abs(flying ? vehicle.airspeed : vehicle.speed) * 3.6;
   const roadster = vehicle.kind === 'roadster', hovering = roadster && vehicle.lift > 0 && !vehicle.grounded;
@@ -2931,30 +3015,39 @@ function updateHUD() {
   if (roadster) updateTelemetry();
   if (cycle) updateCycleTelemetry();
   document.body.classList.toggle('neon-on', cycle && vehicle.neonBoost);
-  $('gear').textContent = flying ? 'A' : vehicle.boatMode ? 'B' : speed < 1 ? 'N' : vehicle.speed < 0 ? 'R' : 'D';
+  $('gear').textContent = flying ? 'A' : diving ? 'S' : vehicle.boatMode ? 'B' : speed < 1 ? 'N' : vehicle.speed < 0 ? 'R' : 'D';
   $('distance').textContent = (vehicle.distance / 1000).toFixed(2);
   const transforming = vehicle.transform > 0 && vehicle.transform < 1;
-  $('modeKey').textContent = vehicle.floating && !planeMode ? 'W / S' : 'SPACE';
-  $('modeAction').textContent = planeMode ? 'climb' : vehicle.floating ? 'throttle' : 'jump';
-  $('brakeAction').textContent = planeMode ? 'dive' : vehicle.floating ? 'slow' : 'drift';
-  $('flyAction').textContent = roadster ? 'hover' : planeMode ? 'land' : 'fly';
+  const showDive = vehicle.boatMode && !vehicle.flightMode && !vehicle.flight;
+  document.body.classList.toggle('boat-mode', showDive);
+  $('diveBtn').hidden = $('diveHint').hidden = !showDive;
+  $('diveBtn').setAttribute('aria-pressed', String(vehicle.submarineMode));
+  $('diveBtn').setAttribute('aria-disabled', String(!vehicle.submarineMode && !canDive(vehicle)));
+  $('diveBtn').setAttribute('aria-label', vehicle.submarineMode ? 'Surface' : 'Dive');
+  $('diveBtn').textContent = vehicle.submarineMode ? 'SURFACE' : 'DIVE';
+  $('diveAction').textContent = vehicle.submarineMode ? 'surface' : 'dive';
+  $('modeKey').textContent = vehicle.floating && !planeMode && !diving ? 'W / S' : 'SPACE';
+  $('modeAction').textContent = diving ? 'rise' : planeMode ? 'climb' : vehicle.floating ? 'throttle' : 'jump';
+  $('brakeAction').textContent = diving ? 'deeper' : planeMode ? 'dive' : vehicle.floating ? 'slow' : 'drift';
+  $('flyAction').textContent = roadster ? 'hover' : planeMode ? 'land' : diving && vehicle.flightMode ? 'cancel' : 'fly';
   const touchJump = document.querySelector('[data-control="jump"]');
-  touchJump.disabled = vehicle.floating && !planeMode;
-  touchJump.textContent = 'JUMP'; touchJump.setAttribute('aria-label', 'Jump'); // hidden in the air: the ring pitches
+  touchJump.disabled = vehicle.floating && !planeMode && !diving;
+  touchJump.textContent = diving ? 'UP' : 'JUMP'; touchJump.setAttribute('aria-label', diving ? 'Rise' : 'Jump');
   if (!planeMode) releaseRing();
   const touchBrake = document.querySelector('[data-control="brake"]');
-  touchBrake.textContent = vehicle.floating ? 'SLOW' : 'DRIFT';
-  touchBrake.setAttribute('aria-label', vehicle.floating ? 'Slow boat' : 'Drift');
+  touchBrake.textContent = diving ? 'DOWN' : vehicle.floating ? 'SLOW' : 'DRIFT';
+  touchBrake.setAttribute('aria-label', diving ? 'Dive deeper' : vehicle.floating ? 'Slow boat' : 'Drift');
   document.body.classList.toggle('plane-mode', planeMode);
   const armed = cycle && vehicle.flightMode && !flying;
   $('flyBtn').textContent = roadster ? 'HOVER' : planeMode ? 'LAND' : armed ? 'ARMED' : 'FLY'; $('flyBtn').setAttribute('aria-label', roadster ? 'Hover on the thrusters' : planeMode ? 'Land' : armed ? 'Disarm flight' : 'Fly');
+  if (diving && vehicle.flightMode) { $('flyBtn').textContent = 'CANCEL'; $('flyBtn').setAttribute('aria-label', 'Cancel flight'); }
   // Only when it changes: on the Roadster the same class marks HOVER being held.
   if (armed !== flyArmed) { flyArmed = armed; $('flyBtn').classList.toggle('active', armed); }
   $('cycleFlyAction').textContent = armed ? 'disarm' : 'fly'; $('landKey').textContent = cycle ? 'G' : 'F';
   const simple = simpleFlight;
   $('simpleBtn').classList.toggle('active', simple); $('simpleBtn').setAttribute('aria-pressed', String(simple));
   $('flightHint').classList.toggle('simple', simple);
-  const altitude = vehicle.y - world.surface(vehicle.x, vehicle.z);
+  const altitude = vehicle.y - world.top(vehicle.x, vehicle.z);
   if (roadster) {
     $('surfaceState').textContent = !vehicle.gas && (input.lift || input.boost) ? 'THRUSTERS EMPTY — REFILLING' : hovering ? 'HOVERING ON THRUSTERS' : vehicle.boost ? 'BOOST' : vehicle.overWater ? 'SKIMMING THE WATER'
       : !vehicle.grounded ? 'A LITTLE AIR' : input.brake && speed > 10 ? 'TAKE IT SIDEWAYS' : vehicle.onIce ? 'ON THIN ICE' : vehicle.onDirt ? 'ON THE TRACK' : vehicle.onRoad ? 'ON THE ROAD' : 'OFF THE BEATEN PATH';
@@ -2965,23 +3058,37 @@ function updateHUD() {
       : unfolding ? 'FOLDING WINGS' : vehicle.flightMode ? `FLIGHT ARMED — ${launch} KM/H` : vehicle.skimming ? 'RIDING ON WATER' : vehicle.neonBoost ? 'NEON BOOST' : !vehicle.grounded ? 'A LITTLE AIR' : input.brake && speed > 10 ? 'TAKE IT SIDEWAYS' : vehicle.onIce ? 'ON THIN ICE' : vehicle.onDirt ? 'ON THE TRACK' : vehicle.onRoad ? 'ON THE ROAD' : 'OFF THE BEATEN PATH';
     $('airtime').textContent = flying ? `ALT ${Math.round(altitude)} M · ${vehicle.vy >= 0 ? '+' : '−'}${Math.abs(vehicle.vy).toFixed(0)} M/S · ${(vehicle.load ?? 1).toFixed(1).replace('-', '−')} G`
       : vehicle.overWater ? `${vehicle.waterDepth.toFixed(1)} M BELOW` : `BEST JUMP ${Math.round(vehicle.bestJump)} M`;
+  } else if (diving) {
+    const depth = Math.max(0, (vehicle.waterLevel ?? vehicle.y) - vehicle.y);
+    $('surfaceState').textContent = !vehicle.submarineMode ? 'SURFACING' : transforming ? 'DEPLOYING BOAT HULL'
+      : vehicle.dive < .6 ? 'SEALING HULL' : vehicle.dive < 1 || vehicle.vy < -.25 ? 'DIVING' : vehicle.vy > .25 ? 'RISING' : 'SUBMARINE MODE';
+    $('airtime').textContent = vehicle.dive > 0 && vehicle.dive < .6 ? `HULL · ${Math.round(vehicle.dive / .6 * 100)}%`
+      : `CLEARANCE ${Math.max(0, vehicle.waterDepth - depth).toFixed(1)} M`;
+    $('rampHint').textContent = `DEPTH ${depth.toFixed(1)} M · ${Math.abs(vehicle.vy) < .1 ? 'LEVEL' : (vehicle.vy > 0 ? '↑ ' : '↓ ') + Math.abs(vehicle.vy).toFixed(1) + ' M/S'}`;
   } else {
   $('surfaceState').textContent = flying ? !vehicle.flightMode ? 'WINGS FOLDED — COMING DOWN' : vehicle.buffet > .15 || vehicle.airspeed < STALL_SPEED ? 'STALL WARNING — LOWER THE NOSE' : 'FLYING'
     : unfolding ? vehicle.flightMode ? 'WINGS UNFOLDING' : 'FOLDING WINGS' : taxiing ? 'TAXIING' : transforming ? vehicle.boatMode ? 'DEPLOYING BOAT HULL' : 'RETURNING TO WHEELS' : vehicle.boatMode ? 'BOAT MODE' : !vehicle.grounded ? 'A LITTLE AIR' : input.brake && speed > 10 ? 'TAKE IT SIDEWAYS' : vehicle.onIce ? 'ON THIN ICE' : vehicle.onDirt ? 'ON THE TRACK' : vehicle.onRoad ? 'ON THE ROAD' : 'OFF THE BEATEN PATH';
   $('airtime').textContent = flying ? `ALT ${Math.round(altitude)} M · ${vehicle.vy >= 0 ? '+' : '−'}${Math.abs(vehicle.vy).toFixed(0)} M/S · ${(vehicle.load ?? 1).toFixed(1).replace('-', '−')} G`
     : unfolding ? `WINGS · ${Math.round(vehicle.flight * 100)}%` : taxiing ? `LIFT-OFF AT ${Math.round(TAKEOFF_SPEED * 3.6)} KM/H` : transforming ? `TRANSFORMING · ${Math.round((vehicle.boatMode ? vehicle.transform : 1 - vehicle.transform) * 100)}%` : vehicle.floating ? `${vehicle.waterDepth.toFixed(1)} M WATER · W/S THROTTLE` : !vehicle.grounded ? `${Math.round(vehicle.airDistance)} M · ${vehicle.airtime.toFixed(1)} S AIR` : vehicle.bestJump > 5 ? 'BEST JUMP ' + Math.round(vehicle.bestJump) + ' M' : vehicle.bestAir > .4 ? 'BEST AIR ' + vehicle.bestAir.toFixed(1) + ' S' : 'READY TO ROAM';
   }
-  const lake = world.lakesNear(vehicle.x, vehicle.z, 700).sort((a, b) => Math.hypot(a.x - vehicle.x, a.z - vehicle.z) - Math.hypot(b.x - vehicle.x, b.z - vehicle.z))[0];
-  if (lake) {
+  // (An ocean's shore is what's near, not its middle.)
+  const shoreOf = body => body.ocean ? offshore(body, vehicle.x, vehicle.z) : Math.hypot(body.x - vehicle.x, body.z - vehicle.z) - Math.min(body.rx, body.rz);
+  const lake = world.lakesNear(vehicle.x, vehicle.z, 700).sort((a, b) => shoreOf(a) - shoreOf(b))[0];
+  if (diving) {
+    $('lakeHint').textContent = vehicle.submarineMode ? coarse ? 'UP / DOWN · SURFACE TO SAIL' : 'G SURFACE · SPACE / SHIFT DEPTH'
+      : vehicle.flightMode ? 'SURFACING TO FLY' : 'RETURNING TO BOAT';
+  } else if (showDive) {
+    $('lakeHint').textContent = canDive(vehicle) ? (coarse ? 'TAP DIVE' : 'G DIVE') + ' · SHORE TO DRIVE' : `DIVE IN ${DIVE_MIN_DEPTH} M OF WATER`;
+  } else if (lake) {
     const angle = Math.atan2(lake.x - vehicle.x, lake.z - vehicle.z) - vehicle.heading;
     const arrow = Math.cos(angle) < -.5 ? '↓' : Math.sin(angle) > .2 ? '↖' : Math.sin(angle) < -.2 ? '↗' : '↑';
-    $('lakeHint').textContent = vehicle.floating ? 'RETURN TO SHORE TO DRIVE' : `${arrow} ${world.frozen(lake) ? 'FROZEN ' : ''}${lake.sea ? 'SEA' : 'LAKE'} ${Math.round(Math.max(0, Math.hypot(lake.x - vehicle.x, lake.z - vehicle.z) - Math.min(lake.rx, lake.rz)))} M · ${world.frozen(lake) ? 'SLIPPERY' : roadster ? 'HOVER ACROSS' : cycle ? 'RIDE ACROSS' : 'AUTO BOAT'}`;
+    $('lakeHint').textContent = vehicle.floating ? 'RETURN TO SHORE TO DRIVE' : `${arrow} ${world.frozen(lake) ? 'FROZEN ' : ''}${lake.ocean ? 'OCEAN' : lake.sea ? 'SEA' : 'LAKE'} ${Math.round(Math.max(0, shoreOf(lake)))} M · ${world.frozen(lake) ? 'SLIPPERY' : roadster ? 'HOVER ACROSS' : cycle ? 'RIDE ACROSS' : 'AUTO BOAT'}`;
   } else $('lakeHint').textContent = roadster ? 'THRUSTERS CARRY YOU OVER WATER' : cycle ? 'WATER FIRES THE NEON BOOST' : 'DEEP WATER TRANSFORMS YOUR CAR';
   const sites = world.featuresNear(vehicle.x, vehicle.z, 450), ramps = sites.filter(f => f.type === 'ramp').sort((a, b) => Math.hypot(a.x - vehicle.x, a.z - vehicle.z) - Math.hypot(b.x - vehicle.x, b.z - vehicle.z));
-  if (ramps.length) {
+  if (!diving && ramps.length) {
     const ramp = ramps[0], angle = Math.atan2(ramp.x - vehicle.x, ramp.z - vehicle.z) - vehicle.heading;
     $('rampHint').textContent = `${Math.sin(angle) > .2 ? '↖' : Math.sin(angle) < -.2 ? '↗' : Math.cos(angle) < 0 ? '↓' : '↑'} ${ramp.twist ? 'ROLL RAMP' : 'RAMP'} ${Math.round(Math.hypot(ramp.x - vehicle.x, ramp.z - vehicle.z))} M`;
-  } else $('rampHint').textContent = 'EXPLORE FOR MORE RAMPS';
+  } else if (!diving) $('rampHint').textContent = 'EXPLORE FOR MORE RAMPS';
   visitLookouts(sites);
   const headings = ['N', 'NW', 'W', 'SW', 'S', 'SE', 'E', 'NE'];
   $('headingTxt').textContent = headings[((Math.round(vehicle.heading / (Math.PI / 4)) % 8) + 8) % 8];
@@ -2992,10 +3099,10 @@ function updateHUD() {
   else if (weather.rain > .3 || weather.snow > .3) $('biomeTxt').textContent += weather.snow > weather.rain ? ' · SNOW' : ' · RAIN';
   $('biomeTxt').textContent += ` · ${clockLabel(clock.hours)}`;
   // Headlights come on at dusk, and in a thick sandstorm or snowstorm.
-  const gloomy = dayLight.day < .45 || weather.haze > .5;
+  const gloomy = dayLight.day < .45 || weather.haze > .5 || vehicle.dive > .6;
   if (!lightsChosen && lightsOn !== gloomy) { lightsOn = gloomy; setHeadlights(lightsOn); }
   $('coordinates').textContent = `${Math.round(Math.abs(vehicle.x))} ${vehicle.x < 0 ? 'E' : 'W'} · ${Math.round(Math.abs(vehicle.z))} ${vehicle.z >= 0 ? 'N' : 'S'}`;
-  $('elevation').textContent = Math.round(flying ? vehicle.y : vehicle.floating ? vehicle.waterLevel : world.surface(vehicle.x, vehicle.z)) + ' M';
+  $('elevation').textContent = Math.round(flying || diving ? vehicle.y : vehicle.floating ? vehicle.waterLevel : world.surface(vehicle.x, vehicle.z)) + ' M';
   profiler.record('hud', performance.now() - hudStarted);
 }
 const vehiclePosition = new THREE.Vector3(), cameraPosition = new THREE.Vector3(), cameraTarget = new THREE.Vector3(), desiredCamera = new THREE.Vector3(), forward = new THREE.Vector3(), look = new THREE.Vector3();
@@ -3060,6 +3167,17 @@ function updateDesiredCamera(pose = vehicle) {
     look.copy(vehiclePosition).addScaledVector(forward, (cameraMode === 1 ? 5 : 7) + wings * 8 * (cycle ? .64 : 1)); look.y += cycle ? 1.1 : low ? .8 : 1.4;
     const rates = cameraRates();
     desiredCamera.addScaledVector(forward, pose.speed * (1 / rates.camera - scale * CAMERA_TRAIL.camera)); look.addScaledVector(forward, pose.speed * (1 / rates.look - scale * CAMERA_TRAIL.look));
+    if (pose.dive > 0) {
+      // Lower the chase camera alongside the sealing hull. Even the wide
+      // view must fit under the surface when trimming up in a shallow lake.
+      const seal = smoothstep(.15, .85, pose.dive), wide = cameraMode === 1;
+      const offset = seal * (wide ? 5 : 2.8);
+      desiredCamera.x += forward.z * offset; desiredCamera.z -= forward.x * offset;
+      const height = Math.min(wide ? 5 : 3.35, Math.max(2.5, vehicle.waterLevel - pose.y - .8));
+      desiredCamera.y = mix(desiredCamera.y, pose.y + height, seal);
+      look.copy(vehiclePosition).addScaledVector(forward, mix(wide ? 5 : 7, 2, seal));
+      look.y += 1.4 + seal * .25;
+    }
   }
 }
 // A prop's real mesh is drawn only while one of its props may still show: past
@@ -3122,7 +3240,11 @@ function render(dt) {
       car.position.lerp(cycleAxleRest.set(pose.x - rollPivot.x, pose.y + .8 - rollPivot.y, pose.z - rollPivot.z), smoothstep(0, 1, pose.flight));
     }
   }
-  if (transformation || flightRig) profiler.measure('transformAnimation', () => { transformation?.update(pose.transform); flightRig?.update(pose.flight); });
+  if (transformation || flightRig) profiler.measure('transformAnimation', () => {
+    transformation?.update(pose.transform); flightRig?.update(pose.flight);
+    shownAsset.submarine?.update(pose.dive);
+    if (shownAsset.screw) shownAsset.screw.rotation.z += dt * smoothstep(.58, .8, pose.dive) * (2 + pose.speed * 1.8);
+  });
   // The propeller turns with the engine: ticking over, winding up with the
   // throttle, and windmilling a little in the air it flies through.
   if (propeller) { propellerAngle += dt * pose.flight * (10 + (vehicle.power || 0) * 50 + (vehicle.airspeed || Math.abs(pose.speed)) * .25); propeller.rotation.z = propellerAngle; }
@@ -3209,11 +3331,12 @@ function render(dt) {
   if (!synthwave.on) clouds.update(camera, running ? dt : 0, weather.gust.x / aloftWind * windSpeed, weather.gust.z / aloftWind * windSpeed, weather.clouds * (shot ? 1 - .85 * shot.clear : 1)); // (over a lookout they part)
   // From the air, see further: fog recedes onto the horizon terrain tier as
   // the camera climbs, and the near plane moves out to keep depth precision.
-  const aloft = smoothstep(40, 320, camera.position.y - world.surface(camera.position.x, camera.position.z));
+  const aloft = smoothstep(40, 320, camera.position.y - world.top(camera.position.x, camera.position.z));
   // Rain and snow close the fog in; a sandstorm or snowstorm closes it right
   // in, to under a hundred metres in a heavy one (blended in proportion, so
   // it creeps in).
-  const cover = updateWeather(dt), murk = 1 - .5 * cover, haze = weather.haze, stormFar = 65 + 230 * (1 - Math.min(1, Math.max(weather.sand, weather.blizzard)));
+  const immersion = cameraImmersion(pose, vehicle.waterLevel, camera);
+  const cover = updateWeather(dt, immersion), murk = 1 - .5 * cover, haze = weather.haze, stormFar = 65 + 230 * (1 - Math.min(1, Math.max(weather.sand, weather.blizzard)));
   // Synthwave keeps the far mountains in view, fading into pink only at the horizon.
   const clearNear = synthwave.on ? 500 + aloft * 900 : (350 + aloft * 900) * murk, clearFar = synthwave.on ? 4200 + aloft * 300 : (1450 + aloft * 2900) * (1 - .35 * cover);
   // (Negative: with the aerial haze and the low sun's warmth in it, see sky.mjs; not in synthwave.)
@@ -3222,6 +3345,32 @@ function render(dt) {
   const short = theme === '16bit', up = shot ? shot.distance * shot.clear : 0, weatherNear = Math.max(clearNear * (1.5 / clearNear) ** haze, up * 1.8), weatherFar = Math.max(clearFar * (stormFar / clearFar) ** haze, up * 5); // (up: the climb over a lookout leaves the murk behind)
   scene.fog.near = fogUniforms.uFogNear.value = (synthwave.on ? 1 : -1) * (short ? Math.min(weatherNear, SIXTEEN_BIT.fogNear + aloft * SIXTEEN_BIT.fogNearAloft) : weatherNear);
   scene.fog.far = fogUniforms.uFogFar.value = short ? Math.min(weatherFar, SIXTEEN_BIT.fogFar + aloft * SIXTEEN_BIT.fogFarAloft) : weatherFar;
+  const clarity = short ? .56 : [.56, .78, .94, 1][qualityLevel];
+  const seeBelow = pose.dive ? waterBelow(world.lakeAt(vehicle.x, vehicle.z), synthwave.on, dayLight.day, clarity, belowColor) : 0;
+  const lensHaze = cameraHaze(pose, vehicle.waterLevel, camera);
+  let waterColor = scene.fog.color;
+  if (immersion) {
+    waterColor = underwaterLight(scene, sun, hemisphere, immersion, lensHaze, vehicle.waterLevel - camera.position.y, dayLight.day, synthwave.on, world.lakeAt(vehicle.x, vehicle.z), clarity);
+    fogUniforms.uFogNear.value = scene.fog.near; fogUniforms.uFogFar.value = scene.fog.far;
+  }
+  const surface = vehicle.waterLevel ?? nearWater?.level ?? 0;
+  waterSystem.setDive(pose, immersion, waterColor, { level: surface, above: camera.position.y - surface, color: belowColor, see: seeBelow, hazed: lensHaze > 0 });
+  tendReef();
+  uSunlit.value = (1 - .85 * cover) * (.25 + .75 * dayLight.day);
+  // Under water the headlights are dive lights: aimed lower, and stronger the
+  // darker it is, with their beam showing.
+  const lens = surface - camera.position.y, dark = Math.max(smoothstep(16, 75, lens), 1 - dayLight.day);
+  headlight.intensity = lightsOn ? 75 * (1 + 3.4 * immersion * dark) : 0;
+  lightTarget.position.y = -4.5 * vehicle.dive;
+  if (reef) {
+    depths.beam.position.set(0, 1.25, 2.9); depths.beam.quaternion.setFromUnitVectors(FORWARD, beamAim.copy(lightTarget.position).sub(headlight.position).normalize());
+    diveParticles(pose, car, camera, vehicle.waterLevel, immersion, renderer.domElement.height, running ? dt : 0, dark);
+    depths.update({ camera, color: waterColor, immersion, level: vehicle.waterLevel, seconds: pose.time, sunDirection, sunny: synthwave.on ? 0 : uSunlit.value * dayLight.day, beams: short ? 0 : [0, .5, .8, 1][qualityLevel], lit: lightsOn && !short ? dark : 0 });
+    // (It shows through the surface too, but on the lightest settings only to a diving sub.)
+    reef.update({ world, camera, level: surface, shown: Boolean(nearWater) && reefReady && (immersion > 0 || pose.dive > .3 || !short && qualityLevel > 0 && lens > -30), seconds: pose.time, dt, sub: { x: pose.x, y: pose.y + 1.36, z: pose.z }, sunny: uSunlit.value, dark, synth: synthwave.on });
+  }
+  sky.mesh.visible = immersion < 1;
+  scene.background = sky.mesh.visible ? skyColor : scene.fog.color;
   const near = shot ? clamp(shot.distance * .03, .1, 60) : cameraMode === 2 && running ? .1 : .1 + aloft * 1.4;
   // Inside a thick sandstorm or snowstorm nothing past the fog can be seen,
   // so nothing past it is drawn. The sky turns to plain dust (or snow) first (matching the fully fogged
@@ -3234,7 +3383,7 @@ function render(dt) {
   // while it is within the far tier's reach the horizon tier, distant water
   // and cloud banks are skipped too; its sky stays.)
   sky.setDust(1 - smoothstep(STORM_CULL, STORM_CULL * 2, weatherFar));
-  const stormCulled = weatherFar < STORM_CULL, closeIn = stormCulled || short && scene.fog.far <= FAR_REACH, far = stormCulled || short ? Math.ceil((scene.fog.far + 40) / 10) * 10 : CAMERA_FAR;
+  const stormCulled = weatherFar < STORM_CULL || immersion === 1, closeIn = stormCulled || short && scene.fog.far <= FAR_REACH, far = stormCulled || short ? Math.ceil((scene.fog.far + 40) / 10) * 10 : CAMERA_FAR;
   if (Math.abs(camera.near - near) > .02 || camera.far !== far) { camera.near = near; camera.far = far; camera.updateProjectionMatrix(); }
   sky.mesh.scale.setScalar(Math.min(1, far * .9 / SKY_RADIUS));
   for (const tile of farTiles.values()) tile.visible = !stormCulled;
@@ -3261,7 +3410,7 @@ function render(dt) {
   const waterPose = vehicle.kind === 'roadster' && vehicle.overWater ? Object.assign(hoverPose, pose, { y: pose.y - ROADSTER.waterGap - .1 }) : pose;
   profiler.measure('waterUpdate', () => waterSystem.update(world, waterPose, dt));
   const splashes = waterSystem.drainSplashes();
-  if (audio && running && !muted) profiler.measure('audio', () => updateSound(throttle, splashes, dt));
+  if (audio && running && !muted) profiler.measure('audio', () => updateSound(throttle, splashes, dt, immersion));
   lamps.position.copy(car.position); lamps.quaternion.copy(car.quaternion);
   headlight.getWorldPosition(headlightAt); lightTarget.getWorldPosition(headlightAim);
   roadLook.uHeadlight.value.set(headlightAt.x, headlightAt.y, headlightAt.z, headlight.intensity > 0 ? .35 + .65 * dayLight.night : 0);
@@ -3401,5 +3550,5 @@ if (testMode) window.__driveTest = { resetMetrics: () => profiler.reset(), sakur
   const natureInstances = {};
   for (const chunk of chunks.values()) if (chunk.group.visible) chunk.group.traverse(o => { if (o.isInstancedMesh && o.userData.natureKind) natureInstances[o.userData.natureKind] = (natureInstances[o.userData.natureKind] || 0) + o.count; });
   const impostorCount = [...farTiles.values()].reduce((n, t) => n + (t.userData.impostors?.meshes ?? []).reduce((m, mesh) => m + (mesh.isInstancedMesh ? mesh.count : 0), 0), 0);
-  return { clouds: { cloudiness: weather.clouds, drift: clouds.drift.toArray(), banks: clouds.count }, time: { hours: clock.hours, clock: clockLabel(clock.hours), day: dayLight.day, night: dayLight.night, sunHeight: dayLight.sun[1], key: sun.intensity, exposure: renderer.toneMappingExposure, headlights: lightsOn }, weather: { kind: weather.target.kind, region: weather.target.region, chance: weather.target.chance, rain: weather.rain, snow: weather.snow, sand: weather.sand, blizzard: weather.blizzard, haze: weather.haze, particles: weatherFx.counts, petals: petals.count, strikes: lightning.strikes, flash: lightning.flash, fogColor: '#' + scene.fog.color.getHexString(), sun: sun.intensity }, horizon: { ultraTiles: ultraTiles.size, impostors: impostorCount, impostorsVisible: impostorsEnabled, distantWater: waterSystem.distantCount, fogNear: scene.fog.near, fogFar: scene.fog.far, cameraNear: camera.near, cameraFar: camera.far, stormCulled: camera.far < CAMERA_FAR }, flight: { mode: vehicle.flightMode, progress: vehicle.flight, flying: vehicle.flying, simpleControls: simpleFlight, airspeed: vehicle.airspeed, power: vehicle.power, load: vehicle.load, buffet: vehicle.buffet, wind: [world.wind.x, world.wind.z, world.wind.turbulence], cameraBank, altitude: vehicle.y - world.surface(vehicle.x, vehicle.z), propeller: propellerAngle, turbine: turbineAngle, trail: cycleTrail.count, trailLit: cycleTrail.samples().at(-1)?.strength ?? 0, wingsVisible: car.getObjectByName('WingSeg1_L')?.visible ?? false, wingspan: car.getObjectByName('WingTip_L') ? car.getObjectByName('WingTip_L').getWorldPosition(new THREE.Vector3()).distanceTo(car.getObjectByName('WingTip_R').getWorldPosition(new THREE.Vector3())) : 0, clouds: clouds.count }, quality: { preset: settings.quality, level: levels[qualityLevel].name, pixelRatio: renderer.getPixelRatio(), shadow: sun.shadow.mapSize.x, farShadow: farSun.castShadow ? farSun.shadow.mapSize.x : 0, grassDensity: grass.density }, controls: { sensitivity: settings.sensitivity, tilt: settings.tilt, tiltActive: tiltActive(), pitchAxis: input.pitchAxis ?? null, steer: input.steer ?? null, throttle: throttleInput() }, water: { lakes: waterSystem.count, wakes: waterSystem.wakeCount }, natureAsset: { ready: Boolean(nature), error: natureError, assets: nature?.stats ?? [], instances: natureInstances }, grass: grassStats, metrics: profiler.snapshot(), draws: drawStats.calls, triangles: drawStats.triangles, motionBlur: settings.motionBlur, carMeshes, carDraws, carAsset: { ready: carReady, error: carError, kind: shownAsset?.kind ?? null, name: VEHICLE_SPECS[shownAsset?.kind]?.model ?? null, lean: bikeLean, trailPoints: cycleTrail.count, rider: Boolean(shownAsset?.model.getObjectByName('Rider')), plumes: plumes?.visible ?? 0, vapour: vapour.count, wingAngle: shownAsset?.wing?.rotation.x ?? null, animationDuration: transformation?.duration, hullSpan: car.getObjectByName('Hull_R')?.position.x - car.getObjectByName('Hull_L')?.position.x, triangles: carTriangles, wheelPivots: wheelPivots.map(p => p.parent.position.toArray()), wheelSteer: wheelPivots.map(p => p.rotation.y), wheelSpin: wheelSpinners.map(p => p.rotation.x), headlights: headMat.emissiveIntensity, brakes: brakeMat.emissiveIntensity }, chunks: chunks.size, farTiles: farTiles.size, loading, generation, streamError, pending: pending.size, stalePending: [...pending.values()].filter(job => job.generation !== generation).length, queued: jobs.length, carBatching: carBatching.map(({ before, after }) => ({ before, after })), vehicle: { ...vehicle }, renderPose: { ...vehiclePresentation.pose }, debris: debris.count, fallingTrees: treeBreakage?.count ?? 0, sound: audio ? { muted, played: audio.breaks.played, active: audio.breaks.active, effects: audio.vehicle.played, effectTypes: audio.vehicle.playedBy, gear: audio.vehicle.gear, masterGain: audio.master.gain.value, sfxGain: audio.sfx.gain.value, music: { track: audio.music.track?.id ?? null, playing: audio.music.playing, level: audio.music.level, started: audio.music.started, time: audio.music.time } } : null, brokenProps: world.brokenProps.size, hiddenProps, accumulator, cameraError: cameraPosition.distanceTo(desiredCamera) + cameraTarget.distanceTo(look), camera: cameraPosition.toArray(), target: cameraTarget.toArray(), garage: { open: garage.open, kind: showroom.kind, preview: showroom.previewing } };
+  return { reef: reef && { chunks: reef.chunks, counts: reef.counts, draws: drawStats.calls, triangles: drawStats.triangles }, clouds: { cloudiness: weather.clouds, drift: clouds.drift.toArray(), banks: clouds.count }, time: { hours: clock.hours, clock: clockLabel(clock.hours), day: dayLight.day, night: dayLight.night, sunHeight: dayLight.sun[1], key: sun.intensity, exposure: renderer.toneMappingExposure, headlights: lightsOn }, weather: { kind: weather.target.kind, region: weather.target.region, chance: weather.target.chance, rain: weather.rain, snow: weather.snow, sand: weather.sand, blizzard: weather.blizzard, haze: weather.haze, particles: weatherFx.counts, petals: petals.count, strikes: lightning.strikes, flash: lightning.flash, fogColor: '#' + scene.fog.color.getHexString(), sun: sun.intensity }, horizon: { ultraTiles: ultraTiles.size, impostors: impostorCount, impostorsVisible: impostorsEnabled, distantWater: waterSystem.distantCount, fogNear: scene.fog.near, fogFar: scene.fog.far, cameraNear: camera.near, cameraFar: camera.far, stormCulled: camera.far < CAMERA_FAR }, flight: { mode: vehicle.flightMode, progress: vehicle.flight, flying: vehicle.flying, simpleControls: simpleFlight, airspeed: vehicle.airspeed, power: vehicle.power, load: vehicle.load, buffet: vehicle.buffet, wind: [world.wind.x, world.wind.z, world.wind.turbulence], cameraBank, altitude: vehicle.y - world.surface(vehicle.x, vehicle.z), propeller: propellerAngle, turbine: turbineAngle, trail: cycleTrail.count, trailLit: cycleTrail.samples().at(-1)?.strength ?? 0, wingsVisible: car.getObjectByName('WingSeg1_L')?.visible ?? false, wingspan: car.getObjectByName('WingTip_L') ? car.getObjectByName('WingTip_L').getWorldPosition(new THREE.Vector3()).distanceTo(car.getObjectByName('WingTip_R').getWorldPosition(new THREE.Vector3())) : 0, clouds: clouds.count }, quality: { preset: settings.quality, level: levels[qualityLevel].name, pixelRatio: renderer.getPixelRatio(), shadow: sun.shadow.mapSize.x, farShadow: farSun.castShadow ? farSun.shadow.mapSize.x : 0, grassDensity: grass.density }, controls: { sensitivity: settings.sensitivity, tilt: settings.tilt, tiltActive: tiltActive(), pitchAxis: input.pitchAxis ?? null, steer: input.steer ?? null, throttle: throttleInput() }, water: { lakes: waterSystem.count, wakes: waterSystem.wakeCount }, natureAsset: { ready: Boolean(nature), error: natureError, assets: nature?.stats ?? [], instances: natureInstances }, grass: grassStats, metrics: profiler.snapshot(), draws: drawStats.calls, triangles: drawStats.triangles, motionBlur: settings.motionBlur, carMeshes, carDraws, carAsset: { ready: carReady, error: carError, kind: shownAsset?.kind ?? null, name: VEHICLE_SPECS[shownAsset?.kind]?.model ?? null, lean: bikeLean, trailPoints: cycleTrail.count, rider: Boolean(shownAsset?.model.getObjectByName('Rider')), plumes: plumes?.visible ?? 0, vapour: vapour.count, wingAngle: shownAsset?.wing?.rotation.x ?? null, animationDuration: transformation?.duration, hullSpan: car.getObjectByName('Hull_R')?.position.x - car.getObjectByName('Hull_L')?.position.x, triangles: carTriangles, wheelPivots: wheelPivots.map(p => p.parent.position.toArray()), wheelSteer: wheelPivots.map(p => p.rotation.y), wheelSpin: wheelSpinners.map(p => p.rotation.x), headlights: headMat.emissiveIntensity, brakes: brakeMat.emissiveIntensity }, chunks: chunks.size, farTiles: farTiles.size, loading, generation, streamError, pending: pending.size, stalePending: [...pending.values()].filter(job => job.generation !== generation).length, queued: jobs.length, carBatching: carBatching.map(({ before, after }) => ({ before, after })), vehicle: { ...vehicle }, renderPose: { ...vehiclePresentation.pose }, debris: debris.count, fallingTrees: treeBreakage?.count ?? 0, sound: audio ? { muted, played: audio.breaks.played, active: audio.breaks.active, effects: audio.vehicle.played, effectTypes: audio.vehicle.playedBy, gear: audio.vehicle.gear, masterGain: audio.master.gain.value, sfxGain: audio.sfx.gain.value, music: { track: audio.music.track?.id ?? null, playing: audio.music.playing, level: audio.music.level, started: audio.music.started, time: audio.music.time } } : null, brokenProps: world.brokenProps.size, hiddenProps, accumulator, cameraError: cameraPosition.distanceTo(desiredCamera) + cameraTarget.distanceTo(look), camera: cameraPosition.toArray(), target: cameraTarget.toArray(), garage: { open: garage.open, kind: showroom.kind, preview: showroom.previewing } };
 } };

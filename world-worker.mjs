@@ -1,13 +1,14 @@
-import { createWorld, CHUNK, GRID } from './world.mjs?v=canyons-1';
-import { createTerrain, FAR_GRID, ULTRA_GRID } from './terrain.mjs?v=canyons-1';
+import { createWorld, CHUNK, GRID } from './world.mjs?v=dive-1';
+import { createTerrain, FAR_GRID, ULTRA_GRID } from './terrain.mjs?v=ocean-1';
 import { FAR_TYPES } from './prop-types.mjs?v=canyons-1';
-import { buildGrass } from './grass-data.mjs?v=canyons-1';
-import { buildWaterData, buildDistantWater, buildRiverWater } from './water-data.mjs?v=canyons-1';
+import { buildGrass } from './grass-data.mjs?v=ocean-1';
+import { buildWaterData, buildDistantWater, buildRiverWater } from './water-data.mjs?v=ocean-1';
+import { buildSeabed } from './seabed-data.mjs?v=ocean-1';
 import { buildBridges } from './bridge-data.mjs?v=classes-2';
-import { buildRoadside } from './roadside-data.mjs?v=canyons-1';
+import { buildRoadside } from './roadside-data.mjs?v=ocean-1';
 import { loadRoadsideModels } from './roadside-models.mjs?v=field-1';
 import { buildRocks, rockObstacles } from './arches.mjs?v=canyons-1';
-import { FAR_SIZE, ULTRA_SIZE } from './streaming-layout.mjs?v=canyons-1';
+import { FAR_SIZE, ULTRA_SIZE } from './streaming-layout.mjs?v=ocean-1';
 let world, terrain;
 // The roadside's models (roadside-models.mjs), fetched lazily only by the
 // worker lane that builds near chunks (Worker 1 handles far/horizon/water and
@@ -31,6 +32,12 @@ self.onmessage = async ({ data: job }) => {
     if (job.kind === 'water') {
       const water = buildWaterData(world, job.lake, terrain);
       self.postMessage({ ...job, water, workMs: performance.now() - start }, Object.values(water).map(array => array.buffer));
+      return;
+    }
+    // What grows and swims in the water nearby, a chunk of it at a time.
+    if (job.kind === 'seabed') {
+      const bed = buildSeabed(world, job.cx * CHUNK, job.cz * CHUNK, CHUNK);
+      self.postMessage({ ...job, bed, workMs: performance.now() - start }, Object.values(bed).map(array => array.buffer));
       return;
     }
     const size = job.kind === 'near' ? CHUNK : job.kind === 'ultra' ? ULTRA_SIZE : FAR_SIZE;

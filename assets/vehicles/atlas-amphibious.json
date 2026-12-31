@@ -4,13 +4,49 @@
   "asset": "atlas-amphibious.glb",
   "duration": 2.4,
   "flightDuration": 1.6,
-  "triangles": 65304,
-  "meshes": 108,
+  "submarineDuration": 2.2,
+  "triangles": 74788,
+  "meshes": 140,
   "batching": [
+    {
+      "group": "Dive_Bow",
+      "before": 6,
+      "after": 4
+    },
     {
       "group": "Body",
       "before": 22,
       "after": 7
+    },
+    {
+      "group": "Bridge_Deck",
+      "before": 9,
+      "after": 2
+    },
+    {
+      "group": "Prop_Hub",
+      "before": 2,
+      "after": 2
+    },
+    {
+      "group": "BladeFold_1",
+      "before": 2,
+      "after": 2
+    },
+    {
+      "group": "BladeFold_2",
+      "before": 2,
+      "after": 2
+    },
+    {
+      "group": "BladeFold_3",
+      "before": 2,
+      "after": 2
+    },
+    {
+      "group": "Spare mount",
+      "before": 120,
+      "after": 4
     },
     {
       "group": "Bow_Extension",
@@ -18,8 +54,8 @@
       "after": 7
     },
     {
-      "group": "Bridge_Deck",
-      "before": 9,
+      "group": "Keel_Deploy",
+      "before": 2,
       "after": 2
     },
     {
@@ -56,36 +92,6 @@
       "group": "Jet_R",
       "before": 5,
       "after": 2
-    },
-    {
-      "group": "Keel_Deploy",
-      "before": 2,
-      "after": 2
-    },
-    {
-      "group": "Prop_Hub",
-      "before": 2,
-      "after": 2
-    },
-    {
-      "group": "BladeFold_1",
-      "before": 2,
-      "after": 2
-    },
-    {
-      "group": "BladeFold_2",
-      "before": 2,
-      "after": 2
-    },
-    {
-      "group": "BladeFold_3",
-      "before": 2,
-      "after": 2
-    },
-    {
-      "group": "Spare mount",
-      "before": 120,
-      "after": 4
     },
     {
       "group": "Stern_Deck",
@@ -178,12 +184,12 @@
       "after": 4
     },
     {
-      "group": "Spinner_FR",
+      "group": "Spinner_RL",
       "before": 120,
       "after": 4
     },
     {
-      "group": "Spinner_RL",
+      "group": "Spinner_FR",
       "before": 120,
       "after": 4
     },
@@ -191,11 +197,57 @@
       "group": "Spinner_RR",
       "before": 120,
       "after": 4
+    },
+    {
+      "group": "Dive_Sail",
+      "before": 4,
+      "after": 4
+    },
+    {
+      "group": "Periscope",
+      "before": 3,
+      "after": 3
+    },
+    {
+      "group": "Dive_Tail",
+      "before": 12,
+      "after": 3
+    },
+    {
+      "group": "Pump_Jet",
+      "before": 8,
+      "after": 3
+    },
+    {
+      "group": "Dive_Screw",
+      "before": 8,
+      "after": 1
+    },
+    {
+      "group": "Hydroplane_L",
+      "before": 3,
+      "after": 3
+    },
+    {
+      "group": "Hydroplane_R",
+      "before": 3,
+      "after": 3
+    },
+    {
+      "group": "Pressure_Hull_L",
+      "before": 18,
+      "after": 4
+    },
+    {
+      "group": "Pressure_Hull_R",
+      "before": 18,
+      "after": 4
     }
   ],
   "transformParts": [
-    "Bow_Extension",
     "Bridge_Deck",
+    "Bow_Extension",
+    "Keel_Deploy",
     "Cabin_Slide",
     "Hull_L",
     "Pontoon_L",
@@ -203,11 +255,10 @@
     "Pontoon_R",
     "Jet_L",
     "Jet_R",
-    "Keel_Deploy",
     "Stern_Deck",
     "WheelFold_FL",
-    "WheelFold_FR",
     "WheelFold_RL",
+    "WheelFold_FR",
     "WheelFold_RR"
   ],
   "flightParts": [
@@ -231,5 +282,23 @@
     "WingSeg2_R",
     "WingSeg3_R",
     "WingTip_R"
+  ],
+  "submarineParts": [
+    "Dive_Bow",
+    "Stow_Bow",
+    "Stow_Cabin",
+    "Stow_Hull_L",
+    "Stow_Hull_R",
+    "Stow_Stern",
+    "Stow_Wheels_L",
+    "Stow_Wheels_R",
+    "Dive_Sail",
+    "Periscope",
+    "Dive_Tail",
+    "Pump_Jet",
+    "Hydroplane_L",
+    "Hydroplane_R",
+    "Pressure_Hull_L",
+    "Pressure_Hull_R"
   ]
 }

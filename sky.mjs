@@ -53,14 +53,27 @@ export function installAerialHaze() {
 		hazeColor += mix( keyColor, vec3( keyColor.r ), .4 ) * ( max( keyColor.r - keyColor.b, 0.0 ) / max( keyColor.r, 1e-3 ) ) * ( pow( toward, 5.0 ) * .75 + toward * toward * .18 ) * low * ${SUN_HAZE.toFixed(3)};
 	}
 	#endif
+	// Underwater (fogNear from 0 to 1: how far under the lens is), the fog is
+	// the water itself, thickening evenly from the lens, lighter up toward the
+	// surface and darker down (underwater.mjs's waterShade).
+	if ( fogNear > 0.0 && fogNear <= 1.0 ) {
+		float seen = vFogDepth, up = 0.0;
+		#if defined( STANDARD ) || defined( LAMBERT )
+			seen = length( vViewPosition ); up = dot( - vViewPosition / max( seen, .001 ), viewMatrix[ 1 ].xyz );
+		#endif
+		hazeColor = fogColor * mix( 1.0, up > 0.0 ? 1.0 + up * ( .32 + up * .5 ) : 1.0 + up * .62, fogNear );
+		fogFactor = mix( smoothstep( fogFar * .24, fogFar, seen ), 1.0 - exp( - 3.1 * pow( seen / fogFar, 1.35 ) ), fogNear );
+	}
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, hazeColor, fogFactor );`);
 }
 
-export function createSky(scene) {
+// uBelow, uUnder: the water a sub is about to dive into (water.mjs shares
+// them), for where no land is drawn behind it.
+export function createSky(scene, { uBelow = { value: new THREE.Vector4() }, uUnder = { value: new THREE.Vector2() } } = {}) {
   const color = () => ({ value: new THREE.Color() }), vec = () => ({ value: new THREE.Vector3(0, 1, 0) });
   const uniforms = {
     uZenith: color(), uHorizon: color(), uSunColor: color(), uCloudLit: color(), uCloudShade: color(),
-    uSunDir: vec(), uMoonDir: vec(), uDay: { value: 1 }, uNight: { value: 0 }, uGlow: { value: 0 },
+    uBelow, uUnder, uSunDir: vec(), uMoonDir: vec(), uDay: { value: 1 }, uNight: { value: 0 }, uGlow: { value: 0 },
     uCover: { value: 0 }, uClouds: { value: .38 }, uTime: { value: 0 }, uDust: { value: 0 }, uNoise: { value: noiseTexture() },
     uSynth: { value: 0 }, uMeteorFrom: vec(), uMeteorDir: vec(), uMeteor: { value: new THREE.Vector3() }, ...Object.fromEntries(['horizon', 'low', 'mid', 'high', 'zenith', 'glow', 'sunTop', 'sunMid', 'sunLow'].map(name => [`uSw_${name}`, { value: new THREE.Color(SYNTHWAVE[name]) }])),
   };
@@ -72,7 +85,7 @@ export function createSky(scene) {
     vertexShader: 'varying vec3 vDir; void main(){ vDir=position; gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.0)).xyww; }',
     fragmentShader: `varying vec3 vDir;
       uniform vec3 uZenith, uHorizon, uSunColor, uCloudLit, uCloudShade, uSunDir, uMoonDir;
-      uniform float uDay, uNight, uGlow, uCover, uClouds, uTime, uDust; uniform sampler2D uNoise;
+      uniform float uDay, uNight, uGlow, uCover, uClouds, uTime, uDust; uniform sampler2D uNoise; uniform vec4 uBelow; uniform vec2 uUnder;
       float fbm(vec2 p){
         float n=texture2D(uNoise,p).r*.5;
         p=mat2(.8,-.6,.6,.8)*p*2.03; n+=texture2D(uNoise,p).r*.25;
@@ -230,6 +243,9 @@ export function createSky(scene) {
         gl_FragColor=vec4(col,1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        // Through a surface clearing for a dive, past the last of the bed:
+        // open water (as underwater.mjs's waterShade has it).
+        if(uUnder.y>0.0) gl_FragColor.rgb=mix(gl_FragColor.rgb,uBelow.rgb*(1.0+y*.62),uUnder.y*step(y,0.0));
         // A fixed sub-step dither (the same for a pixel every frame, so it
         // never shimmers) breaks the smooth gradients' 8-bit bands.
         gl_FragColor.rgb+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.0;

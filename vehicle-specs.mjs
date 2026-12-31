@@ -27,7 +27,7 @@ export const VEHICLE_SPECS = {
     ],
   },
   atlas: {
-    name: 'ATLAS', model: 'ATLAS Amphibious', tagline: 'An expedition 4×4 that sails across lakes and unfolds wings to fly.',
+    name: 'ATLAS', model: 'ATLAS Amphibious', tagline: 'An expedition 4×4 that sails, dives and flies.',
     figures: { topSpeed: 301, accel100: .9, grassSpeed: 236, dirtSpeed: 265, turnRate: 47, climb: 50, waterSpeed: 55, airspeed: 340 },
     ratings: [
       { key: 'speed', label: 'Max speed', score: 7, detail: '301 km/h on tarmac' },
@@ -39,6 +39,7 @@ export const VEHICLE_SPECS = {
     features: [
       { key: 'plane', title: 'Flies', keys: 'F', text: 'Past 115 km/h, wings unfold and a propeller carries it up to 340 km/h. Loops and barrel rolls welcome.' },
       { key: 'boat', title: 'Sails', keys: 'auto', text: 'Deep water deploys pontoons and a jet drive: about 55 km/h afloat, back on its wheels at the shore.' },
+      { key: 'submarine', title: 'Submarine', keys: 'G', text: 'Dive in 5 m of water or more. Space raises the sub, Shift takes it deeper. Press G again to surface.' },
       { key: 'climb', title: 'Climbs', keys: null, text: 'Big tyres and ground clearance: holds its pace on grass and climbs faces up to about 50°.' },
     ],
   },
@@ -62,4 +63,4 @@ export const VEHICLE_SPECS = {
   },
 };
 // Features the garage can show on the model: ATLAS forms, Roadster thrusters, the bike's trail.
-export const PREVIEWS = { atlas: ['plane', 'boat'], roadster: ['boost', 'hover', 'wing'], lightcycle: ['plane', 'boost'] };
+export const PREVIEWS = { atlas: ['plane', 'boat', 'submarine'], roadster: ['boost', 'hover', 'wing'], lightcycle: ['plane', 'boost'] };

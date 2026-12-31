@@ -1,4 +1,4 @@
-"""Author ATLAS's reversible car-to-boat and car-to-plane transformations.
+"""Author ATLAS's reversible boat, plane and submarine transformations.
 
 Blender --background --python scripts/build-amphibious.py
 Reuses the editable expedition car, preserving its original source asset.
@@ -9,6 +9,8 @@ Transform_To_Plane, frames 1–81: telescope tapered wings out of the body sides
 and fold their winglets up, extend twin tail booms that raise fins and slide
 the tailplane's halves together, and push a folding propeller out through the
 grille. The wheels stay down as landing gear.
+Transform_To_Submarine, frames 1–111: starting from the boat, dock the
+pontoons, seal the pressure hull, extend the screw, planes and periscope.
 Each transformation is its own NLA track, exported as its own glTF clip.
 """
 import bpy, bmesh, math, json
@@ -324,7 +326,7 @@ for sign,label in [(-1,'L'),(1,'R')]:
     stab=group_at('Tail_Stabilizer_'+label,tuple(boom_at(sign,2.24)),b2)
     level,front=boom_at(sign,2.24).y,boom_at(sign,1.98).z
     surface('Tailplane '+label,[((x,level,front-.4*.64),.64) for x in (sign*.9,sign*.006)],stab,'Paint_Copper',.1,hinge=.68)
-    for group,slide in ((b2,1.44),(b1,1.28)): group.location-=p(AFT*slide)
+    for boom,slide in ((b2,1.44),(b1,1.28)): boom.location-=p(AFT*slide)
     animate(b1,[(1,(0,0,0),(0,0,0),(1,1,1)),(4,(0,0,0),(0,0,0),(1,1,1)),(32,AFT*1.28,(0,0,0),(1,1,1)),(81,AFT*1.28,(0,0,0),(1,1,1))])
     animate(b2,[(1,(0,0,0),(0,0,0),(1,1,1)),(16,(0,0,0),(0,0,0),(1,1,1)),(46,AFT*1.44,(0,0,0),(1,1,1)),(81,AFT*1.44,(0,0,0),(1,1,1))])
     # Blender scale axes: x across, z up.
@@ -358,8 +360,146 @@ hub.location-=p((0,0,PROP_SLIDE))
 animate(hub,[(1,(0,0,0),(0,0,0),(1,1,1)),(4,(0,0,0),(0,0,0),(1,1,1)),(32,(0,0,PROP_SLIDE),(0,0,0),(1,1,1)),(81,(0,0,PROP_SLIDE),(0,0,0),(1,1,1))])
 push(hub,'Transform_To_Plane')
 
+# ---- Transform_To_Submarine. The boat track stays at its last frame.
+# Independent carriages move the boat's actual parts, without ever keying
+# the same channel on two tracks. The game skips the enclosed parts at sea.
+SUB='Transform_To_Submarine'
+zero=(0,0,0); unit=(1,1,1)
+def dive(o,*keys):
+    poses=list(keys)
+    if poses[0][0]>1: poses.insert(0,(1,*poses[0][1:]))
+    if poses[-1][0]<111: poses.append((111,*poses[-1][1:]))
+    animate(o,poses); push(o,SUB)
+def slide(name,nodes,shift,start,end):
+    carriage=group(name,parent=nodes[0].parent)
+    for o in nodes: o.parent=carriage
+    dive(carriage,(start,zero,zero,unit),(end,shift,zero,unit))
+
+core=group('Dive_Core',parent=root)
+body.parent=core
+for axle in ('FL','FR','RL','RR'): bpy.data.objects['WheelFold_'+axle].parent=core
+slide('Stow_Cabin',[cabin],(0,-.62,.42),1,34)
+slide('Stow_Bow',[bow,keel],(0,.40,-.66),8,48)
+slide('Stow_Stern',[stern,bpy.data.objects['Jet_L'],bpy.data.objects['Jet_R']],(0,.46,.97),8,48)
+for sign,label,hull in [(-1,'L',left),(1,'R',right)]:
+    travel=(-sign*.91,.52,-.12)
+    slide('Stow_Hull_'+label,[hull],travel,15,55)
+    slide('Stow_Wheels_'+label,[bpy.data.objects['WheelFold_'+axle+label] for axle in 'FR'],travel,15,55)
+
+material('Dive_Cyan',(.04,.56,.66),(.06,.88,1),3)
+mid=1.36
+# (lengthwise station, half beam, half height). Two curved skins rise
+# around the cabin, meeting along the keel and the spine. Separate bands
+# keep the ivory coach line from the expedition car.
+sections=[(-4.30,.52,.52),(-3.85,.67,.68),(-3.20,1.03,.90),(-2.35,1.40,1.16),
+    (-1.55,1.55,1.32),(-.65,1.58,1.36),(.65,1.58,1.36),(1.70,1.56,1.34),
+    (2.65,1.46,1.26),(3.12,1.32,1.15),(3.50,1.09,.99),(3.70,.88,.86)]
+def band(name,start,end,n,parent,mat,stations=sections):
+    rings=[]
+    angles=[math.radians(start+(end-start)*i/n) for i in range(n+1)]
+    for z,w,h in stations:
+        # Make the shared seam exactly x=0 on both sides, even after packing.
+        rings.append([(0.0 if abs(a)==math.pi/2 else sign*(w-d)*math.cos(a),mid+(h-d)*math.sin(a),z)
+            for d,arc in [(0,angles),(.035,reversed(angles))] for a in arc])
+    skin(name,rings,parent,mat,45)
+for sign,label,nav in [(-1,'L','Nav_Red'),(1,'R','Nav_Green')]:
+    shell=group_at('Pressure_Hull_'+label,(0,mid,0),root)
+    band('Lower casing',-90,-12,8,shell,'Graphite')
+    band('Waterline',-12,-6,1,shell,'Roof_Ivory')
+    band('Upper casing',-6,90,10,shell,'Paint_Copper')
+    # Slim circumferential joints pick out the removable bow and tail.
+    for z,w,h,slope in ((-2.35,1.40,1.16,.20),(2.65,1.46,1.26,-.23)):
+        band('Collar',-6,90,10,shell,'Roof_Ivory',[(z+d,w+.016+d*slope,h+.016+d*slope) for d in (-.036,.036)])
+    for k in range(5):
+        z=-1.98+k*.13
+        h=1.16+(z+2.35)*.20
+        band('Ballast vent',48,71,4,shell,'Graphite',[(z+d,h+.24+.009+d*.2,h+.009+d*.2) for d in (-.034,.034)])
+    for z in (-1.23,-.41,.41,1.23):
+        at=(sign*(1.46 if abs(z)<1 else 1.44),mid+.35,z)
+        normal=(sign,.31,0)
+        lathe('Porthole flange',at,normal,[(-.04,.26),(.075,.26),(.10,.23)],shell,'Roof_Ivory',16)
+        lathe('Porthole glass',at,normal,[(.10,.198),(.13,.177),(.14,.08)],shell,'Smoked_Glass',16)
+    # Each shell first clears its pontoon, rolls upright, then locks.
+    dive(shell,(3,(sign*.45,-.52,0),zero,(.32,.38,.13)),
+        (23,(sign*1.20,-.26,0),(0,0,-sign*.50),(.72,.68,.32)),
+        (46,(sign*.54,.04,0),(0,0,-sign*.26),(.95,.94,.93)),
+        (65,zero,zero,unit))
+
+    # Hinged hydroplanes swing out of longitudinal slots, with lit tips.
+    pivot=Vector((sign*1.37,mid-.025,1.89))
+    fin=group_at('Hydroplane_'+label,pivot,root)
+    def foil_station(span,chord):
+        return place(section(.14,n=8),pivot+Vector((sign*span,0,-span*.32)),chord,(0,0,1),(0,1,0))
+    skin('Diving plane',[foil_station(*s) for s in ((-.16,1.03),(.54,.85),(1.39,.5))],fin,'Paint_Copper')
+    skin('Diving plane cap',[foil_station(*s) for s in ((1.39,.5),(1.52,.46),(1.59,.25))],fin,'Roof_Ivory')
+    box('Running light',(sign*2.93,mid,1.38),(.09,.06,.19),fin,nav,.012)
+    dive(fin,(50,(-sign*.83,-.26,-.50),(0,sign*1.53,0),(.68,.55,1)),
+        (67,(-sign*.06,0,0),(0,sign*1.53,0),unit),(97,zero,zero,unit))
+
+# Domed forward viewport and searchlights.
+nose=group_at('Dive_Bow',(0,mid,3.65),root)
+lathe('Viewport seal',(0,mid,3.65),(0,0,1),[(-.12,1.03),(.05,.96),(.14,.85)],nose,'Roof_Ivory',32)
+lathe('Survey dome',(0,mid,3.65),(0,0,1),[(.12,.85),(.33,.76),(.50,.58),(.63,.32),(.67,.02)],nose,'Smoked_Glass',32)
+for sign in (-1,1):
+    lathe('Searchlight hood',(sign*.87,mid-.25,3.58),(0,0,1),[(-.22,.2),(.22,.19)],nose,'Graphite')
+    lathe('Searchlight lens',(sign*.87,mid-.25,3.58),(0,0,1),[(.22,.15),(.26,.145)],nose,'Nav_White')
+dive(nose,(20,(0,-.28,-2.38),zero,(.42,.42,.42)),(63,zero,zero,unit))
+
+# The tail extends in two stages. The cross of swept fins travels on the
+# first sleeve, the shrouded seven-bladed screw travels on the second.
+tail=group_at('Dive_Tail',(0,mid,-3.35),root)
+for k in range(4):
+    a=k*math.pi/2
+    outward=Vector((math.sin(a),math.cos(a),0)); across=Vector((math.cos(a),-math.sin(a),0))
+    def stern_foil(r,chord):
+        return place(section(.13,n=7),Vector((0,mid,-3.03-r*.51))+outward*r,chord,(0,0,1),across)
+    tip=1.84 if k%2 else 1.30 if k==2 else 1.94
+    skin('Tail fin',[stern_foil(*s) for s in ((.29,1.54),(tip-.19,.73))],tail,'Paint_Copper')
+    skin('Tail cap',[stern_foil(*s) for s in ((tip-.19,.73),(tip-.04,.66),(tip,.56))],tail,'Roof_Ivory')
+    box('Tail marker',tuple(Vector((0,mid,-3.03-tip*.51-.39))+outward*(tip-.10)),(.074,.074,.08),tail,'Nav_Red',.01)
+shaft=Vector((0,mid,-4.42))
+drive=group_at('Pump_Jet',shaft,tail)
+lathe('Screw bearing',shaft,(0,0,-1),[(-.53,.59),(-.14,.52),(-.03,.27),(.19,.18)],drive,'Graphite',24)
+for k in range(4):
+    a=math.pi*(.25+k*.5)
+    beam('Duct support',shaft+Vector((.28*math.cos(a),.28*math.sin(a),.12)),
+        shaft+Vector((.69*math.cos(a),.69*math.sin(a),0)),.047,drive,'Graphite')
+ring('Jet inlet',tuple(shaft),.70,drive,'Roof_Ivory')
+ring('Jet outlet',(0,mid,-4.75),.70,drive,'Dive_Cyan')
+skin('Duct', [[(r*math.cos(a),mid+r*math.sin(a),z) for r,z in ((.74,-4.42),(.74,-4.75),(.66,-4.75),(.66,-4.42))]
+    for a in (i*math.pi/16 for i in range(33))],drive,'Graphite')
+screw=group_at('Dive_Screw',(0,mid,-4.64),drive)
+lathe('Screw hub',shaft,(0,0,-1),[(.15,.19),(.28,.192),(.39,.13),(.45,.03)],screw,'Brushed_Alloy')
+for k in range(7):
+    a=k*math.tau/7
+    def screw_blade(r,sweep,chord,pitch):
+        out=Vector((math.sin(a+sweep),math.cos(a+sweep),0))
+        along=Vector((out.y,-out.x,0))*math.cos(pitch)+Vector((0,0,math.sin(pitch)))
+        return place(section(.14,.04,6),shaft+out*r+Vector((0,0,-.22)),chord,along,out.cross(along))
+    skin('Swept blade',[screw_blade(*s) for s in ((.12,0,.15,.85),(.35,.1,.26,.65),(.56,.34,.23,.45),(.63,.56,.10,.32))],screw,'Brushed_Alloy')
+dive(drive,(48,(0,0,1.10),zero,(.28,.4,.28)),(84,zero,zero,unit))
+dive(tail,(17,(0,-.2,2.15),zero,(.28,.38,.28)),(53,(0,0,.60),zero,(.48,.9,.48)),(75,zero,zero,unit))
+
+# Streamlined sail with a glazed band. The scope rises only after the
+# hatch has cleared the casing, and withdraws first on the way back.
+sail=group_at('Dive_Sail',(0,2.52,.08),root)
+def tower_ring(y,width,length):
+    return [(width*math.cos(a),y,.08+length*math.sin(a)) for a in (i*math.pi/10 for i in range(20))]
+for name,mat,profile in [
+    ('Sail','Paint_Copper',[(2.39,.43,1.10),(2.72,.40,.92),(3.22,.32,.69)]),
+    ('Observation slit','Smoked_Glass',[(3.22,.32,.69),(3.37,.31,.66)]),
+    ('Hatch','Roof_Ivory',[(3.37,.325,.68),(3.45,.29,.62),(3.48,.23,.51)])]:
+    skin(name,[tower_ring(*s) for s in profile],sail,mat)
+scope=group_at('Periscope',(0,3.4,.26),sail)
+lathe('Mast',(0,3.4,.26),(0,1,0),[(-.49,.075),(.53,.075)],scope,'Graphite')
+lathe('Optics housing',(0,3.91,.26),(0,0,1),[(-.11,.075),(-.05,.11),(.23,.11)],scope,'Roof_Ivory')
+lathe('Optics',(0,3.91,.26),(0,0,1),[(.23,.08),(.25,.08)],scope,'Dive_Cyan')
+box('Stern lamp',(0,3.29,-.59),(.20,.05,.04),sail,'Dive_Cyan',.012)
+dive(scope,(83,(0,-.64,0),zero,unit),(111,zero,zero,unit))
+dive(sail,(45,(0,-1.32,0),zero,(.66,.66,.4)),(85,zero,zero,unit))
+
 root['asset']='ATLAS Amphibious / mechanically transforming expedition vehicle'
-root['transformDuration']=2.4; root['flightDuration']=1.6
+root['transformDuration']=2.4; root['flightDuration']=1.6; root['submarineDuration']=2.2
 scene.timeline_markers.clear()
 for name,frame in [('CAR',1),('UNLATCH',22),('HULLS SPREAD / WHEELS OUT',60),('WHEELS STOWED',92),('BOW EXTENDS',95),('BOAT / JETS LOCK',121)]: scene.timeline_markers.new(name,frame=frame)
 scene.frame_set(1)
@@ -394,10 +534,11 @@ bpy.ops.export_scene.gltf(filepath=str(OUT/'atlas-amphibious.glb'),export_format
     export_animation_mode='NLA_TRACKS',export_frame_step=1)
 for o in root.children_recursive:
     if o.type=='MESH': o.data.calc_loop_triangles()
-meta={'name':'ATLAS Amphibious','source':'atlas-amphibious.blend','asset':'atlas-amphibious.glb','duration':2.4,'flightDuration':1.6,
+meta={'name':'ATLAS Amphibious','source':'atlas-amphibious.blend','asset':'atlas-amphibious.glb','duration':2.4,'flightDuration':1.6,'submarineDuration':2.2,
     'triangles':sum(len(o.data.loop_triangles) for o in root.children_recursive if o.type=='MESH'),
     'meshes':sum(o.type=='MESH' for o in root.children_recursive),'batching':batching,
     'transformParts':[o.name for o in root.children_recursive if o.get('clip')=='Transform_To_Boat'],
-    'flightParts':[o.name for o in root.children_recursive if o.get('clip')=='Transform_To_Plane']}
+    'flightParts':[o.name for o in root.children_recursive if o.get('clip')=='Transform_To_Plane'],
+    'submarineParts':[o.name for o in root.children_recursive if o.get('clip')==SUB]}
 (OUT/'atlas-amphibious.json').write_text(json.dumps(meta,indent=2)+'\n')
 print('AMPHIBIOUS_EXPORT '+json.dumps(meta))

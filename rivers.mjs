@@ -1,4 +1,4 @@
-// Rivers: each inland sea is fed by one to three rivers. A river is traced
+// Rivers: each inland sea is fed by one to three rivers, an ocean by four to six. A river is traced
 // upstream from a point on the shore, climbing inland by the broad lie of the
 // land and wandering as it goes, for a few kilometres until it reaches the
 // hills, a lake or another river. Its water level only ever rises upstream
@@ -7,7 +7,7 @@
 // where it crosses a dip, low banks hold the water in. Pure logic, shared by
 // the worker (terrain, water meshes) and the main thread (physics).
 import { hash, smoothstep, clamp } from './noise.mjs?v=regions-1';
-import { lakeRadius } from './lakes.mjs?v=canyons-1';
+import { lakeRadius, offshore } from './lakes.mjs?v=ocean-1';
 
 // A river ends at most 6 km from its mouth, on its sea's shore: seas further
 // than that beyond their shores have no rivers here.
@@ -37,7 +37,7 @@ export function createRivers({ seed, ground, wet, seasNear, mountainAt }) {
   }
   function* build(sea) {
     const key = [...sea.id].reduce((h, c) => h * 31 + c.charCodeAt(0) | 0, 7);
-    const count = 1 + (hash(key, 1, seed + 2200) < .65) + (hash(key, 2, seed + 2200) < .3), list = [], base = hash(key, 3, seed + 2200) * Math.PI * 2;
+    const count = (sea.ocean ? 4 : 1) + (hash(key, 1, seed + 2200) < .65) + (hash(key, 2, seed + 2200) < .3), list = [], base = hash(key, 3, seed + 2200) * Math.PI * 2;
     for (let r = 0; r < count; r++) {
       const angle = base + r * Math.PI * 2 / count + (hash(key, 10 + r, seed + 2200) - .5) * 1.2;
       const river = yield* trace(`${sea.id}/${r}`, sea, angle, 2500 + 3500 * hash(key, 20 + r, seed + 2200), list);
@@ -49,6 +49,8 @@ export function createRivers({ seed, ground, wet, seasNear, mountainAt }) {
   function* trace(id, sea, angle, length, siblings) {
     let ox = Math.sin(angle), oz = Math.cos(angle), x = sea.x, z = sea.z;
     // Walk out from the middle of the sea to its shore: the river's mouth.
+    // (An ocean's is kilometres off: start just inside it.)
+    if (sea.ocean) { const out = Math.min(sea.rx, sea.rz) / 2, shore = out - offshore(sea, x + ox * out, z + oz * out) - 60; x += ox * shore; z += oz * shore; }
     for (let k = 0; k < 200 && wet(x, z); k++) { x += ox * 20; z += oz * 20; }
     if (wet(x, z)) return null;
     x -= ox * 30; z -= oz * 30; // start just inside the shore band
@@ -78,7 +80,7 @@ export function createRivers({ seed, ground, wet, seasNear, mountainAt }) {
     // Extend the mouth straight through the sea's beach rim into deep water
     // (sea basins cross lake.level around r ≈ 0.93) without shifting upstream paths.
     let mx = xs[xs.length - 1], mz = zs[zs.length - 1];
-    for (let step = 0; step < 16 && lakeRadius(sea, mx, mz) > .85; step++) {
+    for (let step = 0; step < 16 && (sea.ocean ? offshore(sea, mx, mz) > -230 : lakeRadius(sea, mx, mz) > .85); step++) {
       mx -= ox * STEP; mz -= oz * STEP;
       xs.push(mx); zs.push(mz);
     }
@@ -90,7 +92,7 @@ export function createRivers({ seed, ground, wet, seasNear, mountainAt }) {
       const h = ground(xs[k], zs[k]);
       // Inside the sea's shore band the estuary stays at sea level; upstream
       // it rises at most 3%, never above the ground.
-      level[k] = k === count - 1 || lakeRadius(sea, xs[k], zs[k]) < 1.05 ? sea.level - .05 : Math.max(level[k + 1], Math.min(h - .8, level[k + 1] + STEP * .03));
+      level[k] = k === count - 1 || (sea.ocean ? offshore(sea, xs[k], zs[k]) < 60 : lakeRadius(sea, xs[k], zs[k]) < 1.05) ? sea.level - .05 : Math.max(level[k + 1], Math.min(h - .8, level[k + 1] + STEP * .03));
       const fromSource = k * STEP, grown = smoothstep(0, 3000, fromSource);
       width[k] = 5 + 21 * grown; depth[k] = 1 + 2.4 * grown;
       points[k * 2] = xs[k]; points[k * 2 + 1] = zs[k];

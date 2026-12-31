@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { GRID, smoothstep, clamp, cellWeights, splitsAlongAD } from './world.mjs?v=canyons-1';
+import { GRID, smoothstep, clamp, cellWeights, splitsAlongAD } from './world.mjs?v=dive-1';
 // The far and horizon tiers' grids: fine enough that mountains and cliffs keep
 // their shape, and the way the light falls on them, as they come nearer (at
 // 24 m and 48 m whole crags and canyon walls moved by up to 30 m).
@@ -8,7 +8,7 @@ export const FAR_GRID = 8, ULTRA_GRID = 24;
 // or second point, and in the far tier from those between too wherever the
 // land is steep or its cover changes (coversOf).
 const COVER_EVERY = { [FAR_GRID]: 3, [ULTRA_GRID]: 2 };
-import { lakeRadius } from './lakes.mjs?v=canyons-1';
+import { lakeRadius, offshore } from './lakes.mjs?v=ocean-1';
 import { SNOW_LINE, TREELINE, MAKEUP, presence, regionsOf } from './regions.mjs?v=canyons-1';
 import { noise } from './noise.mjs?v=regions-1';
 export function createTerrain(world) {
@@ -20,6 +20,9 @@ export function createTerrain(world) {
   const ground = (color, is) => ({ color: new THREE.Color(color), is: MAKEUP.map(kind => is[kind] ?? 0) });
   const common = { grass: ground('#7e9059', { grass: 1 }), lush: ground('#536e48', { grass: 1 }), dry: ground('#b2a477', { rock: 1 }), alpine: ground('#8f9463', { grass: .5, rock: .5 }),
     sand: ground('#d9b873', { sand: 1 }), scree: ground('#99958b', { rock: 1 }), snow: ground('#e2e5e3', { snow: 1 }) };
+  // The beds of lakes, seas and oceans (seabed below).
+  const bed = { sand: ground('#f2dcaa', { sand: 1 }), coarse: ground('#d6b988', { sand: .8, rock: .2 }), reef: ground('#927f6d', { rock: 1 }), algae: ground('#66704a', { rock: .7, grass: .3 }), meadow: ground('#5f7443', { grass: 1 }),
+    mud: ground('#77705a', { rock: .5, sand: .5 }), silt: ground('#a8a48c', { sand: .7, rock: .3 }), ooze: ground('#5c6066', { sand: .5, rock: .5 }), stone: ground('#6a6d6b', { rock: 1 }) };
   const granite = new THREE.Color('#8e9385'), graniteDark = new THREE.Color('#72776f'), ROCK = MAKEUP.map(kind => kind === 'rock' ? 1 : 0);
   // What each region lays on it (ground, regions.mjs), in the table's order.
   const laid = regionsOf(world).filter(region => region.ground || region.beaches).map((region, at) => {
@@ -41,6 +44,22 @@ export function createTerrain(world) {
   // The midday sun's direction across the ground: slopes facing it are drier
   // and hold less snow.
   const sunX = -.872, sunZ = .489;
+  // What covers the bed of open water, by its depth and what grows there
+  // (seabed-data.mjs plants the same patches): pale sand and meadows in the
+  // shallows, coral rubble round the reefs, silt and then ooze in the dark,
+  // bare stone wherever it is steep.
+  function seabed(x, z, h, lake, slope) {
+    const depth = lake.level - h, reef = world.reefAt(x, z), blotch = noise(x / 19 + 5, z / 19, seed + 24);
+    const base = lake.sea ? bed.sand : bed.mud;
+    tmpColor.copy(base.color); made.set(base.is);
+    lay(bed.coarse, smoothstep(.45, .75, blotch) * .5);
+    lay(bed.meadow, world.meadowAt(x, z) * smoothstep(1, 2.4, depth) * (1 - smoothstep(9, 15, depth)) * .72);
+    lay(bed.reef, smoothstep(.12, .6, reef) * smoothstep(2, 4, depth) * (lake.sea ? .85 : .5));
+    lay(bed.algae, smoothstep(.12, .6, reef) * smoothstep(.4, .7, noise(x / 9, z / 9 + 3, seed + 25)) * smoothstep(2, 4, depth) * .7);
+    lay(bed.silt, smoothstep(28, 62, depth) * (.9 - .5 * reef));
+    lay(bed.ooze, smoothstep(70, 130, depth) * .8);
+    lay(bed.stone, smoothstep(.45, .85, slope) * .9);
+  }
   // What covers the ground at a point: its colour, what it is made of, and how
   // much its rock lies in beds, put in place i of a tile's (coversOf). step:
   // the tile's grid (m).
@@ -53,7 +72,13 @@ export function createTerrain(world) {
     // (On the far tier's 8 m grid the points 12 m off lie between its own: halfway between those 8 and 16 m off is as good.)
     const over24 = (dx, dz) => (step === FAR_GRID ? (across(dx * 8, dz * 8) + across(dx * 16, dz * 16)) / 2 : across(dx * 12, dz * 12)) / 24;
     const wx = over24(1, 0), wz = over24(0, 1);
-    const slope = Math.hypot(wx, wz), mountain = world.mountainAt(x, z);
+    const slope = Math.hypot(wx, wz), under = world.lakeAt?.(x, z);
+    if (under && h < under.level - 1.6) {
+      seabed(x, z, h, under, slope);
+      color[i * 3] = tmpColor.r; color[i * 3 + 1] = tmpColor.g; color[i * 3 + 2] = tmpColor.b; makeup.set(made, i * 4); beds[i] = 0;
+      return;
+    }
+    const mountain = world.mountainAt(x, z);
     for (const { region, at } of laid) share[at] = presence(world, region, x, z, h);
     // 1 facing the midday sun, -1 facing away (flat ground counts as neither).
     const sunny = clamp(-(wx * sunX + wz * sunZ) / (slope + .05), -1, 1) * smoothstep(.05, .3, slope);
@@ -104,10 +129,10 @@ export function createTerrain(world) {
     // Snow above a ragged line, lower on shady faces; the steepest faces shed it.
     const line = SNOW_LINE + (noise(x / 180, z / 180, seed + 21) - .5) * 50 + sunny * 25;
     lay(common.snow, smoothstep(line - 15, line + 25, h) * (1 - smoothstep(.85, 1.2, slope)) * .92);
-    const lake = world.lakeAt?.(x, z);
+    const lake = under;
     // (No sandy beaches round the Frostlands' frozen lakes: snow lies to the ice.)
     if (lake) {
-      let beach = (1 - smoothstep(.5, 3.8, h - lake.level)) * (1 - smoothstep(1.05, lake.sea ? 1.3 : 1.4, lakeRadius(lake, x, z))) * .84;
+      let beach = (1 - smoothstep(lake.ocean ? 2.5 : .5, lake.ocean ? 6.5 : 3.8, h - lake.level)) * (lake.ocean ? 1 - smoothstep(70, 190, offshore(lake, x, z)) : 1 - smoothstep(1.05, lake.sea ? 1.3 : 1.4, lakeRadius(lake, x, z))) * .84;
       for (const { at, beaches } of beachless) beach *= 1 - smoothstep(beaches[0], beaches[1], share[at]);
       lay(common.sand, beach);
     }

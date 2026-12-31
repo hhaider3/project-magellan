@@ -2,7 +2,7 @@
 
 **Play it: [project-magellan.pages.dev](https://project-magellan.pages.dev/)**
 
-An endless, procedurally generated world to drive, sail and fly through: meadows, pine country, deserts, red-rock canyons with natural arches, snowy ridges, the snowbound Frostlands, lakes, rivers and inland seas, with jump ramps, barrel-roll ramps, camps and lookout towers along the way. Your vehicle, the ATLAS, is an off-road 4×4 that turns into a boat in deep water and unfolds into a plane on demand. Or take the Roadster, a low supercar with cold-gas thrusters that boosts, hovers and skims across lakes.
+An endless, procedurally generated world to drive, sail and fly through: meadows, pine country, deserts, red-rock canyons with natural arches, snowy ridges, the snowbound Frostlands, lakes, rivers, inland seas and deep oceans with coral reefs, with jump ramps, barrel-roll ramps, camps and lookout towers along the way. Your vehicle, the ATLAS, is an off-road 4×4 that sails as a boat, dives as a submarine and unfolds into a plane. Or take the Roadster, a low supercar with cold-gas thrusters that boosts, hovers and skims across lakes.
 
 Every visit generates a new world. Add `?seed=123456` to a link to share or revisit the same one, or `?region=canyons` (or `desert`, `frost`, `peaks`, `woods`…) to start in one of its regions.
 
@@ -79,7 +79,7 @@ You need a browser with WebGL, WebAssembly and module workers. Everything else i
 | E | Roadster: boost on the rear thrusters (hold) |
 | Q E | Light Cycle: lean further left / right (it also leans by itself as it turns); leaning into a turn tightens it |
 | ↓ ↑ | Light Cycle: lift and lower the front wheel (W/S drive it) |
-| G | Roadster: suction fans on / off. Light Cycle: arm flight (it leaps into the air at 180 km/h and unfolds into a jet); press again to disarm, or in the air to fold and land |
+| G | Dive or surface in the ATLAS. Roadster: suction fans on / off. Light Cycle: arm flight (it leaps into the air at 180 km/h and unfolds into a jet); press again to disarm, or in the air to fold and land |
 | R | Recover onto nearby clear ground |
 | C | Camera: chase, wide or bonnet |
 | V | Switch vehicle where you are: the ATLAS, the Roadster and the Light Cycle (also the ⇄ button at the top right) |
@@ -91,6 +91,16 @@ You need a browser with WebGL, WebAssembly and module workers. Everything else i
 | 1 / 2 / 3 / 4 | Jump to sunrise, noon, sunset or night (also **Time** in the menu) |
 
 In the water the same keys drive the boat: W/S thrust, A/D steer, Shift slows down. You can't jump while floating. The Light Cycle never floats either: reach water and its neon boost fires, however little charge is left, and holds until the far shore while it rides across at up to 500 km/h. The Roadster never floats: over water it skims on its thrusters and drives as it does on land.
+
+### Diving with ATLAS
+
+Sail into open water at least 5 m deep and press **G** to dive. The hull seals before the descent. Use **W/S** for thrust and **A/D** to steer. Hold **Space** to rise or **Shift** to go deeper. Release both to hold depth. The longer you hold, the faster it goes, and it moves faster the deeper it is: about 13 seconds from the surface to 90 m. The dashboard shows your depth and how much room you have beneath the keel.
+
+The headlights are dive lights underwater (**L**), and they matter: little daylight reaches below about 60 m.
+
+Press **G** to surface and return to boat mode. In the shallows the ATLAS surfaces automatically. Pressing **F** underwater brings you up before unfolding the wings.
+
+To try it, start with `?seed=3&test=ocean` (afloat over a reef), `?seed=3&test=abyss` (past the drop-off) or `?seed=3&test=boat` (a pond), or preview the animation under **View cars → ATLAS → Submarine**.
 
 ### Flying
 
@@ -115,6 +125,7 @@ On phones and compact windows:
 - **Steering slider** (lower left): slide to steer. The track stays put, and the knob stops at either end however far your finger travels.
 - **↑ / ↓**: accelerate, and brake then reverse.
 - **Light Cycle:** LIFT and LOWER fill the row over the steering slider, JUMP sits to its right, BOOST above ↑ and DRIFT above ↓. **FLY** arms its flight (it reads **ARMED** until the bike leaps); in the air it becomes **LAND**, LIFT and LOWER make way for the flight ring, and BOOST is the afterburner.
+- **ATLAS** gains a **DIVE** button when afloat. Underwater, use **UP** and **DOWN** to change depth and **SURFACE** to return to the boat.
 - **Jump** and **Drift** sit side by side just above the slider. **FLY** is just left of the brake; in the air it becomes **LAND**, with **SIMPLE** above it. In the Roadster it's **HOVER** (hold it), with **BOOST** and **FANS** (suction on / off) beside it.
 - **Flight ring:** in the air the steering slider becomes a ring in the same spot. Drag the knob up to climb, down to dive, and sideways to roll (or turn, on simple controls). The ring stays put, the knob stops at its edge and re-centres when you let go, and ↑ / ↓ are the throttle.
 - **Tilt steering** (menu → **Settings** → **Tilt steering**, off by default): turn the phone like a steering wheel to steer; full lock is about 35° of turn. The slider steps aside, and Jump and Drift stay put. In the air, turning rolls (or turns, on simple controls), and tilting the top toward you climbs and away dives, measured from how you held the phone when the wings came out. The ring still works and takes over while you touch it. iPhones ask once for motion access when you turn it on.
@@ -138,7 +149,13 @@ The game pauses when the window loses focus. If the browser drops the graphics (
 
 **Lookouts and the map.** Drive (or fly low) up to a lookout tower and the camera climbs from your car to straight above it, higher and higher, until the land itself turns into a map: shaded relief with the lakes, rivers, roads and landmarks within 2 km. The drive waits meanwhile; Space or a click hurries the climb, Esc skips it, and closing the map puts you back by the tower. From then on the minimap shows that relief wherever you have it, reaching three times as far as before, and **M** or a click on it opens the big map. Highways are black, country roads grey and dirt tracks pale yellow. Lookouts you haven't been to are gold, on the map and beyond its edge, and the line at the top says how far the nearest is, so there is always a next one to make for. Each world keeps its map until you explore another one (reload its link and the map is still there). With reduced motion set on your device the map opens without the climb.
 
-**Water and the boat.** Small ponds sit on an 840 m grid (the first about 400 m from spawn), and inland seas 1–1.6 km across sit on a sparse 4 km grid (the first is about 1 km from spawn). Each sea is fed by one to three rivers, 2.5–6 km long, that wind up from its shore into the hills, widening from 5 m at the source to 26 m at the mouth; their ripples drift downstream, and most are deep enough to sail. Drive into water deeper than 0.9 m and the ATLAS becomes a boat over 2.4 seconds: the body splits onto planing hulls, the wheels fold away and water jets deploy. Drive back into water shallower than 0.4 m to return to wheels. The water has clear turquoise shallows, reflections of the real sky, sun glitter, shoreline foam, caustics on the lake bed, and boat wakes.
+**Water and the boat.** Small ponds, 20–27 m deep with a shallow shelf round the shore, sit on an 840 m grid (the first about 400 m from spawn), and inland seas 1–1.6 km across and 48–74 m deep sit on a sparse 4 km grid (the first is about 1 km from spawn). Oceans are far bigger (below). Each sea is fed by one to three rivers, 2.5–6 km long, that wind up from its shore into the hills, widening from 5 m at the source to 26 m at the mouth; their ripples drift downstream, and most are deep enough to sail. Drive into water deeper than 0.9 m and the ATLAS becomes a boat over 2.4 seconds: the body splits onto planing hulls, the wheels fold away and water jets deploy. Drive back into water shallower than 0.4 m to return to wheels. The water has clear turquoise shallows, reflections of the real sky, sun glitter, shoreline foam, caustics on the lake bed, and boat wakes.
+
+**Oceans.** 5 to 9 km across, on a 16 km grid; the nearest coast is 2–3 km from spawn. From the beach the bed shelves gently to about 25 m, then, some 500 m out, drops away to a floor 140–200 m down, with trenches past 220 m, a few seamounts that rise back toward the light, and up to six islands. Roads, ponds and inland seas keep clear of them, and some rivers run out into them.
+
+**Under the water.** Each depth has its own life. The shelf carries coral reefs (staghorn, brain, table and finger corals, sea fans, sponges and anemones among boulders), with seagrass in the shallows, kelp standing up toward the surface and smaller patches of reef on the open sand. Coral and sponges cling to the drop-off, and below about 60 m, where the daylight gives out, plants and corals glow. Fish shoal over the reef, with rays and jellyfish in open water. Ponds have pondweed instead of kelp. Everything is placed from the seed. Sunlight falls in shafts and ripples over the bed, and the water turns from turquoise to blue to near black on the way down.
+
+**Submarine.** Over 2.2 seconds the side hulls tuck in, the two halves of the pressure hull close over the cabin, and the hydroplanes, pump jet and periscope deploy. Press G again at any point to reverse the animation. On ascent the hull stays sealed until it reaches the surface. A stream of rising bubbles replaces the surface wake underwater.
 
 **Frozen lakes.** In the Frostlands every pond, lake and sea is frozen over (rivers keep running): polished blue-grey ice, clearer toward the shore, with snow drifts, pressure cracks, the sky mirrored at a glance and a hard glint of sun. The ice is solid ground, so the ATLAS drives across on its wheels instead of turning into a boat, and the Roadster drives on it rather than skimming. It is very slippery: the tyres put down a fifth of their drive and braking, side grip is a small fraction of tarmac's, so the car slides wide through any turn, and it barely slows when you lift off. The HUD names the lake with · ICE, reads ON THIN ICE, and the lake pointer says FROZEN LAKE · SLIPPERY.
 
@@ -241,6 +258,8 @@ A graph plots the last 120 frames against the 60 and 30 fps lines. Browsers usua
 | `?theme=synthwave\|16bit\|normal` | Start in synth mode, 16-bit mode or the everyday look (without it, the one last chosen in the menu; see [Synthwave and 16-bit](#whats-in-the-world)) |
 | `?test=water` / `boat` / `fly` / `sea` | Start by the lake, afloat, in the air, or approaching the first sea |
 | `?test=ramp` / `twist` / `smash` / `tree-smash` | Repeatable stunt and impact approaches |
+| `?test=ocean` / `abyss` | Start afloat over an ocean reef, or past the drop-off where it is deepest |
+| `?region=ocean` | Start on the beach of the nearest ocean |
 | `?test=lookout` | Start 75 m short of the nearest lookout tower, to see the climb into the map |
 | `?test=drive` / `browser` | Test modes with a read-only diagnostics snapshot |
 
@@ -255,8 +274,9 @@ Test modes keep their trip records separate from normal play. The `seed=3` world
 | Page and UI | `index.html`, `style.css` (menus, HUD, touch controls) |
 | Main loop | `game.mjs`: rendering, streaming, vehicle animation, audio, input |
 | World | `world.mjs` (terrain, props, vehicle physics), `regions.mjs` (every region: where it lies, its land, ground, plants, weather, light, sound and name), `prop-types.mjs` (every kind of tree, cactus, bush and stone), `planting.mjs` (what grows where), `landforms.mjs` (plains, hills, mountain ranges, and the climate that places the regions), `canyons.mjs` (the Canyons' plateaus, walls and buttes), `strata.mjs` (their beds of rock, by height), `arches.mjs` (natural arches and towers: their shapes, places and solid parts), `noise.mjs`, `terrain.mjs` (terrain meshes, colours and what the ground is made of), `roads.mjs` (road network, junctions, roundabouts, lanes, bridges, road maps), `rivers.mjs`, `lakes.mjs`, `streaming-layout.mjs`, `world-worker.mjs` (background generation) |
-| Vehicle | `vehicle-model.mjs` (loads the glTFs), `vehicle-presentation.mjs` (smooth motion between physics steps), `amphibious-motion.mjs` (boat), `flight-motion.mjs` (the ATLAS as a plane), `cycle-flight.mjs` (the Light Cycle as a jet), `roadster-motion.mjs` (the Roadster's handling and thrusters), `controls.mjs` (steering response) |
-| Water | `water-data.mjs` (meshes, built in the worker), `water.mjs` (shader and wakes) |
+| Vehicle | `vehicle-model.mjs` (loads the glTFs), `vehicle-presentation.mjs` (smooth motion between physics steps), `amphibious-motion.mjs` (boat and submarine), `flight-motion.mjs` (the ATLAS as a plane), `cycle-flight.mjs` (the Light Cycle as a jet), `roadster-motion.mjs` (the Roadster's handling and thrusters), `controls.mjs` (steering response) |
+| Water | `lakes.mjs` (ponds and inland seas), `oceans.mjs` (where the oceans lie and their coasts), `water-data.mjs` (meshes, built in the worker), `water.mjs` (shader and wakes), `underwater.mjs` (light, sun shafts, dive lights, bubbles and silt) |
+| Seabed | `seabed-data.mjs` (what grows and swims where, built in the worker), `reef-models.mjs` (the shapes of corals, weeds and fish), `reef.mjs` (draws them) |
 | Map | `relief-map.mjs` (the shaded relief, roads and landmarks of a tile of land), `map-worker.mjs` (draws the tiles), `chart.mjs` (which land is on your map, and how it is painted), `map-view.mjs` (the big map), `rise.mjs` (the camera's climb from a lookout into it) |
 | Weather and sky | `daylight.mjs` (the clock, sun and moon paths, light colours), `sky.mjs` (sky dome, sun, moon, stars, clouds), `synthwave.mjs` (the synthwave look's palette, light and ground grid), `sixteen-bit.mjs` (16-bit mode's canvas size and its colour pass), `weather.mjs` (regional odds), `weather-effects.mjs` (rain, snow, fog colour), `clouds.mjs` (cloud banks), `storm.mjs` (lightning and thunder) |
 | Scenery | `scenery.mjs` (ramps, cabins, lookouts), `bridge-data.mjs` (bridge meshes, built in the worker), `roadside-data.mjs` (guardrails, signs and posts, built in the worker from the models `roadside-models.mjs` prepares, read by `glb-mesh.mjs`), `nature-models.mjs` and `sakura-model.mjs` (the scenery's models; `field-props.mjs` names their files), `grass-data.mjs`, `grass.mjs` |
@@ -305,7 +325,8 @@ The tests cover, among other things:
 - **Regions:** every region in the table, new ones included: its place, land, weather, plants and drawing cost, and that one entry is all a new region needs.
 - **The Canyons:** cliffs without breaks, roads that keep off the walls, and arches that are solid where they are drawn and open where they aren't, with every gate clear in any lane.
 - **Driving:** jumps and ramp launches, top speed, drift and collisions.
-- **Boat and flight:** transformations, buoyancy, flight physics, take-offs and landings.
+- **Boat, submarine and flight** tests cover transformations, buoyancy, depth control, bed clearance, flight physics, take-offs and landings.
+- **Oceans and seabed:** their size, depth, islands and dry coasts, diving to the deep and back, what lives at each depth, and the triangle count of every coral and weed.
 - **Roadster:** the exported model and its thruster layout, launch times and top speeds against the published figures, the gas tank, hovering, and crossing lakes on the thrusters.
 - **Weather and grass:** weather odds, and grass placement and budgets.
 - **Rendering:** shadow-map fades, frame-rate independence, the exported vehicle and scenery models, and many simulated long drives.
@@ -337,7 +358,7 @@ After any export, run `npm run compress-models`. It packs the GLBs the game load
 
 ![Studio render of the ATLAS expedition car](assets/vehicles/atlas-preview.png)
 
-**The car.** The game loads `assets/vehicles/atlas-amphibious.glb`. Its source, `atlas-amphibious.blend`, has two NLA tracks, `Transform_To_Boat` and `Transform_To_Plane`; mute one to scrub the other. They animate separate nodes, so the game can play both at once. Car mode draws at most 72 meshes, and the whole car is about 65,000 triangles. The plane's wings, tail surfaces and propeller blades are lofted from NACA aerofoil sections, with their flaps, ailerons, rudders and elevators as separate surfaces. The original `atlas-expedition.blend` is the modeling base (803 named parts).
+**The car.** The game loads `assets/vehicles/atlas-amphibious.glb`. Its source, `atlas-amphibious.blend`, has three independent NLA tracks. Scrub `Transform_To_Boat` or `Transform_To_Plane` with the others muted. To preview `Transform_To_Submarine`, hold the boat at its final frame and mute the plane. Car mode draws at most 72 meshes. The full model has 74,788 triangles. The plane's wings, tail surfaces and propeller blades are lofted from NACA aerofoil sections, with their flaps, ailerons, rudders and elevators as separate surfaces. The original `atlas-expedition.blend` is the modeling base (803 named parts).
 
 ```sh
 # Rebuild the amphibious car and export it
@@ -354,7 +375,7 @@ The rig uses X right, Y up and Z forward:
 
 - **Pivots:** `Body` takes the suspension. `Wheel_FL/FR/RL/RR` are the steering pivots, each with its own `Spinner_*` for rolling. (The Roadster also has `Rear_Wing`, which tilts about its X axis as the air brake.)
 - **Folding:** the `WheelFold_*` nodes fold the wheels away for the boat.
-- **Propeller:** `Propeller` is left unanimated so the game can spin it.
+- **Propellers.** The game spins the plane’s `Propeller` and the submarine’s `Dive_Screw` independently of the animation tracks.
 - **Dimensions:** wheel radius 0.57 m, wheelbase 2.74 m, track 2.08 m.
 
 ![Rear three-quarter Blender render with the Roadster wing raised above its taillight and four diffuser nozzles](assets/vehicles/roadster-preview.png)
@@ -527,8 +548,10 @@ All in a single pass:
 - **Reflections.** The surface reflects the real sky gradient and clouds, weighted by Fresnel, so it's transparent looking down and mirror-like at grazing angles.
 - **Sun.** The sun adds a sheen and fine glitter.
 - **Depth colour.** Light is absorbed with depth, from clear shallows to deep blue.
-- **Shore and bed.** Foam broken up by noise laps at the shore, and caustics ripple over the bed of the nearest lake.
+- **Shore and bed.** Foam broken up by noise laps at the shore, and caustics ripple over the bed of the nearest lake. Corals and weeds are loaded about 400 m before you reach the water, grow in with distance, and show through the shallows (on Low and in 16-bit mode, only once you dive).
+- **Diving.** The surface clears as the hull seals, and the bed below already carries the haze of the water in front of it, so the view matches on both sides of the waterline, going down and coming up.
 - **Wakes.** Boats leave a V-shaped Kelvin wake (about 19.5°), and splash-downs throw out rings.
+- **Open sea.** Big water keeps its own blue toward the horizon, and turns opaque with distance so the seabed's far ridges don't show through.
 - **Low preset.** Low graphics draw one wave layer with no reflected clouds, sparkle or caustics.
 
 ### Shadows
@@ -560,7 +583,7 @@ The effects are all synthesized live:
 - **Engine.** A loop of uneven V8 exhaust pulses runs through a muffler response, with revs that follow six gears.
 - **Roadster.** An electric drive's whine replaces the V8, rising with road speed, with the hiss and roar of cold gas whenever the thrusters fire.
 - **Light Cycle.** In the air its jet is the neon hum climbing with the speed over a rush of thrust, louder on the afterburner. On the ground, a neon hum of its own: two detuned saws through a resonant filter, gliding up with speed with no gears, throbbing with the wheels' turning and opening up under power and when leaned over. Its neon boost lights with a crack and a rising chord, adds a brighter layer while it lasts and falls away when it ends. A jump zips, spray hisses behind it on water, and the wall of light adds a faint high hum.
-- **Transforming.** As the ATLAS transforms, the sound crossfades to a muffled boat engine with a water jet, or to a plane engine with a propeller whoosh.
+- **Transforming.** As the ATLAS transforms, the sound crossfades to a boat engine with a water jet, the low thrum of a submarine screw or a plane engine with a propeller whoosh.
 - **Ambience.** Wind, tyre and weather sounds follow speed, surface and the weather.
 - **One-shots.** Impacts, splashes, scrapes and strikes are panned from the camera, with a short echo. Big hits briefly duck the engine.
 - **Volume.** The speaker button opens Music and Effects sliders, the track playing (with Next) and Mute; K mutes everything at once.

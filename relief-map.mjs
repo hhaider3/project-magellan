@@ -15,7 +15,7 @@ export const MAP_TILE = 512, MAP_STEP = 4;
 const rgb = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16));
 const blend = (into, colour, share) => { for (let k = 0; k < 3; k++) into[k] += (colour[k] - into[k]) * share; };
 const GRASS = [125, 145, 90], ROCK = [146, 140, 126], SNOW = [238, 241, 243], PALE = [255, 238, 214];
-const SHALLOWS = [70, 130, 160], DEEP = [54, 110, 146], ICE = [178, 209, 222];
+const SHALLOWS = [70, 130, 160], DEEP = [54, 110, 146], ABYSS = [27, 66, 104], ICE = [178, 209, 222];
 // Synthwave: violet lowlands, teal heights and pink water, as its minimap has.
 const NEON = { low: [74, 34, 116], high: [52, 160, 176], water: [190, 48, 126] };
 const grounds = new Map(); // each region's ground colour, as numbers
@@ -56,7 +56,7 @@ export function reliefTile(world, tx, tz, { step = MAP_STEP, neon = false, shade
     let light = .88;
     if (water || ice) {
       if (neon) for (let k = 0; k < 3; k++) colour[k] = NEON.water[k];
-      else for (let k = 0; k < 3; k++) colour[k] = ice ? ICE[k] : mix(SHALLOWS[k], DEEP[k], smoothstep(1, 14, water.depth));
+      else for (let k = 0; k < 3; k++) colour[k] = ice ? ICE[k] : mix(mix(SHALLOWS[k], DEEP[k], smoothstep(1, 14, water.depth)), ABYSS[k], smoothstep(22, 120, water.depth));
     } else {
       // Slopes that face the north-west are lit; the others fall into shade.
       const gx = (heights[at - 1] - heights[at + 1]) / (2 * step), gz = (heights[at - row] - heights[at + row]) / (2 * step);

@@ -2,7 +2,11 @@
 // these descriptors, so there is no separate invisible shoreline collider.
 // Two kinds: small ponds on an 840 m grid, and inland seas 1–1.6 km across on
 // a sparse 4 km grid. Seas have irregular shorelines and claim their area, so
-// no pond overlaps one.
+// no pond overlaps one. The oceans (oceans.mjs) are part of the land itself
+// and claim theirs from both; here they are only looked up with the rest.
+import { lakeExtent, lakeRadius, offshore, OCEAN_SHORE, shapeAt } from './oceans.mjs?v=ocean-1';
+import { fbm } from './noise.mjs?v=regions-1';
+export { lakeExtent, lakeRadius, offshore };
 const spacing = 840;
 export const SEA_SPACING = 4000;
 const SEA_REACH = 1.5; // a sea reshapes the terrain out to 1.5 shoreline radii
@@ -14,24 +18,12 @@ function hash(x, z, seed) {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
-// Shoreline radius multiplier around a basin: 1 for ponds, a few low
-// harmonics for seas so their coasts have bays and headlands.
-function shapeAt(lake, angle) {
-  let r = 1;
-  for (const [k, a, phase] of lake.shape) r += a * Math.sin(k * angle + phase);
-  return r;
-}
-// Normalized distance from a basin's centre: 1 at its nominal shoreline.
-export function lakeRadius(lake, x, z) {
-  const u = (x - lake.x) / lake.rx, v = (z - lake.z) / lake.rz;
-  return Math.hypot(u, v) / (lake.shape.length ? shapeAt(lake, Math.atan2(v, u)) : 1);
-}
-export function lakeExtent(lake) { return Math.max(lake.rx, lake.rz) * (1 + lake.shape.reduce((sum, [, a]) => sum + a, 0)); }
-
 // baseHeight: the natural land (roads route around the lakes, so lakes never
 // depend on roads); roadAt: lets the shoreline reshaping spare nearby roads;
-// perched: true on canyon walls and mesa tops, where no pond could stand.
-export function createLakes(seed, baseHeight, roadAt, perched = () => false) {
+// perched: true on canyon walls and mesa tops, where no pond could stand;
+// oceans: the oceans (oceans.mjs), if the world has any.
+const NO_OCEANS = { oceanAt: () => null, near: () => [], first: null };
+export function createLakes(seed, baseHeight, roadAt, perched = () => false, oceans = NO_OCEANS) {
   const ponds = new Map(), seas = new Map();
   function rimLevel(lake) {
     // Keep the water below every natural rim. A basin on a mountainside must
@@ -49,15 +41,16 @@ export function createLakes(seed, baseHeight, roadAt, perched = () => false) {
     // The starter sea lies about a kilometre from spawn, beyond the first ramps.
     const starter = cx === 0 && cz === -1;
     let sea = null;
-    if (starter || hash(cx, cz, seed + 2901) < .62) {
-      const jitter = k => (hash(cx, cz, seed + 2902 + k) - .5) * .3;
-      const x = starter ? 1700 : (cx + .5 + jitter(0)) * SEA_SPACING, z = starter ? -1550 : (cz + .5 + jitter(1)) * SEA_SPACING;
+    const jitter = k => (hash(cx, cz, seed + 2902 + k) - .5) * .3;
+    const x = starter ? 1700 : (cx + .5 + jitter(0)) * SEA_SPACING, z = starter ? -1550 : (cz + .5 + jitter(1)) * SEA_SPACING;
+    // (None where its basin would reach the coast of an ocean.)
+    if (starter || hash(cx, cz, seed + 2901) < .62 && !oceans.oceanAt(x, z, OCEAN_SHORE + 1300)) {
       const shape = [[2, .05 + hash(cx, cz, seed + 2905) * .08, hash(cx, cz, seed + 2906) * 6.283],
         [3, .03 + hash(cx, cz, seed + 2907) * .06, hash(cx, cz, seed + 2908) * 6.283],
         [5, hash(cx, cz, seed + 2909) * .04, hash(cx, cz, seed + 2910) * 6.283]];
       sea = { id: `sea:${key}`, sea: true, x, z, shape,
         rx: starter ? 560 : 420 + hash(cx, cz, seed + 2903) * 230, rz: starter ? 500 : 420 + hash(cx, cz, seed + 2904) * 230,
-        level: baseHeight(x, z) - 1.5, depth: 14 + hash(cx, cz, seed + 2911) * 8,
+        level: baseHeight(x, z) - 1.5, depth: 48 + hash(cx, cz, seed + 2911) * 26,
         name: starter ? SEA_NAMES[0] : SEA_NAMES[Math.floor(hash(cx, cz, seed + 2912) * SEA_NAMES.length)] };
       rimLevel(sea);
     }
@@ -82,7 +75,7 @@ export function createLakes(seed, baseHeight, roadAt, perched = () => false) {
     const clear = [-320, 320].every(dx => [-320, 320].every(dz => {
       const sea = seaAt(x + dx, z + dz);
       return !sea || Math.hypot(x - sea.x, z - sea.z) > lakeExtent(sea) * SEA_REACH + 320;
-    }));
+    })) && !oceans.oceanAt(x, z, OCEAN_SHORE + 300);
     // A pond needs a basin: on a hillside or mountain slope, where the land
     // around it falls away more than a few metres, it would be dug in as a pit.
     let lo = Infinity, hi = -Infinity;
@@ -94,7 +87,7 @@ export function createLakes(seed, baseHeight, roadAt, perched = () => false) {
     if (clear && (starter || (hi - lo < 14 && hash(cx, cz, seed + 1806) < .65 && !perched(x, z)))) {
       pond = { id: `lake:${key}`, x, z, shape: [], rx: starter ? 96 : 100 + hash(cx, cz, seed + 1803) * 28,
         rz: starter ? 108 : 104 + hash(cx, cz, seed + 1804) * 30,
-        level: baseHeight(x, z) - 1.5, depth: 8 + hash(cx, cz, seed + 1805) * 4,
+        level: baseHeight(x, z) - 1.5, depth: 20 + hash(cx, cz, seed + 1805) * 7,
         name: starter ? 'MIRROR LAKE' : 'THE LAKES' };
       rimLevel(pond);
     }
@@ -102,21 +95,27 @@ export function createLakes(seed, baseHeight, roadAt, perched = () => false) {
     ponds.set(key, pond); return pond;
   }
   function lakeAt(x, z) {
+    const ocean = oceans.oceanAt(x, z);
+    if (ocean) return ocean;
     const sea = seaAt(x, z);
     if (sea && lakeRadius(sea, x, z) < SEA_REACH) return sea;
     const pond = pondAtCell(Math.round((x - 210) / spacing), Math.round((z - 210) / spacing));
     return pond && lakeRadius(pond, x, z) < 2.1 ? pond : null;
   }
+  // The bed isn't a smooth bowl: it rolls, the more the deeper it lies.
+  const rolls = (x, z, r, most, from = .35, to = .85) => (fbm(x / 74, z / 74, seed + 1840, 3) - .5) * most * (1 - smooth(from, to, r));
   function carve(x, z, original) {
-    const lake = lakeAt(x, z); if (!lake) return original;
+    const lake = lakeAt(x, z); if (!lake || lake.ocean) return original; // (an ocean is in the land already)
     const r = lakeRadius(lake, x, z);
     if (lake.sea) {
       // Broad, gently shelving coasts, sparing the roads (and bridge
       // approaches) that run along or beside them.
-      const basin = lake.level - lake.depth * (1 - smooth(.3, 1, r)) + smooth(.88, 1.12, r) * 3 + Math.max(0, r - 1.12) * 12;
+      const basin = lake.level - lake.depth * (1 - smooth(.3, 1, r)) + rolls(x, z, r, 20) + smooth(.88, 1.12, r) * 3 + Math.max(0, r - 1.12) * 12;
       return original + (basin - original) * (1 - smooth(1.05, SEA_REACH, r)) * (r < 1 ? 1 : smooth(10, 50, roadAt(x, z).d));
     }
-    const basin = lake.level - lake.depth * (1 - smooth(.18, .98, r)) + smooth(.88, 1.15, r) * 3 + Math.max(0, r - 1.15) * 10;
+    // A shelf some 7 m deep round the shore, wide enough for a surfacing sub
+    // to be a boat again before the beach, then the deep middle.
+    const basin = lake.level - 7 * (1 - smooth(.3, .98, r)) - (lake.depth - 7) * (1 - smooth(.2, .68, r)) + rolls(x, z, r, 9, .2, .6) + smooth(.88, 1.15, r) * 3 + Math.max(0, r - 1.15) * 10;
     // Roads beside or across a pond keep their level and shoulders; only a
     // slipway has the basin dug under it, so its end runs on down into it.
     const road = roadAt(x, z), spare = smooth(12, 110, road.d);
@@ -133,9 +132,9 @@ export function createLakes(seed, baseHeight, roadAt, perched = () => false) {
     }
     return result.concat(seasNear(x, z, radius));
   }
-  // Seas only: cheap enough to search out to the far horizon when flying.
+  // Seas and oceans only: cheap enough to search out to the far horizon when flying.
   function seasNear(x, z, radius) {
-    const result = [];
+    const result = oceans.near(x, z, radius);
     for (let cx = Math.floor((x - radius - 1400) / SEA_SPACING); cx <= Math.floor((x + radius + 1400) / SEA_SPACING); cx++) {
       for (let cz = Math.floor((z - radius - 1400) / SEA_SPACING); cz <= Math.floor((z + radius + 1400) / SEA_SPACING); cz++) {
         const sea = seaAtCell(cx, cz);
@@ -144,7 +143,7 @@ export function createLakes(seed, baseHeight, roadAt, perched = () => false) {
     }
     return result;
   }
-  return { carve, lakeAt, near, seasNear, starter: pondAtCell(0, 0), starterSea: seaAtCell(0, -1) };
+  return { carve, lakeAt, near, seasNear, starter: pondAtCell(0, 0), starterSea: seaAtCell(0, -1), starterOcean: oceans.first };
 }
 
 export function waterWave(x, z, time) {

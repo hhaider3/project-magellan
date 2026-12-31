@@ -1,9 +1,62 @@
-import { waterWave } from './lakes.mjs?v=canyons-1';
+import { waterWave } from './lakes.mjs?v=ocean-1';
 import { controlAxis } from './controls.mjs?v=slider-1';
 export const TRANSFORM_SECONDS = 2.4;
 export const BOAT_ENTER_DEPTH = .9;
 export const BOAT_EXIT_DEPTH = .4;
+export const SUBMARINE_SECONDS = 2.2;
+export const DIVE_MIN_DEPTH = 5;
+const DRAFT = .52, CLEARANCE = .9;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const smooth = t => t * t * (3 - 2 * t);
+// The fastest the sub rises or sinks (m/s): gentle near the surface, quicker
+// the deeper it is.
+export const diveSpeed = depth => 4.5 + Math.min(8.5, Math.max(0, depth - 8) * .14);
+
+export function canDive(car) {
+  return car.kind === 'atlas' && car.boatMode && car.floating && car.waterDepth >= DIVE_MIN_DEPTH
+    && !car.flightMode && !car.flying && car.flight === 0;
+}
+
+// The boat stays deployed underneath. A request during its opening waits for
+// the wheels to dock. A second press reverses even a part-completed seal.
+export function toggleSubmarine(car) {
+  if (car.submarineMode) car.submarineMode = false;
+  else if (canDive(car)) {
+    car.submarineMode = true;
+    car.targetDepth = Math.min(car.waterDepth - CLEARANCE, Math.max(6.5, car.waterLevel - car.y));
+  }
+  return car.submarineMode;
+}
+
+function stepDive(car, dt) {
+  if (!car.boatMode || car.waterDepth < DIVE_MIN_DEPTH - .7 || car.flightMode) car.submarineMode = false;
+  if (car.submarineMode) {
+    if (car.transform === 1) car.dive = Math.min(1, car.dive + dt / SUBMARINE_SECONDS);
+  } else if (car.dive > 0) {
+    // The two pressure shells meet at frame 65 of 111. Retract the mast
+    // during ascent, but keep the hull sealed until it breaks the surface.
+    const depth = car.floating ? car.waterLevel - car.y : 0;
+    const sealed = depth > 2.6 ? .8 : depth > 1.05 ? .6 : 0;
+    car.dive = Math.max(Math.min(sealed, car.dive), car.dive - dt / SUBMARINE_SECONDS);
+  }
+  if (!car.submarineMode && !car.dive) car.targetDepth = 0;
+}
+
+function diveTarget(car, input, world, level, bed, surface, dt) {
+  if (car.dive <= .6 || !car.submarineMode) return surface;
+  // Space and Shift trim the ballast. Releasing them holds the selected
+  // keel depth. Sound ahead of the bow (or stern in reverse) on a rising bed.
+  // Held down, the pumps build up: the deep is 150 m or more below. The chosen
+  // depth never runs far ahead of the sub, so letting go stops it there.
+  const trim = Number(!!input.brake) - Number(!!input.jump), depthNow = level - car.y;
+  car.trimRate = trim && trim === Math.sign(car.trimRate || trim) ? trim * Math.min(11, Math.max(3.5, Math.abs(car.trimRate || 0) + 2.4 * dt)) : 0;
+  const lead = diveSpeed(depthNow) * .4 + 1;
+  if (trim) car.targetDepth = clamp(car.targetDepth + car.trimRate * dt, depthNow - lead, depthNow + lead);
+  car.targetDepth = clamp(car.targetDepth, 4.2, Math.max(4.2, level - bed - CLEARANCE));
+  const ahead = world.surface(car.x + car.vx * .55, car.z + car.vz * .55, car.y);
+  const depth = clamp(car.targetDepth, DRAFT, Math.max(DRAFT, level - ahead - CLEARANCE));
+  return surface + (level - depth - surface) * smooth((car.dive - .6) / .4);
+}
 
 // Hysteresis prevents repeated transforms when waves skim the same shoreline.
 // Buoyancy begins at contact, independently of how far the panels have unfolded.
@@ -18,6 +71,7 @@ export function stepAmphibious(car, input, world, dt, groundAt) {
   car.transform = clamp(car.transform + (requested ? 1 : -1) * dt / TRANSFORM_SECONDS, 0, 1);
   const wasFloating = car.floating;
   car.floating = touching && (requested || (water.depth > .55 && car.transform > 0));
+  stepDive(car, dt);
   if (!car.floating) return false;
   // Water arrests a ramp landing before the cabin can plunge below the surface.
   if (!wasFloating) car.vy = Math.max(-2, car.vy);
@@ -35,7 +89,8 @@ export function stepAmphibious(car, input, world, dt, groundAt) {
   const slip = Math.exp(-2.2 * dt);
   car.vx = nx * along + (car.vx - nx * along) * slip;
   car.vz = nz * along + (car.vz - nz * along) * slip;
-  const drag = Math.exp(-(.28 + Math.hypot(car.vx, car.vz) * .024 + (input.brake ? 2 : 0)) * dt);
+  const trim = car.submarineMode || car.dive > 0;
+  const drag = Math.exp(-(.28 + car.dive * .42 + Math.hypot(car.vx, car.vz) * .024 + (input.brake && !trim ? 2 : 0)) * dt);
   car.vx *= drag; car.vz *= drag;
   if (!throttle && Math.hypot(car.vx, car.vz) < .06) car.vx = car.vz = 0;
   car.x += car.vx * dt; car.z += car.vz * dt;
@@ -43,14 +98,19 @@ export function stepAmphibious(car, input, world, dt, groundAt) {
   const support = groundAt(world, car.x, car.z, car.heading, car.y);
   const nextWater = world.waterAt?.(car.x, car.z);
   const level = nextWater?.level ?? water.level;
-  const target = Math.max(support.y, level - .52 + waterWave(car.x, car.z, car.time));
+  const surface = Math.max(support.y, level - DRAFT + waterWave(car.x, car.z, car.time));
+  const target = diveTarget(car, input, world, level, support.y, surface, dt);
   car.vy += ((target - car.y) * 49 - car.vy * 14) * dt;
-  car.y = Math.max(support.y, car.y + car.vy * dt);
+  if (car.dive > 0) { const most = diveSpeed(level - car.y); car.vy = clamp(car.vy, -most, most); }
+  const floor = Math.min(surface, support.y + CLEARANCE * car.dive);
+  car.y = Math.max(floor, car.y + car.vy * dt);
+  if (car.y === floor && car.vy < 0) car.vy = 0;
   car.groundY = support.y; car.grounded = false; car.onRoad = false; car.onDirt = false;
   car.rollVelocity = 0; car.coyote = 0; car.jumpBuffer = 0; car.jumpHeld = !!input.jump;
   car.landLock = .1;
-  const pitch = -.025 - Math.min(Math.abs(along), 20) * .004 + Math.sin(car.time * 1.8) * .012;
-  const roll = -car.steer * Math.min(Math.abs(along) / 20, 1) * .1 + Math.sin(car.time * 1.3) * .018;
+  const pitch = (1 - car.dive) * (-.025 - Math.min(Math.abs(along), 20) * .004 + Math.sin(car.time * 1.8) * .012)
+    - car.dive * clamp(car.vy * .05, -.21, .21) * Math.sign(along || 1);
+  const roll = -car.steer * Math.min(Math.abs(along) / 20, 1) * (.1 + car.dive * .2) + Math.sin(car.time * 1.3) * .018 * (1 - car.dive);
   car.pitch += (pitch - car.pitch) * (1 - Math.exp(-4 * dt));
   car.roll = Math.atan2(Math.sin(car.roll), Math.cos(car.roll));
   car.roll += (roll - car.roll) * (1 - Math.exp(-5 * dt));

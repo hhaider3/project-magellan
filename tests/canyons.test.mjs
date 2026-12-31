@@ -123,10 +123,14 @@ test('a car drives under every gate in any lane, and no rock lets one through', 
     assert.ok((car.x - gate.x) * s + (car.z - gate.z) * c > 25 && knock < .25, `stopped under the gate at ${gate.x.toFixed()},${gate.z.toFixed()}: knock ${knock.toFixed(2)}`);
   }
   rocks.slice(0, 40).forEach((rock, i) => {
-    const solids = rockObstacles([rock]), leg = solids.filter(o => o.y < rock.y + .5 && o.y + o.h > rock.y + 1.5)[0], a = i * 1.7;
+    const solids = rockObstacles([rock]), leg = solids.filter(o => o.y < rock.y + .5 && o.y + o.h > rock.y + 1.5)[0];
     assert.ok(leg, `${rock.form} isn't solid at the ground`);
-    const car = createVehicle(world, leg.x + Math.sin(a) * (leg.r + 10), leg.z + Math.cos(a) * (leg.r + 10), a + Math.PI); car.vx = -Math.sin(a) * 25; car.vz = -Math.cos(a) * 25;
-    for (let k = 0; k < 150; k++) { stepVehicle(car, { gas: true, up: true }, world, solids); assert.ok(Math.hypot(car.x - leg.x, car.z - leg.z) > leg.r * .8, `inside a ${rock.form}`); }
+    // (From ground near its foot: off a cliff beside it a car flies clean over the top.)
+    const from = a => [leg.x + Math.sin(a) * (leg.r + 10), leg.z + Math.cos(a) * (leg.r + 10)];
+    let a = i * 1.7, hit = false; for (let turn = 0; turn < 40 && world.surface(...from(a)) > leg.y + leg.h; turn++) a += 1.7;
+    const car = createVehicle(world, ...from(a), a + Math.PI); car.vx = -Math.sin(a) * 25; car.vz = -Math.cos(a) * 25;
+    for (let k = 0; k < 150; k++) { stepVehicle(car, { gas: true, up: true }, world, solids); hit ||= car.impact > 0; assert.ok(Math.hypot(car.x - leg.x, car.z - leg.z) > leg.r * .8, `inside a ${rock.form}`); }
+    assert.ok(hit, `never met the ${rock.form} at ${rock.x.toFixed()},${rock.z.toFixed()}`);
   });
 });
 

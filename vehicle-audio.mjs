@@ -262,9 +262,10 @@ export function createVehicleAudio(context, output, capacity = 10) {
     engineBus.gain.cancelScheduledValues(t); engineBus.gain.setTargetAtTime(1 - .55 * power, t, .012); engineBus.gain.setTargetAtTime(1, t + .09, .25);
   }
 
-  let gear = 0, held = 0, burble = 0, lastTransform = null, lastFlight = 0, lastThump = -1, lastNeon = false, lastJumps = null; // null: not counted yet, so what came before makes no sound
+  let gear = 0, held = 0, burble = 0, lastTransform = null, lastFlight = 0, lastDive = 0, lastThump = -1, lastNeon = false, lastJumps = null; // null: not counted yet, so what came before makes no sound
   function update(s, dt) {
     const car = (1 - s.transform) * (1 - s.flight), boat = s.transform * (1 - s.flight), plane = s.flight;
+    const dive = s.dive ?? 0, submerged = s.immersion ?? 0;
     const v = Math.abs(s.speed), air = s.flying ? s.airspeed : v, load = Math.max(0, s.throttle);
     // The plane's engine is heard as it actually runs: spooling up to the
     // throttle and winding down after it, not snapping with the key.
@@ -297,7 +298,7 @@ export function createVehicleAudio(context, output, capacity = 10) {
     }
     lastNeon = Boolean(neon); lastJumps = s.jumps ?? 0;
     set(gasGain.gain, thrust * .045, .04); set(gasRoar.gain, thrust * .07, .05); set(gasTone.frequency, 800 + thrust * 700, .1);
-    const tone = car * (320 + rpm * .12 + load * 450) + boat * (240 + rpm * .05) + plane * (420 + pull * 300);
+    const tone = car * (320 + rpm * .12 + load * 450) + boat * (240 + rpm * .05) * (1 - .6 * submerged) + plane * (420 + pull * 300);
     set(engineTone.frequency, tone, .08); set(engineTone2.frequency, tone * 1.4, .08);
     // Lifting off after a long pull at high revs pops a few times; quick
     // throttle taps stay quiet.
@@ -306,7 +307,9 @@ export function createVehicleAudio(context, output, capacity = 10) {
     if (burble > 0 && Math.random() < dt * 6) play('pop', .03 + Math.random() * .03, (Math.random() - .5) * .3, .8 + Math.random() * .4, .1);
 
     // A direct-drive three-blade propeller: blade pass is three times the revs.
-    const blade = planeRpm / 60 * 3, prop = plane * (1 - cycle) * (.012 + pull * .02 + smooth(20, 90, air) * .012); // (the Light Cycle's jet has none)
+    // Below the surface the screw takes over with a much lower thrum.
+    const blade = submerged ? 43 + v * 3 + load * 8 : planeRpm / 60 * 3;
+    const prop = plane * (1 - cycle) * (.012 + pull * .02 + smooth(20, 90, air) * .012) + submerged * (.014 + load * .013);
     set(propChop.frequency, blade, .08); set(thrum.frequency, blade, .08);
     set(propGain.gain, prop, .12); set(propDepth.gain, prop * .8, .12); set(thrumGain.gain, prop * .9, .12);
 
@@ -329,19 +332,19 @@ export function createVehicleAudio(context, output, capacity = 10) {
     set(squeal.frequency, cycle ? 1240 : 820, .05); set(squeal2.frequency, cycle ? 1710 : 1135, .05); // a thin tyre squeals higher
 
     // The same jet's hiss is the bike's spray, riding on water.
-    set(jetGain.gain, s.floating ? boat * (.008 + smooth(1, 22, v) * .045 + load * .012) : cycle && s.skimming ? smooth(5, 40, v) * .028 : 0, .1); set(jetTone.frequency, cycle ? 900 + v * 7 : 500 + v * 18, .1);
-    const lapping = s.floating ? .03 + smooth(0, 18, v) * .03 : s.waterDepth > .05 ? .02 : 0;
+    set(jetGain.gain, s.floating ? boat * (.008 + smooth(1, 22, v) * .045 + load * .012) : cycle && s.skimming ? smooth(5, 40, v) * .028 : 0, .1); set(jetTone.frequency, cycle ? 900 + v * 7 : (500 + v * 18) * (1 - submerged * .68), .1);
+    const lapping = s.floating ? (.03 + smooth(0, 18, v) * .03) * (1 - submerged) : s.waterDepth > .05 ? .02 : 0;
     set(lapGain.gain, lapping, .2); set(lapDepth.gain, lapping * .35, .2); set(lapTone.frequency, 320 + v * 25, .2);
 
-    const rainLevel = (s.rain ?? 0) * .022, snowLevel = (s.snow ?? 0) * .02;
+    const rainLevel = (s.rain ?? 0) * .022 * (1 - submerged), snowLevel = (s.snow ?? 0) * .02 * (1 - submerged);
     set(rainGain.gain, rainLevel, .5); set(rainDepth.gain, rainLevel * .25, .5);
     set(snowGain.gain, snowLevel, .6); set(snowDepth.gain, snowLevel * .5, .6);
-    const sandLevel = s.sand ?? 0;
+    const sandLevel = (s.sand ?? 0) * (1 - submerged);
     set(galeGain.gain, sandLevel * .05, .6); set(galeDepth.gain, sandLevel * .022, .6); set(galeBend.gain, sandLevel * 140, .6); set(gritGain.gain, sandLevel * .006, .6);
 
-    const moving = lastTransform === null || dt <= 0 ? 0 : (Math.abs(s.transform - lastTransform) + Math.abs(s.flight - lastFlight)) / dt;
-    lastTransform = s.transform; lastFlight = s.flight;
-    set(motorGain.gain, Math.min(1, moving * 2.2) * .04, .05); set(motor.frequency, 140 + (s.transform + s.flight) * 70 + moving * 40, .1);
+    const moving = lastTransform === null || dt <= 0 ? 0 : (Math.abs(s.transform - lastTransform) + Math.abs(s.flight - lastFlight) + Math.abs(dive - lastDive)) / dt;
+    lastTransform = s.transform; lastFlight = s.flight; lastDive = dive;
+    set(motorGain.gain, Math.min(1, moving * 2.2) * .04, .05); set(motor.frequency, 140 + (s.transform + s.flight - dive) * 70 + moving * 40, .1);
   }
   const effects = {
     thump(power, pan = 0) { if (power < .06 || now() - lastThump < .18) return; lastThump = now(); play('thump', clamp(.06 + power * .6, 0, .24), pan * .4, .9 + Math.random() * .2, .15 + power * .3); duck(clamp(power * 1.5, 0, .6)); },

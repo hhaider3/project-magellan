@@ -1,6 +1,6 @@
 // Keep render motion continuous between fixed simulation ticks. The camera and
 // car share this pose; neither follows a different point on the physics clock.
-const linear = ['x', 'y', 'z', 'speed', 'steer', 'impact', 'groundY', 'transform', 'flight', 'time', 'waterDepth'];
+const linear = ['x', 'y', 'z', 'speed', 'steer', 'impact', 'groundY', 'transform', 'dive', 'flight', 'time', 'waterDepth'];
 // Flight attitude: interpolated as a quaternion, so loops never flip through
 // an Euler-angle singularity between ticks.
 const attitude = ['qx', 'qy', 'qz', 'qw'];

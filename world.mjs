@@ -1,12 +1,13 @@
 import { cycleState, stepCycle, cycleCarve, skimWorld, CYCLE_BOOST_SPEED, CYCLE_WATER_GAP } from './cycle-motion.mjs?v=review-1';
 // Shared, deterministic world and vehicle simulation. No browser or renderer required.
-import { createLakes, lakeRadius } from './lakes.mjs?v=canyons-1';
+import { createLakes, lakeRadius } from './lakes.mjs?v=ocean-1';
+import { createOceans, landfall, offshore } from './oceans.mjs?v=ocean-1';
 import { createRoads, ROAD_HALF, ROAD_CELL } from './roads.mjs?v=canyons-1';
-import { createRivers } from './rivers.mjs?v=canyons-1';
-import { stepAmphibious } from './amphibious-motion.mjs?v=canyons-1';
+import { createRivers } from './rivers.mjs?v=ocean-1';
+import { stepAmphibious } from './amphibious-motion.mjs?v=dive-1';
 import { controlAxis } from './controls.mjs?v=slider-1';
-import { stepFlight, wingStrikes } from './flight-motion.mjs?v=canyons-1';
-import { stepCycleFlight, CYCLE_FRAME } from './cycle-flight.mjs?v=canyons-1';
+import { stepFlight, wingStrikes } from './flight-motion.mjs?v=ocean-1';
+import { stepCycleFlight, CYCLE_FRAME } from './cycle-flight.mjs?v=ocean-1';
 import { ROADSTER, SUCTION, hoverWorld, overWater, roadsterAcceleration, roadsterDrag, fireThrusters, roadsterState } from './roadster-motion.mjs?v=regions-1';
 import { clamp, mix, smoothstep, hash, random, noise } from './noise.mjs?v=regions-1';
 import { createLandforms, TREELINE } from './landforms.mjs?v=canyons-1';
@@ -42,15 +43,18 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
   const land = createLandforms(seed, regions), regionById = new Map(regions.map(region => [region.id, region]));
   // Synthwave (setSynthwave): palms for pines (props) and no frozen lakes.
   let synthwave = false;
+  // The land with its oceans (oceans.mjs): their beds and coasts are part of it.
+  const oceans = createOceans(seed), lie = (x, z, offroad = 1) => oceans.shape(x, z, () => land.sample(x, z, offroad));
   // The natural land, before roads and ramps shape it: lakes sit in it and
   // roads are routed over it (roads.mjs), so neither depends on the other.
   let sampled = { x: NaN, z: NaN, wall: 0 };
-  const natural = (x, z) => { const { height, wall } = land.sample(x, z, 1); sampled = { x, z, wall }; return height; };
+  const natural = (x, z) => { const { height, wall } = lie(x, z); sampled = { x, z, wall }; return height; };
   // How much a point is canyon wall or the plateau above it (landforms.mjs).
   // (Roads ask just after the height there, so it's nearly always at hand.)
   const wallAt = (x, z) => { if (sampled.x !== x || sampled.z !== z) natural(x, z); return sampled.wall; };
-  const lakes = createLakes(seed, natural, (x, z) => roadAt(x, z), (x, z) => wallAt(x, z) > .3);
-  const wet = (x, z) => { const lake = lakes.lakeAt(x, z); return Boolean(lake && lakeRadius(lake, x, z) < 1.1); };
+  const lakes = createLakes(seed, natural, (x, z) => roadAt(x, z), (x, z) => wallAt(x, z) > .3, oceans);
+  // (An ocean is so wide that its margin goes by metres.)
+  const wet = (x, z) => { const lake = lakes.lakeAt(x, z); return Boolean(lake && (lake.ocean ? offshore(lake, x, z) < 45 : lakeRadius(lake, x, z) < 1.1)); };
   // Where a country road is a dirt track. Roads are routed before the finished
   // land is known, so this goes by the regions' places alone.
   const wilds = regions.filter(region => region.dirtRoads !== null);
@@ -129,7 +133,7 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
     // side, a mesa edge or a dune field's steep faces), clear of every road
     // and the water, and none at the open start.
     let lo = Infinity, hi = -Infinity;
-    for (const [dx, dz] of [[0, 0], [28, 0], [-28, 0], [0, 28], [0, -28]]) { const h = land.sample(x + dx, z + dz).height; lo = Math.min(lo, h); hi = Math.max(hi, h); }
+    for (const [dx, dz] of [[0, 0], [28, 0], [-28, 0], [0, 28], [0, -28]]) { const h = lie(x + dx, z + dz).height; lo = Math.min(lo, h); hi = Math.max(hi, h); }
     // (Nor within 180 m of a first ramp, where its lane could cross the run-up.)
     const firstRamps = Math.min(Math.hypot(x - starterRamp.x, z - starterRamp.z), Math.hypot(x - twistRamp.x, z - twistRamp.z));
     const type = hi - lo > 9 || wild || Math.hypot(x, z) < OPEN_START || firstRamps < 180 || clearance(x, z) < 25 ? 'none' : !road ? (kind < .6 ? 'camp' : 'lookout') : kind < .58 ? 'ramp' : kind < .82 ? 'camp' : 'lookout';
@@ -222,7 +226,7 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
   function baseHeight(x, z, road = roadAt(x, z)) {
     // Plains, hills, mountain ranges, dunes and mesas (landforms.mjs); the
     // small rollers calm down under roads.
-    let h = land.sample(x, z, smoothstep(9, 34, road.d)).height;
+    let h = lie(x, z, smoothstep(9, 34, road.d)).height;
     // Roads are cut and filled to their own smooth profile: level across the
     // road and its shoulders, then a cutting or embankment back to the land,
     // wider the deeper it is. Where two roads run side by side (leaving the
@@ -258,7 +262,7 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
       let carved = rivers.carve(x, z, h);
       const lake = lakes.lakeAt(x, z);
       if (lake?.sea) {
-        const inSea = 1 - smoothstep(.9, 1.04, lakeRadius(lake, x, z));
+        const inSea = 1 - (lake.ocean ? smoothstep(-20, 120, offshore(lake, x, z)) : smoothstep(.9, 1.04, lakeRadius(lake, x, z)));
         if (inSea > 0) carved = mix(carved, Math.min(h, carved), inSea);
       }
       h += (carved - h) * (1 - spared);
@@ -272,10 +276,10 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
   // Ponds, lakes and seas in the Frostlands (or any region that freezes them:
   // regions.mjs) are frozen over, judged at the
   // middle so a lake is all ice or none of it. Rivers keep running, and in
-  // synthwave (setSynthwave) every lake is open water.
+  // synthwave (setSynthwave) every lake is open water. Oceans never freeze.
   const frozenLakes = new WeakMap();
   const frozen = lake => {
-    if (synthwave) return false;
+    if (synthwave || lake.ocean) return false;
     let isFrozen = frozenLakes.get(lake);
     if (isFrozen === undefined) { isFrozen = regions.some(region => region.freezes !== null && presence(world, region, lake.x, lake.z) > region.freezes); frozenLakes.set(lake, isFrozen); }
     return isFrozen;
@@ -533,7 +537,10 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
     }
     return fallback;
   }
-  const world = { seed, regions, regionAt, startIn, rocksIn, height, surface, groundSurface, gradient, hollow, footOfSlope, mountainAt, woodlandAt, blossomAt, shoreAt, desertAt, frostAt, roadAt, roadsNear: roads.roadsNear, prepareRoads, prepareAt, riversNear: rivers.riversNear, riverAt: rivers.riverAt, roadMap: roads.roadMap, alongRoad: roads.along, junctionAt: roads.junctionAt, roadEnds: roads.endsOf, startHeading: starterRoad ? roads.along(starterRoad, 0).heading : 0, props, featuresNear, rampLift, rampAt, reserved, starterRamp, twistRamp, waterAt, iceAt, frozen, lakeAt: lakes.lakeAt, lakesNear: lakes.near, seasNear: lakes.seasNear, starterLake: lakes.starter, starterSea: lakes.starterSea, brokenProps, breakProp, drainBreakEvents: () => breakEvents.splice(0), wind: { x: 0, z: 0, turbulence: 0 }, setSynthwave: on => { synthwave = on; }, isSynthwave: () => synthwave };
+  // The top of the land or, where there is any, of the water on it: what lies
+  // below something in the air.
+  const top = (x, z) => waterAt(x, z)?.level ?? surface(x, z);
+  const world = { seed, regions, regionAt, startIn, rocksIn, height, surface, groundSurface, gradient, hollow, footOfSlope, mountainAt, woodlandAt, blossomAt, shoreAt, desertAt, frostAt, roadAt, roadsNear: roads.roadsNear, prepareRoads, prepareAt, riversNear: rivers.riversNear, riverAt: rivers.riverAt, roadMap: roads.roadMap, alongRoad: roads.along, junctionAt: roads.junctionAt, roadEnds: roads.endsOf, startHeading: starterRoad ? roads.along(starterRoad, 0).heading : 0, props, featuresNear, rampLift, rampAt, reserved, starterRamp, twistRamp, waterAt, iceAt, frozen, lakeAt: lakes.lakeAt, lakesNear: lakes.near, seasNear: lakes.seasNear, starterLake: lakes.starter, starterSea: lakes.starterSea, starterOcean: lakes.starterOcean, top, oceanDepth: oceans.oceanDepth, reefAt: oceans.reefAt, meadowAt: oceans.meadowAt, kelpAt: oceans.kelpAt, brokenProps, breakProp, drainBreakEvents: () => breakEvents.splice(0), wind: { x: 0, z: 0, turbulence: 0 }, setSynthwave: on => { synthwave = on; }, isSynthwave: () => synthwave };
   const planting = createPlanting(world, seed);
   return world;
 }
@@ -560,7 +567,8 @@ export function createVehicle(world, x = 0, z = 0, heading = 0, kind = 'atlas') 
   const roadster = kind === 'roadster';
   const g = groundAt(roadster ? hoverWorld(world) : kind === 'lightcycle' ? skimWorld(world) : world, x, z, heading, undefined, kind);
   const water = world.waterAt?.(x, z), floating = kind === 'atlas' && Boolean(water && water.depth > .9);
-  return { kind, ...(kind === 'lightcycle' ? cycleState() : {}), ...(roadster ? roadsterState(overWater(world, x, z)) : {}), x, z, y: floating ? Math.max(g.y, water.level - .52) : g.y, vx: 0, vz: 0, vy: 0, heading, steer: 0, grounded: !floating, groundY: g.y, pitch: floating ? 0 : g.pitch, roll: floating ? 0 : g.roll, rollVelocity: 0, airRoll: 0, rolls: 0, smashed: 0, distance: 0, airtime: 0, bestAir: 0, airDistance: 0, bestJump: 0, landings: 0, jumps: 0, jumpBuffer: 0, coyote: .1, jumpHeld: false, landLock: 0, impact: 0, speed: 0, onRoad: !floating, onDirt: false, time: 0, transform: floating ? 1 : 0, boatMode: floating, floating, waterDepth: water?.depth ?? 0, waterLevel: water?.level ?? null, boatDistance: 0, transformations: 0, flightMode: false, flight: 0, flying: false, airspeed: 0, climb: 0, sink: 0, flights: 0, flightDistance: 0, maxAltitude: 0, climbOut: false, crashFold: false, alpha: 0, power: 0, buffet: 0, load: 1, shadow: 0, shadowVy: 0, qx: 0, qy: Math.sin(heading / 2), qz: 0, qw: Math.cos(heading / 2) };
+  // Dive progress is independent of the boat rig underneath it.
+  return { kind, ...(kind === 'lightcycle' ? cycleState() : {}), ...(roadster ? roadsterState(overWater(world, x, z)) : {}), x, z, y: floating ? Math.max(g.y, water.level - .52) : g.y, vx: 0, vz: 0, vy: 0, heading, steer: 0, grounded: !floating, groundY: g.y, pitch: floating ? 0 : g.pitch, roll: floating ? 0 : g.roll, rollVelocity: 0, airRoll: 0, rolls: 0, smashed: 0, distance: 0, airtime: 0, bestAir: 0, airDistance: 0, bestJump: 0, landings: 0, jumps: 0, jumpBuffer: 0, coyote: .1, jumpHeld: false, landLock: 0, impact: 0, speed: 0, onRoad: !floating, onDirt: false, time: 0, transform: floating ? 1 : 0, boatMode: floating, floating, waterDepth: water?.depth ?? 0, waterLevel: water?.level ?? null, boatDistance: 0, transformations: 0, submarineMode: false, dive: 0, targetDepth: 0, flightMode: false, flight: 0, flying: false, airspeed: 0, climb: 0, sink: 0, flights: 0, flightDistance: 0, maxAltitude: 0, climbOut: false, crashFold: false, alpha: 0, power: 0, buffet: 0, load: 1, shadow: 0, shadowVy: 0, qx: 0, qy: Math.sin(heading / 2), qz: 0, qw: Math.cos(heading / 2) };
 }
 export function resolveObstacles(car, obstacles, world) {
   for (let pass = 0; pass < 3; pass++) for (const o of obstacles) {
@@ -609,8 +617,10 @@ function launchRoll(car, ramp, speed) {
 }
 export function stepVehicle(car, input, world, obstacles, dt = FIXED_DT) {
   const roadster = car.kind === 'roadster', cycle = car.kind === 'lightcycle';
-  if (!roadster && !cycle && (stepFlight(car, input, world, dt, groundAt) || stepAmphibious(car, input, world, dt, groundAt))) {
-    // Space climbs in the air and does nothing afloat: never let a press made
+  // A flight request first brings the submarine up and opens its hull.
+  const diving = car.dive > 0 || car.submarineMode;
+  if (!roadster && !cycle && ((!diving && stepFlight(car, input, world, dt, groundAt)) || stepAmphibious(car, input, world, dt, groundAt))) {
+    // Space climbs in the air and underwater: never let a press made
     // there (or one held through the landing) fire a jump on touchdown.
     car.jumpBuffer = 0; car.jumpHeld = !!input.jump;
     car.onIce = false;
@@ -857,6 +867,11 @@ export function recoverVehicle(car, world) {
   if (search(origin.x, origin.z, 14, 3)) return true;
   // Far out on an inland sea (no road nearby): step radially to the nearest dry shore.
   const lake = world.lakeAt?.(car.x, car.z);
+  if (lake?.ocean) {
+    // Out on an ocean: the nearest island's middle, or the coast.
+    const { x, z } = landfall(lake, car.x, car.z);
+    return search(x, z, 40, 6);
+  }
   if (lake) {
     let dx = car.x - lake.x, dz = car.z - lake.z, d = Math.hypot(dx, dz);
     if (d < 1) { dx = 1; dz = 0; d = 1; }

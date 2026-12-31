@@ -846,6 +846,9 @@ body.touch p.touch-only { display:block!important; }
   color:var(--yellow);
   border-color:rgba(233,201,138,.45);
 }
+#touch #diveBtn { height:42px; font-size:8px; letter-spacing:.03em; }
+#touch #diveBtn[aria-pressed="true"] { background:var(--yellow); color:var(--ink); }
+#touch #diveBtn[aria-disabled="true"] { opacity:.55; }
 body.touch #dashboard { bottom:118px; }
 /* Phones have no minimap: the screen is the map, and the controls need the room. */
 body.touch #mapPanel { display:none; }
@@ -1003,6 +1006,8 @@ body.lightcycle .not-cycle { display:none!important; }
 #touch .fan-button { color:var(--yellow); border-color:rgba(233,201,138,.45); }
 #touch .fan-button[aria-pressed="false"] { color:var(--faint); border-style:dashed; } /* fans off */
 /* The buttons stacked over the pedals stand taller: the speed sits higher. */
+body.boat-mode.touch #dashboard { bottom:calc(116px + max(18px,env(safe-area-inset-bottom))); }
+@media(max-width:700px) { body.boat-mode #dashboard { bottom:calc(116px + max(18px,env(safe-area-inset-bottom))); } }
 body.roadster.touch #dashboard, body.lightcycle.touch #dashboard { bottom:170px; }
 @media(max-height:600px) { body.roadster.touch #dashboard, body.lightcycle.touch #dashboard { bottom:136px; } }
 

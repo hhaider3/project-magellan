@@ -1,7 +1,9 @@
 // Typed arrays cross the worker boundary by transfer, with no terrain sampling
 // or large mesh-generation loops left on the animation thread.
-import { lakeExtent, lakeRadius } from './lakes.mjs?v=canyons-1';
+import { lakeExtent, lakeRadius } from './lakes.mjs?v=ocean-1';
+import { OCEAN_TILE, oceanTiles } from './oceans.mjs?v=ocean-1';
 export function buildWaterData(world, lake, terrain = null) {
+  if (lake.tile) return buildOceanTile(world, lake, terrain);
   // Irregular sea coasts reach past the nominal radii; cover their full extent.
   const reach = lake.shape.length ? lakeExtent(lake) / Math.max(lake.rx, lake.rz) * 1.06 : 1.03;
   const hx = lake.rx * reach, hz = lake.rz * reach;
@@ -34,6 +36,27 @@ export function buildWaterData(world, lake, terrain = null) {
   return { position, bedDepth, lakeUV, groundY, ice, index: new Uint16Array(indices) };
 }
 
+// One tile of an ocean near the car (oceans.mjs): 8 m squares, with the depth
+// of the real bed under every corner, so beaches, islands and river mouths
+// all make their own shoreline.
+function buildOceanTile(world, tile, terrain) {
+  const step = 8, n = OCEAN_TILE / step, ocean = tile.body, x0 = tile.x - tile.rx, z0 = tile.z - tile.rz, count = (n + 1) ** 2;
+  const position = new Float32Array(count * 3), bedDepth = new Float32Array(count), lakeUV = new Float32Array(count * 2), groundY = new Float32Array(count * 2), ice = new Float32Array(count * 2);
+  const reach = (ocean.rx + ocean.rz) / 2, indices = [];
+  for (let iz = 0; iz <= n; iz++) for (let ix = 0; ix <= n; ix++) {
+    const i = iz * (n + 1) + ix, x = x0 + ix * step, z = z0 + iz * step, depth = tile.level - world.groundSurface(x, z);
+    position.set([x, tile.level + .012, z], i * 3); bedDepth[i] = depth; ice[i * 2 + 1] = reach;
+    lakeUV.set([lakeRadius(ocean, x, z), 0], i * 2);
+    // (Only the shallows can lie under a coarse tier of the terrain.)
+    groundY.set(terrain && depth > 0 && depth < 7 ? [terrain.coarseHeight(x, z), terrain.ultraHeight(x, z)] : [tile.level - 1, tile.level - 1], i * 2);
+  }
+  for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) {
+    const a = iz * (n + 1) + ix, b = a + 1, c = a + n + 1, d = c + 1;
+    if (Math.max(bedDepth[a], bedDepth[b], bedDepth[c], bedDepth[d]) > 0) indices.push(a, c, b, b, c, d);
+  }
+  return { position, bedDepth, lakeUV, groundY, ice, index: new Uint16Array(indices) };
+}
+
 // Every lake and sea out to the far horizon, built in the worker: concentric
 // rings with depth sampled from the real bed (so colours match the detailed
 // patches) and the heights of the coarse terrain tiers under each vertex, so
@@ -43,7 +66,32 @@ export function buildDistantWater(world, terrain, x, z) {
   const RIM = 40, RINGS = [.35, .65, .85, .97];
   const lakes = world.lakesNear(x, z, DISTANT_WATER_RADIUS);
   const position = [], bedDepth = [], lakeUV = [], groundY = [], ice = [], index = [], ranges = [];
+  // Oceans: the same tiles as near the car, in 96 m squares (192 m far out), an
+  // index range each. The water runs on under the land's edge, which draws
+  // the shoreline itself.
+  for (const ocean of lakes) if (ocean.ocean) {
+    const corners = new Map(), reach = (ocean.rx + ocean.rz) / 2;
+    const corner = (px, pz) => {
+      const key = `${px},${pz}`;
+      let i = corners.get(key);
+      if (i === undefined) {
+        corners.set(key, i = position.length / 3);
+        position.push(px, ocean.level + .012, pz); ice.push(0, reach); lakeUV.push(lakeRadius(ocean, px, pz), 0);
+        bedDepth.push(Math.max(.3, world.oceanDepth(ocean, px, pz))); groundY.push(ocean.level - 1, ocean.level - 1);
+      }
+      return i;
+    };
+    for (const tile of oceanTiles(ocean, x, z, DISTANT_WATER_RADIUS)) {
+      const start = index.length, step = tile.away < 1500 ? 96 : 192;
+      for (let px = tile.x - tile.rx; px < tile.x + tile.rx; px += step) for (let pz = tile.z - tile.rz; pz < tile.z + tile.rz; pz += step) {
+        const a = corner(px, pz), b = corner(px + step, pz), c = corner(px, pz + step), d = corner(px + step, pz + step);
+        index.push(a, c, b, b, c, d);
+      }
+      ranges.push({ id: tile.id, start, count: index.length - start });
+    }
+  }
   for (const lake of lakes) {
+    if (lake.ocean) continue;
     const base = position.length / 3, start = index.length, frozen = world.frozen?.(lake) ? 1 : 0, reach = (lake.rx + lake.rz) / 2;
     const vertex = (px, pz, u, v) => {
       position.push(px, lake.level + .012, pz); ice.push(frozen, reach);

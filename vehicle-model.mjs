@@ -5,7 +5,7 @@ import { RoomEnvironment } from './vendor/environments/RoomEnvironment.js';
 import { SYNTHWAVE } from './synthwave.mjs?v=synth-1';
 
 export const VEHICLE_URLS = {
-  atlas: new URL('./assets/vehicles/atlas-amphibious.glb?v=packed-1', import.meta.url),
+  atlas: new URL('./assets/vehicles/atlas-amphibious.glb?v=dive-1', import.meta.url),
   roadster: new URL('./assets/vehicles/roadster-rocket.glb?v=roadster-6', import.meta.url),
   lightcycle: new URL('./assets/vehicles/light-cycle-rider.glb?v=flight-2', import.meta.url),
 };
@@ -17,9 +17,10 @@ export const VEHICLE_NAMES = { atlas: 'ATLAS', roadster: 'Roadster', lightcycle:
 const FORM_ONLY = {
   Transform_To_Boat: /^(Pontoon_|Keel_Deploy|Bridge_Deck|Jet_)/,
   Transform_To_Plane: /^(WingSeg1_|TailBoom1_|Prop_Hub|Flight_Nose|Flight_Tail|TailFin_)/, // the ATLAS's, and the Light Cycle's
+  Transform_To_Submarine: /^(Pressure_Hull_|Hydroplane_|Dive_Bow|Dive_Sail|Dive_Tail)/,
 };
 // Scrub one of Blender's authored clips in either direction without replacing
-// meshes. The boat and plane clips animate separate nodes, so both can apply.
+// meshes. All three clips animate separate nodes, so they can layer.
 export function createTransformation(model, clips, name = 'Transform_To_Boat') {
   const clip = clips.find(c => c.name === name);
   if (!clip) throw new Error(`Vehicle asset is missing its ${name} animation`);
@@ -27,11 +28,16 @@ export function createTransformation(model, clips, name = 'Transform_To_Boat') {
   action.play(); action.paused = true;
   const stowable = [];
   model.traverse(node => { if (FORM_ONLY[name]?.test(node.name)) stowable.push(node); });
+  const core = name === 'Transform_To_Submarine' && model.getObjectByName('Dive_Core');
+  let last = -1;
   return { duration: clip.duration, stowable, update(progress) {
     progress = THREE.MathUtils.clamp(progress, 0, 1);
+    if (last === progress) return;
+    last = progress;
     action.time = progress * clip.duration;
     mixer.update(0);
     for (const node of stowable) node.visible = progress > 0;
+    if (core) core.visible = progress < .6; // the boat is fully enclosed
   } };
 }
 
@@ -99,7 +105,7 @@ export function forgetReflections() { for (const room of rooms.values()) room.di
 
 // Blender owns the geometry, materials, wheel origins and static draw batching.
 // The simulation continues to own the pose and collision dimensions in metres.
-// kind: 'atlas' (with its boat and plane clips and propeller) or 'roadster'
+// kind: 'atlas' (boat, submarine, plane) or 'roadster'
 // (with thruster nozzles instead); look: what it reflects (see bakeReflections).
 export async function loadVehicleModel(renderer, kind = 'atlas', look = 'studio') {
   // The models are packed for the download (scripts/compress-models.mjs).
@@ -118,9 +124,11 @@ export async function loadVehicleModel(renderer, kind = 'atlas', look = 'studio'
   if (cycle) { required('Rider'); required('Trail_Emitter'); }
   const atlas = kind === 'atlas';
   const transformation = atlas ? createTransformation(model, gltf.animations) : null;
+  const submarine = atlas ? createTransformation(model, gltf.animations, 'Transform_To_Submarine') : null;
+  const screw = atlas ? required('Dive_Screw') : null;
   // The ATLAS and the Light Cycle both unfold into a plane (their own clips).
   const flight = atlas || cycle ? createTransformation(model, gltf.animations, 'Transform_To_Plane') : null;
-  transformation?.update(0); flight?.update(0);
+  transformation?.update(0); flight?.update(0); submarine?.update(0);
   // Not animated by the clip: the game spins it about the shaft (model +Z).
   const propeller = atlas ? required('Propeller') : null;
   // The Light Cycle's jet: the three curved blades in its exhaust (the titanium
@@ -168,6 +176,6 @@ export async function loadVehicleModel(renderer, kind = 'atlas', look = 'studio'
     reflecting = share;
     for (const material of reflective) material.envMapIntensity = material.userData.reflection * share;
   }
-  return { kind, model, clips: gltf.animations, body, relight, reflect, wheelPivots, wheelSpinners, headMat, brakeMat, meshes, triangles, transformation, flight, propeller, turbine, nozzles, wing, lampShutters,
+  return { kind, model, clips: gltf.animations, body, relight, reflect, wheelPivots, wheelSpinners, headMat, brakeMat, meshes, triangles, transformation, submarine, screw, flight, propeller, turbine, nozzles, wing, lampShutters,
     batching: [body, ...wheelSpinners, ...(wing ? [wing, wing.parent, lampShutters] : [])].map(group => ({ before: group.userData.sourceParts, after: group.children.filter(o => o.isMesh).length })) };
 }

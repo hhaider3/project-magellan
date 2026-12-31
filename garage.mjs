@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { createTransformation, poseRoadsterWing, thrusterNozzles } from './vehicle-model.mjs?v=smooth-1';
+import { createTransformation, poseRoadsterWing, thrusterNozzles } from './vehicle-model.mjs?v=dive-1';
 import { createThrusterPlumes } from './thrusters.mjs?v=roadster-1';
 import { createCycleTrail, TRAIL_LIFE } from './cycle-trail.mjs?v=realism-1';
 
 // The garage's showroom: a car on a turntable in a dark studio, drawn by the
 // game's renderer in place of the world while the garage is open. Each car is
 // a clone of the game's model (sharing its geometry and materials) with a pose
-// of its own, so the garage can unfold the ATLAS's wings and boat hull, fire
+// of its own, so the garage can unfold the ATLAS's wings, hull and dive gear, fire
 // the Roadster's thrusters, or ride the Light Cycle in place with its boosted
 // wall of light behind it, without touching the car you drive.
 const FOV = 26, ELEVATION = .2; // camera: vertical degrees, radians above the horizon
@@ -93,7 +93,10 @@ export function createShowroom() {
     model.traverse(o => { if (/^Wheel_F/.test(o.name)) o.rotation.y = 0; if (/^Spinner_/.test(o.name)) o.rotation.x = 0; });
     const atlas = asset.kind === 'atlas';
     const s = { kind: asset.kind, model, preview: null, lift: 0, bank: 0, power: { rear: 0, lift: 0 }, wing: model.getObjectByName('Rear_Wing'), propeller: model.getObjectByName('Propeller'), propellerAngle: 0, forms: {} };
-    if (atlas) for (const [name, clip] of [['boat', 'Transform_To_Boat'], ['plane', 'Transform_To_Plane']]) s.forms[name] = { rig: createTransformation(model, asset.clips, clip), progress: 0 };
+    if (atlas) {
+      for (const [name, clip] of [['boat', 'Transform_To_Boat'], ['plane', 'Transform_To_Plane'], ['submarine', 'Transform_To_Submarine']]) s.forms[name] = { rig: createTransformation(model, asset.clips, clip), progress: 0 };
+      s.screw = model.getObjectByName('Dive_Screw');
+    }
     // The bike's wheels become its jet: the intake and the exhaust turn in the plane form.
     if (asset.kind === 'lightcycle') { s.forms.plane = { rig: createTransformation(model, asset.clips, 'Transform_To_Plane'), progress: 0 }; s.fans = ['Spinner_Front', 'Spinner_Rear'].map(name => model.getObjectByName(name)); s.turbine = model.getObjectByName('Flight_Tail')?.children.find(part => /^Flight_Tail__Machined/.test(part.name)); }
     if (s.wing) {
@@ -106,7 +109,11 @@ export function createShowroom() {
     s.plumes?.update({}, 1, 0);
     // Framing for each form, measured once: the camera eases between them.
     s.base = measure(model);
-    for (const [name, form] of Object.entries(s.forms)) { form.rig.update(1); form.frame = measure(model); form.rig.update(0); }
+    for (const [name, form] of Object.entries(s.forms)) {
+      if (name === 'submarine') s.forms.boat.rig.update(1);
+      form.rig.update(1); form.frame = measure(model); form.rig.update(0);
+      if (name === 'submarine') s.forms.boat.rig.update(0);
+    }
     model.position.y = -s.base.min;
     if (asset.kind === 'lightcycle') {
       const under = contactPatch(.55); under.scale.set(.5, 1, 2.4); under.position.y = s.base.min + .005;
@@ -160,16 +167,25 @@ export function createShowroom() {
     if (!stand) return;
     const s = stand, step = dt * FORM_RATE, toward = (value, goal) => value + Math.max(-step, Math.min(step, goal - value));
     let lift = 0;
-    for (const [name, form] of Object.entries(s.forms)) {
-      const goal = s.preview === name ? 1 : 0;
-      // Only one form at a time: the other folds away first.
-      const other = Object.entries(s.forms).some(([n, f]) => n !== name && f.progress > 0);
-      if (goal === 0 || !other) form.progress = toward(form.progress, goal);
-      form.rig.update(form.progress);
+    // The submarine folds out of the boat. Reverse the same path when
+    // changing previews, even if the last movement is still under way.
+    const { boat, submarine, plane } = s.forms;
+    if (boat) {
+      const sailing = s.preview === 'boat' || s.preview === 'submarine';
+      if (!plane.progress && !submarine.progress) boat.progress = toward(boat.progress, sailing ? 1 : 0);
+      submarine.progress = toward(submarine.progress, s.preview === 'submarine' && boat.progress === 1 ? 1 : 0);
+      boat.rig.update(boat.progress); submarine.rig.update(submarine.progress);
+      const deployed = THREE.MathUtils.smoothstep(submarine.progress, .6, 1);
+      s.screw.rotation.z += dt * 7 * deployed;
+      lift = deployed * (.7 + .09 * Math.sin(time * 1.5));
+    }
+    if (plane) {
+      plane.progress = toward(plane.progress, !boat?.progress && s.preview === 'plane' ? 1 : 0);
+      plane.rig.update(plane.progress);
     }
     if (s.forms.plane) {
       const p = s.forms.plane.progress, eased = p * p * (3 - 2 * p);
-      lift = eased * (1.6 + Math.sin(time * 1.3) * .12); s.bank = eased * Math.sin(time * .7) * .12;
+      lift += eased * (1.6 + Math.sin(time * 1.3) * .12); s.bank = eased * Math.sin(time * .7) * .12;
       s.propellerAngle += dt * eased * 30;
       if (s.propeller) s.propeller.rotation.z = s.propellerAngle;
       if (s.fans) for (const fan of s.fans) fan.rotation.x = s.propellerAngle;
@@ -201,7 +217,7 @@ export function createShowroom() {
     shadow.material.opacity = .5 / (1 + lift * .6);
     // The camera eases toward the frame of the form being shown.
     let goal = s.base;
-    for (const form of Object.values(s.forms)) if (form.progress > 0) goal = { radius: s.base.radius + (form.frame.radius - s.base.radius) * form.progress, y: s.base.y + (form.frame.y - s.base.y) * form.progress };
+    for (const form of Object.values(s.forms)) if (form.progress > 0) goal = { radius: goal.radius + (form.frame.radius - goal.radius) * form.progress, y: goal.y + (form.frame.y - goal.y) * form.progress };
     if (s.ride && s.ride.power > 0) goal = { radius: goal.radius * (1 + s.ride.power * RIDE.pullBack), y: goal.y }; // back a little, to see more of the wall
     const ease = 1 - Math.exp(-dt * 4);
     framing.radius += (goal.radius - framing.radius) * ease; framing.y += (goal.y + lift - framing.y) * ease;

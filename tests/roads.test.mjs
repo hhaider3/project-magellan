@@ -2,15 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, createVehicle, stepVehicle, FIXED_DT, CHUNK, ROAD_HALF } from '../world.mjs';
 import { createLandforms } from '../landforms.mjs';
+import { createOceans } from '../oceans.mjs';
 import { createRoads } from '../roads.mjs';
 import { sharedWorld } from './worlds.mjs';
 
-// Two seeds' roads and rivers within 3 km of the start, worked out once.
-const RADIUS = 3000;
+// Two seeds' roads and rivers within 3 km of the start, worked out once. (Each
+// has an ocean to the west: seed 3's rivers, and its bridges with a long enough
+// run-up, are found further out, within 5 km.)
+const RADIUS = 3000, WIDE = 5000;
 const readied = (seed, radius) => { const world = sharedWorld(seed); world.prepareRoads(0, 0, radius, Infinity); return world; };
 const worlds = [3, 11].map(seed => readied(seed, RADIUS));
 const roadsOf = world => world.roadsNear(0, 0, RADIUS), networkOf = world => world.roadsNear(0, 0, RADIUS, true);
-const bridgesOf = world => roadsOf(world).flatMap(road => road.bridges.map(bridge => ({ road, bridge, unit: road.length / (road.count - 1) })));
+const bridgesOf = (world, radius = RADIUS) => world.roadsNear(0, 0, radius).flatMap(road => road.bridges.map(bridge => ({ road, bridge, unit: road.length / (road.count - 1) })));
 
 test('roads follow the land: evenly spaced points, an 11% grade at most, and junctions that meet', () => {
   for (const world of worlds) {
@@ -47,7 +50,9 @@ test('the land is cut and filled to each road, and rivers carve their valleys wi
 
 test('no ditches beside roads: the land runs evenly from a road back to the hills, never below both and never in a sudden step', () => {
   for (const world of worlds) {
-    const land = createLandforms(world.seed); let checked = 0, deepest = 0, step = 0, where = '', stepAt = '';
+    // The land as it lies with its ocean, whose coast slopes down to the beach.
+    const land = createLandforms(world.seed), oceans = createOceans(world.seed), lie = (x, z, offroad) => oceans.shape(x, z, () => land.sample(x, z, offroad));
+    let checked = 0, deepest = 0, step = 0, where = '', stepAt = '';
     for (const road of networkOf(world)) for (let s = 40; s < road.length - 40; s += 90) for (const side of [-1, 1]) {
       const foot = world.alongRoad(road, s), ramps = [world.starterRamp, world.twistRamp, ...world.featuresNear(foot.x, foot.z)];
       let before = null;
@@ -56,8 +61,9 @@ test('no ditches beside roads: the land runs evenly from a road back to the hill
         // Lakes, rivers, bridges and ramps shape the land their own way.
         if (world.lakeAt(p.x, p.z) || river && river.d < river.width / 2 + 70 || here.bridge || here.approach || ramps.some(ramp => world.rampLift(ramp, p.x, p.z) > 0)) { before = null; continue; }
         // (So do canyon walls, which roads keep off: tests/canyons.test.mjs.)
-        if (land.sample(p.x, p.z, 1).wall > 0) { before = null; continue; }
-        const h = world.height(p.x, p.z), lowest = Math.min(land.sample(p.x, p.z, 0).height, land.sample(p.x, p.z, 1).height, here.level, here.od < 80 ? here.olevel : Infinity);
+        const natural = lie(p.x, p.z, 1);
+        if (natural.wall > 0) { before = null; continue; }
+        const h = world.height(p.x, p.z), lowest = Math.min(lie(p.x, p.z, 0).height, natural.height, here.level, here.od < 80 ? here.olevel : Infinity);
         checked++;
         if (lowest - h > deepest) { deepest = lowest - h; where = `${p.x.toFixed(0)}, ${p.z.toFixed(0)}, ${here.d.toFixed(0)} m from ${here.id}`; }
         // (Nearer in, the bank between a tight hairpin's own legs may be a wall.)
@@ -74,9 +80,9 @@ test('no ditches beside roads: the land runs evenly from a road back to the hill
 
 test('rivers run down from the hills to their seas, held in by their banks', () => {
   for (const world of worlds) {
-    const rivers = world.riversNear(0, 0, RADIUS);
+    const rivers = world.riversNear(0, 0, WIDE);
     assert.ok(rivers.length > 0, `seed ${world.seed} has rivers`);
-    let inChannel = 0, sailable = 0;
+    let samples = 0, inChannel = 0, sailable = 0;
     for (const river of rivers) {
       const sea = world.seasNear(river.points[river.count * 2 - 2], river.points[river.count * 2 - 1], 500).find(s => s.id === river.sea);
       assert.ok(Math.abs(river.level[river.count - 1] - (sea.level - .05)) < 1e-3, `${river.id} meets its sea's level`);
@@ -86,7 +92,7 @@ test('rivers run down from the hills to their seas, held in by their banks', () 
       }
       for (let k = 5; k < river.count - 5; k += 3) {
         const x = river.points[k * 2], z = river.points[k * 2 + 1], dx = river.points[k * 2 + 2] - x, dz = river.points[k * 2 + 3] - z, len = Math.hypot(dx, dz);
-        const water = world.waterAt(x, z);
+        const water = world.waterAt(x, z); samples++;
         if (water?.lake.name === 'THE RIVER') inChannel++;
         if (water?.depth > .9) sailable++;
         // Just beyond either bank the ground stands above the water.
@@ -98,6 +104,7 @@ test('rivers run down from the hills to their seas, held in by their banks', () 
       }
     }
     assert.ok(inChannel > 40 && sailable > 30, `seed ${world.seed}: ${inChannel} channel samples, ${sailable} deep enough for the boat`);
+    assert.ok(inChannel > samples * .9 && sailable > inChannel * .7, `seed ${world.seed}: of ${samples} samples ${inChannel} in the channel, ${sailable} deep enough for the boat`);
   }
 });
 
@@ -135,7 +142,7 @@ test('bridges carry roads over rivers, well clear of the water, with boats passi
 
 test('a car at full speed crosses bridges on the deck without launching off the approaches', () => {
   for (const world of worlds) {
-    const bridges = bridgesOf(world).filter(({ road, bridge }) => bridge.i0 > 30 && bridge.i1 < road.count - 30).slice(0, 3);
+    const bridges = bridgesOf(world, WIDE).filter(({ road, bridge }) => bridge.i0 > 30 && bridge.i1 < road.count - 30).slice(0, 3);
     assert.ok(bridges.length > 0);
     for (const { road, bridge, unit } of bridges) {
       // Start 300 m out, at top speed by the time the deck is reached.
@@ -160,15 +167,18 @@ test('a car at full speed crosses bridges on the deck without launching off the 
 });
 
 test('roads and rivers worked out a slice at a time match those worked out at once', () => {
-  // (Out where a new world has worked nothing out yet: it starts with the roads within 1,500 m.)
-  const sliced = createWorld(3), at = [-2100, 0, 900]; let calls = 0;
-  while (!sliced.prepareRoads(...at, 2)) calls++;
-  assert.ok(calls > 3, `spread over ${calls + 1} calls`);
-  const strip = list => list.map(({ id, points, level, bridges }) => ({ id, points, level, bridges })).sort((a, b) => a.id < b.id ? -1 : 1);
-  const roads = world => strip(world.roadsNear(...at));
-  assert.ok(roads(sliced).length > 10); assert.deepEqual(roads(sliced), roads(worlds[0]));
-  const rivers = world => world.riversNear(...at).map(({ id, points, level }) => ({ id, points, level })).sort((a, b) => a.id < b.id ? -1 : 1);
-  assert.ok(rivers(sliced).length); assert.deepEqual(rivers(sliced), rivers(worlds[0]));
+  // (Out where a new world has worked nothing out yet: it starts with the roads
+  // within 1,500 m. By an inland sea's river with a bridge, and by an ocean's.)
+  for (const [whole, ...at] of [[worlds[0], 800, 1900, 900], [worlds[1], -2100, 0, 900]]) {
+    const sliced = createWorld(whole.seed); let calls = 0;
+    while (!sliced.prepareRoads(...at, 2)) calls++;
+    assert.ok(calls > 3, `seed ${whole.seed}: spread over ${calls + 1} calls`);
+    const strip = list => list.map(({ id, points, level, bridges }) => ({ id, points, level, bridges })).sort((a, b) => a.id < b.id ? -1 : 1);
+    const roads = world => strip(world.roadsNear(...at));
+    assert.ok(roads(sliced).length > 10); assert.deepEqual(roads(sliced), roads(whole));
+    const rivers = world => world.riversNear(...at).map(({ id, points, level }) => ({ id, points, level })).sort((a, b) => a.id < b.id ? -1 : 1);
+    assert.ok(rivers(sliced).length, `seed ${whole.seed}: a river there`); assert.deepEqual(rivers(sliced), rivers(whole));
+  }
 });
 
 // (Counted, not timed. Here a mountain track leaves its road beside a

@@ -5,28 +5,61 @@ import { Box3, Vector3 } from 'three';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../vendor/libs/meshopt_decoder.module.js';
 import { createTransformation } from '../vehicle-model.mjs';
+import { SUBMARINE_SECONDS } from '../amphibious-motion.mjs';
 const bytes = await readFile(new URL('../assets/vehicles/atlas-amphibious.glb', import.meta.url));
 const { scene, animations } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
 const rig = createTransformation(scene, animations), plane = createTransformation(scene, animations, 'Transform_To_Plane');
+const submarine = createTransformation(scene, animations, 'Transform_To_Submarine');
+submarine.update(0);
 const size = () => new Box3().setFromObject(scene, true).getSize(new Vector3());
+const draws = () => { let n = 0; scene.traverseVisible(o => { if (o.isMesh) n++; }); return n; };
 
-test('Blender exports embedded, bounded car-to-boat and car-to-plane animations', () => {
+test('Blender exports three independent, bounded transformations for Atlas', () => {
   const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
   assert.ok(gltf.asset.generator.includes('Blender'));
   assert.ok(gltf.buffers.every(b => !b.uri)); assert.equal(gltf.images?.length ?? 0, 0);
-  assert.deepEqual(animations.map(a => a.name).sort(), ['Transform_To_Boat', 'Transform_To_Plane']);
+  assert.deepEqual(animations.map(a => a.name).sort(), ['Transform_To_Boat', 'Transform_To_Plane', 'Transform_To_Submarine']);
   assert.ok(rig.duration > 2.3 && rig.duration < 2.5); assert.ok(plane.duration > 1.5 && plane.duration < 1.7);
-  // The clips never animate the same node, so both forms can blend.
+  assert.ok(Math.abs(submarine.duration - SUBMARINE_SECONDS) < .03);
+  // No two clips key the same node, so they can be scrubbed together.
   const nodes = animations.map(a => new Set(a.tracks.map(t => t.name.split('.')[0])));
-  assert.equal([...nodes[0]].filter(n => nodes[1].has(n)).length, 0);
+  assert.equal(new Set(nodes.flatMap(set => [...set])).size, nodes.reduce((n, set) => n + set.size, 0));
   let meshes = 0, triangles = 0;
   scene.traverse(o => { if (o.isMesh) { meshes++; triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; } });
-  assert.ok(meshes <= 110); assert.ok(triangles < 75000); assert.ok(bytes.length < 4 * 1024 * 1024);
-  // Stowed boat and plane parts are hidden, so car mode keeps its draw budget.
+  assert.ok(meshes <= 110 + 32); assert.ok(triangles < 75000); assert.ok(bytes.length < 4 * 1024 * 1024);
+  // Extra stowed meshes cost no draws. Even with every boat and submarine
+  // part moving, the original 110 mesh budget per frame still holds.
   rig.update(0); plane.update(0);
-  let visible = 0; scene.traverseVisible(o => { if (o.isMesh) visible++; });
-  assert.ok(visible <= 72, `${visible} car-mode draws`);
+  assert.ok(draws() <= 72, `${draws()} car-mode draws`);
+  rig.update(1); submarine.update(.4); assert.ok(draws() <= 110);
+  submarine.update(1); assert.ok(draws() <= 32);
+  submarine.update(0);
   rig.update(1); assert.ok(rig.stowable.every(o => o.visible)); rig.update(0);
+});
+
+test('the boat seals around the same wheels, extends its screw, planes and scope, then reopens exactly', () => {
+  rig.update(1); plane.update(0); submarine.update(0);
+  const at = name => scene.getObjectByName(name).getWorldPosition(new Vector3());
+  const tyre = at('Wheel_FL'), start = new Map();
+  scene.traverse(o => { o.updateMatrix(); start.set(o, o.matrix.clone()); });
+  submarine.update(.32);
+  assert.ok(at('Pressure_Hull_R').x > .7);
+  assert.ok(at('Wheel_FL').x > tyre.x && at('Wheel_FL').x < -.75);
+  submarine.update(.6);
+  assert.ok(at('Pressure_Hull_R').x < .01);
+  const scope = at('Periscope'), screw = at('Dive_Screw');
+  submarine.update(1);
+  assert.ok(at('Periscope').y > scope.y + .9);
+  assert.ok(at('Dive_Screw').z < screw.z - .5);
+  assert.ok(Math.abs(scene.getObjectByName('Hydroplane_R').rotation.y) < 1e-5);
+  assert.ok(!animations.some(a => a.tracks.some(t => t.name.startsWith('Dive_Screw.'))));
+  assert.ok(size().x > 5.8 && size().z > 9);
+  assert.equal(scene.getObjectByName('Dive_Core').visible, false);
+  submarine.update(0);
+  assert.ok(submarine.stowable.every(o => !o.visible));
+  assert.equal(scene.getObjectByName('Dive_Core').visible, true);
+  scene.traverse(o => { o.updateMatrix(); assert.ok(o.matrix.equals(start.get(o)), o.name); });
+  rig.update(0);
 });
 
 test('the original body and wheels move continuously and return exactly, with no model swap', () => {
