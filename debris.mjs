@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { random, hash } from './world.mjs?v=dive-1';
-import { PROP_TYPES } from './prop-types.mjs?v=canyons-1';
+import { random, hash } from './world.mjs?v=forest-1';
+import { PROP_TYPES } from './prop-types.mjs?v=forest-1';
 
 // One draw call and a fixed particle pool, even when ploughing through a grove.
 export function createDebris(scene, capacity = 192) {

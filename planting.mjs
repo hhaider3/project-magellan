@@ -2,9 +2,9 @@
 // the slopes shed them, nothing but rock above the trees), then the region's
 // own plants, or the common pines, bushes and cherries (regions.mjs). The
 // kinds of prop, and how big each is, are in prop-types.mjs. Pure logic.
-import { hash, mix, smoothstep } from './noise.mjs?v=regions-1';
-import { SNOW_LINE, TREELINE, TRIES, ROOM, presence, regionsOf } from './regions.mjs?v=canyons-1';
-import { VARIANT } from './prop-types.mjs?v=canyons-1';
+import { hash, mix, noise, smoothstep } from './noise.mjs?v=regions-1';
+import { SNOW_LINE, TREELINE, TRIES, ROOM, presence, regionsOf } from './regions.mjs?v=forest-1';
+import { VARIANT } from './prop-types.mjs?v=forest-1';
 
 export function createPlanting(world, seed) {
   const regions = regionsOf(world).filter(region => region.place), stony = regions.filter(region => region.stone);
@@ -12,6 +12,14 @@ export function createPlanting(world, seed) {
   const { bush, tree, outcrop, boulder, rock } = VARIANT;
   // How much of each region placed by its climate a spot is, asked for once.
   const presences = (x, z) => new Map(regions.map(region => [region, presence(world, region, x, z)]));
+  const roll = (x, z, of) => hash(Math.round(x * 4), Math.round(z * 4), seed + of);
+  // The region whose own plants grow at a spot, if any. One that frays thins
+  // out toward its edge and scatters past it, among the common plants but
+  // never into another region's own.
+  const ownOf = (here, x, z) => {
+    const fray = ({ plants }) => plants.frays && plants.frays * (roll(x, z, 119) - .5);
+    return planted.find(region => here.get(region) > region.plants.from + Math.max(0, fray(region))) ?? planted.find(region => here.get(region) > region.plants.from + fray(region));
+  };
   // The most tries any part of a square needs (all of them are rolled, so a
   // chunk comes out the same every time; growAt skips those a spot doesn't take).
   function triesFor(x0, z0, size) {
@@ -31,12 +39,28 @@ export function createPlanting(world, seed) {
     if (type === 'boulder') return roll < share ? own.boulder : boulder.granite;
     return roll < mix(.35, 1, smoothstep(.1, .35, world.mountainAt(x, z))) * (1 - share) ? rock.granite : own?.rock ?? rock.shale;
   }
+  // Whether a plant has the ground and the room it asks for. (One that needs
+  // more room than the rest keeps it from the chunk's edges too: it can't
+  // know what grows beyond them.)
+  const fits = ({ steep = Infinity, room }, apart, slope, near, inner) => slope < steep && (!room || inner > room + 1 && !near(apart + room));
+  // A forest's great tree: of the kinds that share this stand, away from the
+  // glades. Each stands clear of the others, and of whatever lies there.
+  const great = ({ type }) => type === 'giant' || type === 'sequoia';
+  function greatTree({ room, mixes, glades, list }, x, z, y, slope, near, inner) {
+    if (y > TREELINE - 30 || glades && noise(x / 130 + 3.7, z / 130, seed + 127) < .19 + .7 * glades) return null;
+    if (near(room, great) || near(2.5)) return null;
+    const stand = smoothstep(.2, .8, noise(x / 160, z / 160 - 8.1, seed + 129)), pick = mix(stand, roll(x, z, 113), mixes);
+    const plant = list.find(({ under }) => pick < under) ?? list.at(-1);
+    return fits(plant, room, slope, near, inner) ? plant : null;
+  }
   // What grows at try i of a chunk, at { x, z, y, slope }: chance, 0–1, is its
   // roll, and near(metres, only) whether a prop (of those `only` picks) stands
   // that close. Returns { type, variant } with anything of the type's it
-  // changes, or null.
-  function growAt(i, { x, z, y, slope, chance, here, near }) {
-    const mountain = world.mountainAt(x, z), own = planted.find(region => here.get(region) > region.plants.from);
+  // changes, or null. inner: how far the spot is from its chunk's edge.
+  function growAt(i, { x, z, y, slope, chance, here, near, own = ownOf(here, x, z), inner = 0 }) {
+    const mountain = world.mountainAt(x, z);
+    // A forest gives way to the common pines as it climbs to the treeline.
+    if (own?.plants.canopy && roll(x, z, 123) < smoothstep(TREELINE - 110, TREELINE - 40, y)) own = undefined;
     if (i >= (own?.plants.tries ?? TRIES)) return null;
     let stone = null, dry = 0;
     for (const region of stony) if (here.get(region) > dry) { stone = region.stone; dry = here.get(region); }
@@ -46,7 +70,10 @@ export function createPlanting(world, seed) {
       return near(20) ? null : { type: 'outcrop', variant: mountain > .3 ? outcrop.granite : dry > .3 ? stone.outcrop : outcrop.slab };
     }
     if (slope > .9) return null;
-    if (near(12, p => p.type === 'outcrop') || near(own?.plants.room ?? ROOM)) return null;
+    if (near(12, p => p.type === 'outcrop')) return null;
+    const canopy = own?.plants.canopy;
+    if (canopy && i < canopy.tries) return greatTree(canopy, x, z, y, slope, near, inner);
+    if (near(own?.plants.room ?? ROOM)) return null;
     // Boulders, rocks and scree gather at the foot of slopes, in the ranges
     // and beneath the mesas.
     if ((mountain > .15 || dry > .3) && chance < .45 && world.footOfSlope(x, z, slope) > .35) return { type: chance < .16 ? 'boulder' : mountain > .15 && chance < .32 ? 'scree' : 'rock' };
@@ -61,7 +88,7 @@ export function createPlanting(world, seed) {
     // Stones anywhere, then the region's own plants.
     if (chance < .1 && mountain > .25) return { type: 'boulder' };
     if (chance < (own?.plants.stones ?? .22)) return { type: 'rock' };
-    if (own) return own.plants.list.find(plant => chance < plant.under);
+    if (own) { const plant = own.plants.list.find(plant => chance < plant.under); return fits(plant, own.plants.room, slope, near, inner) ? plant : null; }
     // Cherries line stretches of lowland shore round ponds, lakes and seas.
     const fringe = (key, over) => { for (const [region, share] of here) if (region.fringe[key] !== undefined && over(region.fringe[key], share)) return region.fringe[key]; };
     const shore = mountain < .2 && y < TREELINE - 90 && fringe('cherries', (from, share) => share >= from) === undefined && world.blossomAt(x, z) > .5 ? world.shoreAt(x, z, y) : null, grove = shore !== null;
@@ -82,5 +109,5 @@ export function createPlanting(world, seed) {
     }
     return { type: 'bush', variant: fringe('bush', ([, from], share) => share > from)?.[0] ?? (y > TREELINE - 60 ? bush.juniper : undefined) };
   }
-  return { presences, triesFor, stoneAt, growAt };
+  return { presences, ownOf, triesFor, stoneAt, growAt };
 }

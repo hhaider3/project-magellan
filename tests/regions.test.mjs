@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { REGIONS, MAKEUP, STORMS, TRIES, defineRegions, withRegions, slot, regionWeights, regionHere, regionCalled, presence, mapColour } from '../regions.mjs';
-import { PROP_TYPES, VARIANT, FAR_SHAPES } from '../prop-types.mjs';
+import { PROP_TYPES, VARIANT, FAR_SHAPES, farShape, swapOf } from '../prop-types.mjs';
 import { createWorld, CHUNK, GRID } from '../world.mjs';
 import { createLandforms } from '../landforms.mjs';
 import { createTerrain } from '../terrain.mjs';
@@ -19,8 +19,10 @@ const placed = REGIONS.filter(region => region.place), sharing = REGIONS.filter(
 // The most scenery a region may have round the car, where props are drawn as
 // their real models: 340 m. Today's heaviest, the pine woods, comes to about
 // 725,000 triangles and 810 props, on a computer that has 1-2 ms of a 60 fps
-// frame to spare (docs/performance.md).
-const REACH = 340, MOST_TRIANGLES = 1_000_000, MOST_PROPS = 1600;
+// frame to spare (docs/performance.md). The forests' trees give way to their
+// far models sooner (swapOf), and what grows under them has none at all: each
+// prop is counted as whichever of its models is drawn.
+const REACH = 340, MOST_TRIANGLES = 1_000_000, MOST_PROPS = 1600, STANDIN = 60;
 const SEEDS = [3, 42];
 const { scene } = await loadFieldProps(NATURE_FILES), library = assembleNatureLibrary(scene, cherry()), triangles = {};
 for (const { kind, triangles: count } of library.stats) (triangles[kind] ??= []).push(count);
@@ -75,9 +77,14 @@ for (const region of REGIONS) test(`${region.name}: a link reaches it, and its l
     const props = propsRound(world, at);
     assert.ok(props.length > 80, `only ${props.length} props`);
     for (const p of props) assert.ok(p.variant === undefined || PROP_TYPES[p.type].models[p.variant], `${p.type} ${p.variant}`);
-    const drawn = props.reduce((sum, p) => sum + triangles[p.type][library.variantFor(p)], 0);
+    const standing = props.filter(p => farShape(p.type, p.variant));
+    const drawn = props.reduce((sum, p) => {
+      const [from, spread] = swapOf(p.type, p.variant), variant = library.variantFor(p), far = library.variants[p.type][variant].standin;
+      if (Math.hypot(p.x - at.x, p.z - at.z) < from + spread) return sum + triangles[p.type][variant];
+      return sum + (far ? far.attributes.position.count / 3 : standing.includes(p) ? STANDIN : 0);
+    }, 0);
     assert.ok(drawn <= MOST_TRIANGLES, `${Math.round(drawn / 1000)},000 triangles of scenery round the car: use fewer props or lighter models`);
-    assert.ok(props.length <= MOST_PROPS, `${props.length} props round the car (each has a far stand-in too)`);
+    assert.ok(standing.length <= MOST_PROPS, `${standing.length} props round the car with a far stand-in too`);
     assert.match(mapColour(world, at.x, at.z, world.height(at.x, at.z), 5), /^hsl\([\d.]+ [\d.]+% [\d.]+%\)$/);
   }
 });
@@ -97,7 +104,11 @@ test('every region has room of its own on the climate chart, and the open countr
     assert.ok(covered[id] / points > .02, `${id} covers only ${(100 * covered[id] / points).toFixed(1)}% of the land`);
     assert.ok(kept[id] / raw[id] > .85, `${id} loses ${(100 - 100 * kept[id] / raw[id]).toFixed(0)}% of its slot to regions before it in the table`);
   }
-  assert.ok(placed.reduce((sum, { id }) => sum + covered[id], 0) / points < .7, 'woods and meadows keep at least three tenths');
+  // Green country: the meadows, the pine woods and the forests between them.
+  const FORESTS = ['rainforest', 'sequoia'], bare = placed.filter(({ id }) => !FORESTS.includes(id));
+  assert.ok(bare.reduce((sum, { id }) => sum + covered[id], 0) / points < .7, 'woods, forests and meadows keep at least three tenths');
+  assert.ok(FORESTS.reduce((sum, id) => sum + covered[id], 0) / points < .14, 'and open country more than half of that');
+  assert.ok(covered.sequoia < covered.rainforest / 2, 'the sequoias are the rarer');
 });
 
 test('a link finds a region by its id, its name or a word of it, and no word means two', () => {
@@ -118,7 +129,7 @@ test('every type of prop has its models, sizes and a stand-in the game can draw'
     if (kind.breaks) assert.ok(kind.sound && kind.dip && kind.debris.count && kind.wing.reach, type);
   }
   for (const [type, shape] of FAR_SHAPES) assert.match(shapes, new RegExp(`\\n    ${shape}: `), `no stand-in shape called ${shape} (${type})`);
-  assert.deepEqual(VARIANT.tree, { snow: 2, stunted: 3, dead: 4, sakura: 5 });
+  assert.deepEqual(VARIANT.tree, { snow: 2, stunted: 3, dead: 4, sakura: 5, vine: 6, sapling: 7 });
 });
 
 // A region that isn't in the game, to show one entry is enough: pale salt

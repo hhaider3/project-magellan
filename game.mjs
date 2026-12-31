@@ -1,38 +1,39 @@
 import { createCycleTrail, createWaterSpray } from './cycle-trail.mjs?v=realism-1';
 import { skimWorld, CYCLE_MAX_LEAN } from './cycle-motion.mjs?v=review-1';
-import { createTerrain } from './terrain.mjs?v=ocean-1';
+import { createTerrain } from './terrain.mjs?v=forest-1';
 import { createWater } from './water.mjs?v=dive-1';
 import { beachStart, offshore, reefStart } from './oceans.mjs?v=ocean-1';
 import { BELOW_GLSL, CAUSTICS_GLSL, cameraHaze, cameraImmersion, createDepths, createDiveParticles, underwaterLight, waterBelow } from './underwater.mjs?v=dive-1';
-import { createReef } from './reef.mjs?v=ocean-1';
-import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=ocean-1';
+import { createReef } from './reef.mjs?v=forest-1';
+import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=forest-1';
 import { forgetReflections, loadVehicleModel, poseRoadsterWing, VEHICLE_NAMES } from './vehicle-model.mjs?v=dive-1';
 import { createShowroom } from './garage.mjs?v=dive-1';
 import { vehicleOrder, vehicleForTheme, VEHICLE_SPECS, PREVIEWS } from './vehicle-specs.mjs?v=dive-1';
 import { createProfiler } from './profiling.mjs?v=timing-1';
-import { createDebris } from './debris.mjs?v=ocean-1';
+import { createDebris } from './debris.mjs?v=forest-1';
 import { createDust } from './dust.mjs?v=review-1';
 import { createThrusterPlumes, createVapour } from './thrusters.mjs?v=roadster-1';
 import { ROADSTER, hoverWorld } from './roadster-motion.mjs?v=regions-1';
 import { createVehiclePresentation } from './vehicle-presentation.mjs?v=dive-1';
 import { followTarget, followValue } from './camera-motion.mjs?v=review-1';
 import { createTreeBreakage } from './tree-breakage.mjs?v=realism-1';
-import { loadNatureLibrary, palmMaterial } from './nature-models.mjs?v=ocean-1';
-import { keepCoverage } from './sakura-model.mjs?v=ocean-1';
+import { loadNatureLibrary, palmMaterial } from './nature-models.mjs?v=forest-1';
+import { keepCoverage } from './sakura-model.mjs?v=forest-1';
 import { createBreakAudio } from './break-audio.mjs?v=review-1';
 import { createVehicleAudio } from './vehicle-audio.mjs?v=dive-1';
 import { createMusic, volumeGain } from './music.mjs?v=review-1';
 import { installSunShadowFade, separateVehicleShadow } from './shadow-fade.mjs?v=headroom-1';
-import { createGrass } from './grass.mjs?v=ocean-1';
-import { createPerfMeter, createGpuTimer } from './perf-meter.mjs?v=perf-2';
-import { QUALITY_PRESETS, qualityLevels, presetLevel, autoStartLevel, createAutoQuality } from './quality.mjs?v=blur-1';
+import { createGrass } from './grass.mjs?v=forest-1';
+import { createUndergrowth } from './undergrowth.mjs?v=forest-1';
+import { createPerfMeter, createGpuTimer } from './perf-meter.mjs?v=forest-1';
+import { QUALITY_PRESETS, qualityLevels, presetLevel, autoStartLevel, createAutoQuality } from './quality.mjs?v=forest-1';
 import { controlAxis, steerAxis } from './controls.mjs?v=slider-1';
 import { canDive, DIVE_MIN_DEPTH, toggleSubmarine } from './amphibious-motion.mjs?v=dive-1';
 import { readTilt, tiltAxes } from './tilt.mjs?v=tilt-1';
-import { toggleFlight, flightAxes, TAKEOFF_SPEED, STALL_SPEED } from './flight-motion.mjs?v=ocean-1';
-import { toggleCycleFlight, CYCLE_LAUNCH_SPEED, CYCLE_STALL_SPEED } from './cycle-flight.mjs?v=ocean-1';
-import { createClouds } from './clouds.mjs?v=ocean-1';
-import { weatherAt, regionWeights } from './weather.mjs?v=ocean-1';
+import { toggleFlight, flightAxes, TAKEOFF_SPEED, STALL_SPEED } from './flight-motion.mjs?v=forest-1';
+import { toggleCycleFlight, CYCLE_LAUNCH_SPEED, CYCLE_STALL_SPEED } from './cycle-flight.mjs?v=forest-1';
+import { createClouds } from './clouds.mjs?v=forest-1';
+import { weatherAt, regionWeights } from './weather.mjs?v=forest-1';
 import { createSky, installAerialHaze } from './sky.mjs?v=ocean-1';
 import { SYNTHWAVE, GRID_CELL, GRID_LINE, SYNTH_GRID_GLSL, synthwaveLight } from './synthwave.mjs?v=synth-1';
 import { daylight, advanceClock, clockLabel, startHour } from './daylight.mjs?v=realism-1';
@@ -40,16 +41,17 @@ import { createWeatherEffects, toneMappedHorizon } from './weather-effects.mjs?v
 import { createLightning, createThunder } from './storm.mjs?v=review-1';
 import { createPetals, TREES as PETAL_TREES } from './petals.mjs?v=review-1';
 import * as THREE from 'three';
-import { PROP_TYPES, FAR_TYPES, FAR_SHAPES, farShape } from './prop-types.mjs?v=canyons-1';
-import { CHUNK, GRID, ROAD_HALF, FIXED_DT, FEATURE_SPACING, featurePoint, clamp, mix, smoothstep, hash, createWorld, createVehicle, stepVehicle, recoverVehicle, groundAt, VARIANT, SAKURA_HEIGHT } from './world.mjs?v=dive-1';
-import { REGIONS, presence, regionHere, regionCalled, mapColour as regionMapColour } from './regions.mjs?v=canyons-1';
-import { ROAD_MAP } from './roads.mjs?v=canyons-1';
+import { PROP_TYPES, FAR_TYPES, FAR_SHAPES, SWAP_LOW, farShape, swapOf } from './prop-types.mjs?v=forest-1';
+import { CHUNK, GRID, ROAD_HALF, FIXED_DT, FEATURE_SPACING, featurePoint, clamp, mix, smoothstep, hash, createWorld, createVehicle, stepVehicle, recoverVehicle, groundAt, VARIANT, SAKURA_HEIGHT } from './world.mjs?v=forest-1';
+import { REGIONS, presence, regionHere, regionCalled, mapColour as regionMapColour } from './regions.mjs?v=forest-1';
+import { ROAD_MAP } from './roads.mjs?v=forest-1';
 import { TOWERS } from './arches.mjs?v=canyons-1';
+import { HOLLOW, TUNNEL } from './logs.mjs?v=forest-1';
 import { createRise, PACE_SECONDS, RISE_SECONDS } from './rise.mjs?v=chart-1';
-import { across, createChart, down, drawCar, drawSite, strokeRoads } from './chart.mjs?v=ocean-1';
-import { createMapView } from './map-view.mjs?v=ocean-1';
+import { across, createChart, down, drawCar, drawSite, strokeRoads } from './chart.mjs?v=forest-1';
+import { createMapView } from './map-view.mjs?v=forest-1';
 import { STRATA_GLSL, TEXELS, strataTexels } from './strata.mjs?v=canyons-1';
-import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=ocean-1';
+import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=forest-1';
 import { createMotionBlur } from './motion-blur.mjs?v=blur-5';
 import { BAYER, createSixteenBit, pixelGrid } from './sixteen-bit.mjs?v=16bit-1';
 
@@ -273,7 +275,7 @@ const motionBlur = createMotionBlur(renderer);
 // (swap, of the usual 260–340 m), and the land drawn only out to a fog a few
 // hundred metres off (further from the air). setTheme switches it.
 const sixteenBit = createSixteenBit(renderer);
-const SIXTEEN_BIT = { name: '16-bit', shadow: 0, farShadow: 0, grass: { density: 0, range: 36, fade: 16, blades: 'simple' }, swap: .22, swapFade: 24, fogNear: 140, fogFar: 380, fogNearAloft: 700, fogFarAloft: 1700 };
+const SIXTEEN_BIT = { name: '16-bit', shadow: 0, farShadow: 0, grass: { density: 0, range: 36, fade: 16, blades: 'simple' }, floor: { density: 0, range: 40, fade: 18, simple: true }, swap: .22, swapFade: 24, fogNear: 140, fogFar: 380, fogNearAloft: 700, fogFarAloft: 1700 };
 let theme = 'normal', themeReady = false; // (ready: once everything applyQuality sets exists, at the end of this file)
 // The canvas: the window's size at the graphics level's share of the
 // screen's pixels, or 16-bit mode's few big ones (the last column and row may
@@ -405,6 +407,8 @@ const BOUNCE = Object.fromEntries(REGIONS.filter(region => region.share !== null
   const color = new THREE.Color(light), base = new THREE.Color('#787257');
   return [id, color.setRGB(color.r / base.r, color.g / base.g, color.b / base.b)];
 })), bounce = { check: 0, target: new THREE.Color(1, 1, 1), color: new THREE.Color(1, 1, 1) };
+// How misty it is round the car, by its region (mist, regions.mjs), eased between.
+const mist = { here: 0, target: 0 };
 // The blowing sand itself, a little deeper than the sky it hides, and the
 // blowing snow, brighter than the whiteout it drives through.
 const SAND_GRAIN = new THREE.Color('#b78c5c'), SNOW_DRIFT = new THREE.Color('#e6ecf0'), driftColor = new THREE.Color();
@@ -570,7 +574,9 @@ function updateWeather(dt, immersion) {
   if ((bounce.check -= step) <= 0 || !started) {
     bounce.check = .5; const weights = regionWeights(world, vehicle.x, vehicle.z); bounce.target.setRGB(0, 0, 0);
     for (const region in BOUNCE) bounce.target.add(dayColor.copy(BOUNCE[region]).multiplyScalar(weights[region] ?? 0));
+    mist.target = REGIONS.reduce((sum, region) => sum + region.mist * (weights[region.id] ?? 0), 0);
   }
+  mist.here += (mist.target - mist.here) * (!started ? 1 : 1 - Math.exp(-dt / 4));
   bounce.color.lerp(bounce.target, !started ? 1 : 1 - Math.exp(-dt / 1.5));
   hemisphere.groundColor.setRGB(...light.hemiGround); if (!synthwave.on) hemisphere.groundColor.multiply(bounce.color);
   surfaceLight.setRGB(...light.surfaceLight).multiplyScalar((1 - .25 * cover) * (1 - .3 * haze));
@@ -618,7 +624,7 @@ function updateWeather(dt, immersion) {
 // worker; its material holds those textures, and every tile shares one
 // shader program.
 // (uSwapScale: how far off props give way to their stand-ins, of the usual distance: applyQuality.)
-const swapScaleUniform = { value: 1 }, streamUniforms = { uStreamCenter: streamCenterUniform, uSwapScale: swapScaleUniform };
+const LOW_SWAP = .6, swapScaleUniform = { value: 1 }, streamUniforms = { uStreamCenter: streamCenterUniform, uSwapScale: swapScaleUniform };
 // A prop never switches from its stand-in to its real model in one frame: it
 // dissolves from one into the other over the SWAP_FADE metres inside its swap
 // distance (swapDistance). First the model comes in over the stand-in, which
@@ -670,6 +676,8 @@ const strataStrip = new THREE.DataTexture(strataTexels(), 1, TEXELS, THREE.RGBAF
 Object.assign(strataStrip, { colorSpace: THREE.SRGBColorSpace, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
 const strataLook = { uStrata: { value: strataStrip } };
 const grass = createGrass(streamUniforms.uStreamCenter, levels[qualityLevel].grass, roadLook);
+// The forests' floor: ferns, moss, flowers and what the trees shed.
+const undergrowth = createUndergrowth(streamUniforms.uStreamCenter, levels[qualityLevel].floor, roadLook);
 const roadTexture = data => {
   const texture = new THREE.DataTexture(data, ROAD_MAP, ROAD_MAP, THREE.RGBAFormat);
   // No mipmaps: averaging distances would erase thin distant roads (the
@@ -1069,7 +1077,7 @@ function softenScenery(mat, mode = 'fade') {
       ${swap ? `// In from the prop's swap distance (measured at its origin, exactly as
       // its stand-in measures it), whole well inside it. Without a swapAt (0), always drawn.
       float sceneryDistance=distance(${landmark ? 'swapCenter' : '(modelMatrix*sceneryOrigin).xz'},uStreamCenter);
-      if(uStandins>.5){
+      if(uStandins>.5||(swapAt>0.0&&swapAt<${SWAP_LOW.toFixed(1)})){
         float progress=swapAt>0.0?swapProgress(swapAt,sceneryDistance):1.0;
         vSceneryCover=2.0+modelCover(progress);
         gl_Position=progress>0.0?projectionMatrix*beforeStandin(mvPosition,${landmark ? '.3' : '.8'},progress):vec4(2.0,2.0,2.0,1.0);
@@ -1086,7 +1094,7 @@ function softenScenery(mat, mode = 'fade') {
       diffuseColor.a*=coverage;${tint ? ' diffuseColor.rgb*=vSceneryTint;' : ''}`);
     own?.(shader);
   };
-  mat.customProgramCacheKey = () => `scenery-${mode}-v4${own ? '-' + mat.userData.compileKey : ''}${tint ? '-tint' : ''}`;
+  mat.customProgramCacheKey = () => `scenery-${mode}-v5${own ? '-' + mat.userData.compileKey : ''}${tint ? '-tint' : ''}`;
   mat.needsUpdate = true;
 }
 const chunks = new Map();
@@ -1103,7 +1111,7 @@ const laneOf = job => job.kind === 'near' || job.kind === 'seabed' ? 0 : 1, LANE
 let loading = true, resumeAfterLoad = false, loadingStarted = bootStarted, streamError = null, roadsReady = false;
 // Distant water is rebuilt in the worker after every 500 m of travel.
 let distantAt = { x: Infinity, z: Infinity }, distantReady = false;
-function buildChunk({ cx, cz, ground: groundData, roadMap, roadInfo, river, bridges, props, features, roadside, grass: grassData, rocks, rocksAt = [], rockObstacles = [] }) {
+function buildChunk({ cx, cz, ground: groundData, roadMap, roadInfo, river, bridges, props, features, roadside, grass: grassData, undergrowth: floorData, rocks, rocksAt = [], rockObstacles = [] }) {
   const buildStart = performance.now();
   const group = new THREE.Group(); group.position.set(cx * CHUNK, 0, cz * CHUNK);
   props = props.filter(p => !world.brokenProps.has(p.id));
@@ -1188,6 +1196,8 @@ function buildChunk({ cx, cz, ground: groundData, roadMap, roadInfo, river, brid
   });
   const grassMesh = grassData ? grass.build(grassData) : null;
   if (grassMesh) { grass.update(grassMesh, cx, cz, vehicle.x, vehicle.z); group.add(grassMesh); }
+  const floor = undergrowth.build(floorData); // (gathered and drawn as one round the car, whichever chunk it grows in)
+  if (floor) group.add(floor);
   profiler.record('chunkBuild', performance.now() - buildStart);
   // River water rides in world space (the water shader works in world
   // coordinates), so it sits in the scene beside the chunk's group.
@@ -1202,7 +1212,7 @@ function buildChunk({ cx, cz, ground: groundData, roadMap, roadInfo, river, brid
     // Placed at the origin; the group's offset is undone so its world-space vertices stay put.
     mesh.position.set(-cx * CHUNK, 0, -cz * CHUNK); group.add(mesh);
   }
-  settle(group); scene.add(group); chunks.set(`${cx},${cz}`, { cx, cz, group, ground, grassMesh, riverMesh, props, barriers: [...roadside?.obstacles || [], ...rockObstacles], rocksAt, signs, features, propInstances, propMeshes });
+  settle(group); scene.add(group); chunks.set(`${cx},${cz}`, { cx, cz, group, ground, grassMesh, floor, riverMesh, props, barriers: [...roadside?.obstacles || [], ...rockObstacles], rocksAt, signs, features, propInstances, propMeshes, passages: props.filter(({ solids }) => solids) });
 }
 // Signs knocked over: each is thrown about 20° over at once, the way the car
 // was going, then falls faster and faster about its foot, flat in 0.4 s.
@@ -1246,6 +1256,7 @@ function freeLeftBehind(deadline) {
   while (leftBehind.length && performance.now() < deadline) leftBehind.shift()();
 }
 function disposeChunk(chunk) {
+  undergrowth.dispose(chunk.floor);
   scene.remove(chunk.group); if (chunk.riverMesh) scene.remove(chunk.riverMesh);
   leftBehind.push(() => freeChunk(chunk));
 }
@@ -1261,7 +1272,8 @@ function freeChunk(chunk) {
 // because the swaps are scattered there is no visible line. Stand-ins are
 // fitted to their real model's bounds and coloured like it. Skipped on Low,
 // where real props fade out over 220–350 m instead.
-const swapDistance = p => 260 + 80 * hash(Math.round(p.x * 4), Math.round(p.z * 4), 9137);
+// (A forest's great trees and what grows beneath them give way nearer: swapOf, prop-types.mjs.)
+const swapDistance = p => { const [from, spread] = swapOf(p.type, p.variant); return from + spread * hash(Math.round(p.x * 4), Math.round(p.z * 4), 9137); };
 // No two trees (or stones, or cacti) quite alike: each prop's colour is a
 // little lighter or darker, warmer or cooler (up to 9% and 5%), stable per
 // prop since it comes from its swap distance (a seeded hash of its place),
@@ -1408,6 +1420,11 @@ const palmStandinMaterial = palmMaterial(), palmGlow = palmStandinMaterial.onBef
 palmStandinMaterial.side = THREE.DoubleSide; coverageOnly(palmStandinMaterial);
 palmStandinMaterial.onBeforeCompile = shader => { standinShader(shader); palmGlow(shader); };
 palmStandinMaterial.customProgramCacheKey = () => 'standin-palm-v2';
+// The forests' great trees have low models of their own too (scripts/
+// build-rainforest.py, build-sequoia.py), shaded as the real ones are.
+const ownStandinMaterial = coverageOnly(new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: .94 }));
+ownStandinMaterial.onBeforeCompile = standinShader;
+ownStandinMaterial.customProgramCacheKey = () => 'standin-own-v1';
 const palmLook = { min: new THREE.Vector3(), size: new THREE.Vector3(1, 1, 1), color: new THREE.Color(1, 1, 1) };
 // Far cherries show the real tree: a picture of it, drawn once at load, on
 // crossed cards. (A round stand-in read as a pink bubble.) The picture keeps
@@ -1483,7 +1500,13 @@ function fitStandins(library, looks) {
   const sides = new Map([THREE.FrontSide, THREE.DoubleSide].map(side => [side, plain(side)])), white = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .94, side: THREE.DoubleSide });
   for (const type of FAR_TYPES) (library.variants[type] ?? []).forEach((model, variant) => {
     // (Not the cherry, which is textured and has its own, below; nor synthwave's, with bounds or a far model of their own.)
-    if (!model.geometry || model.bounds || model.standin) return;
+    if (!model.geometry || model.bounds || model.glow) return;
+    // (One with a far model of its own is only matched in colour.)
+    if (model.standin) {
+      model.look = { min: new THREE.Vector3(), size: new THREE.Vector3(1, 1, 1), color: new THREE.Color(1, 1, 1) };
+      entries.push({ look: model.look, frame: looks[type][variant], colourOnly: true, real: [new THREE.Mesh(model.geometry, sides.get(THREE.FrontSide))], standin: new THREE.Mesh(model.standin, sides.get(THREE.FrontSide)) });
+      return;
+    }
     const shape = farShape(type, variant), { tall, sparse } = PROP_TYPES[type];
     entries.push({ look: looks[type][variant], tall, sparse, tiers: shape === 'tree', real: [new THREE.Mesh(model.geometry, sides.get(model.material.side) ?? sides.get(THREE.FrontSide))], standin: new THREE.Mesh(standinShapes[shape], white) });
   });
@@ -1504,10 +1527,10 @@ function fitStandins(library, looks) {
   renderer.setRenderTarget(target); renderer.clear();
   const center = new THREE.Vector3(), reach = new THREE.Vector3();
   let cell = 0;
-  for (const { look, real, standin } of entries) {
+  for (const { look, frame = look, real, standin } of entries) {
     // Both are seen whole, at the same scale: a view as wide as the model's bounds are across.
-    center.copy(look.min).addScaledVector(look.size, .5);
-    const radius = Math.max(.5, reach.copy(look.size).multiplyScalar(.5).length(), Math.hypot(center.x, center.z) + Math.hypot(look.size.x, look.size.z) / 2);
+    center.copy(frame.min).addScaledVector(frame.size, .5);
+    const radius = Math.max(.5, reach.copy(frame.size).multiplyScalar(.5).length(), Math.hypot(center.x, center.z) + Math.hypot(frame.size.x, frame.size.z) / 2);
     standin.position.set(0, look.min.y, 0); standin.scale.copy(look.size);
     for (let k = 0; k < VIEWS; k++) for (const meshes of [real, [standin]]) {
       holder.clear(); holder.add(...meshes);
@@ -1572,22 +1595,22 @@ let impostorsEnabled = qualityLevel > 0;
 function buildImpostors(tile, props) {
   if (!standinLooks) { tile.userData.pendingStandins = props; return; } // built once the models load
   // One mesh for each type and shape (FAR_SHAPES: cherries have their own
-  // crown shape, and dead snags theirs, in the trees' looks). Synthwave's
-  // palms are each palm's own far model.
+  // crown shape, and dead snags theirs, in the trees' looks), and one for each
+  // model with a far one of its own (synthwave's palms, the great trees).
   const groups = new Map(FAR_SHAPES.map(([type, shape]) => [`${type} ${shape}`, { type, shape, list: [] }]));
   props.id.forEach((id, i) => {
     if (world.brokenProps.has(id)) return;
     const type = props.type?.[i] ?? 'tree', variant = variantOf({ type, x: props.x[i], z: props.z[i], variant: props.variant?.[i] });
-    const palm = type === 'tree' && variant >= nature.palms.first ? variant : undefined, shape = palm === undefined ? farShape(type, variant) : `palm:${palm}`, key = `${type} ${shape}`;
-    (groups.get(key) ?? groups.set(key, { type, shape, palm: nature.variants.tree[palm], list: [] }).get(key)).list.push(i);
+    const model = nature.variants[type]?.[variant], own = model?.standin ? model : undefined, shape = own ? `own:${variant}` : farShape(type, variant), key = `${type} ${shape}`;
+    (groups.get(key) ?? groups.set(key, { type, shape, own, list: [] }).get(key)).list.push(i);
   });
   const meshes = [], ids = new Map();
-  for (const { type, shape, palm, list } of groups.values()) {
+  for (const { type, shape, own, list } of groups.values()) {
     if (!list.length || !standinLooks[type]?.length) continue;
-    const geometry = (palm ? palm.standin : standinShapes[shape]).clone(), groundY = new Float32Array(list.length * 3), swap = new Float32Array(list.length);
-    const looks = list.map(i => palm ? palmLook : shape === 'blossom' ? standinLooks.blossom : standinLooks[type][variantOf({ type, x: props.x[i], z: props.z[i], variant: props.variant?.[i] })]);
+    const geometry = (own ? own.standin : standinShapes[shape]).clone(), groundY = new Float32Array(list.length * 3), swap = new Float32Array(list.length);
+    const looks = list.map(i => own ? own.look ?? palmLook : shape === 'blossom' ? standinLooks.blossom : standinLooks[type][variantOf({ type, x: props.x[i], z: props.z[i], variant: props.variant?.[i] })]);
     const glow = looks.some(look => look.glow) ? new Float32Array(list.length * 3) : null, dark = new Float32Array(list.length * 3);
-    const mesh = new THREE.InstancedMesh(geometry, palm ? palmStandinMaterial : shape === 'blossom' ? blossomStandinMaterial : glow ? glowStandinMaterial : standinMaterial, list.length);
+    const mesh = new THREE.InstancedMesh(geometry, own ? own.glow ? palmStandinMaterial : ownStandinMaterial : shape === 'blossom' ? blossomStandinMaterial : glow ? glowStandinMaterial : standinMaterial, list.length);
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, minY = Infinity, maxY = -Infinity;
     list.forEach((i, k) => {
       const p = { type, x: props.x[i], z: props.z[i], variant: props.variant?.[i] }, look = looks[k], size = props.size[i];
@@ -1595,8 +1618,8 @@ function buildImpostors(tile, props) {
       pointVec.set(props.x[i] - tile.position.x, look.min.y * size, props.z[i] - tile.position.z); quaternion.setFromAxisAngle(upAxis, props.turn[i]);
       scaleVec.copy(look.size).multiplyScalar(size); matrix.compose(pointVec, quaternion, scaleVec); mesh.setMatrixAt(k, matrix);
       swap[k] = swapDistance(p);
-      mesh.setColorAt(k, palm || look.glow ? look.color : propTint(swap[k], tintColor.copy(look.color)));
-      (palm || look.glow ? tintColor.copy(look.color) : propTint(swap[k], tintColor.copy(look.dark ?? look.color))).toArray(dark, k * 3);
+      mesh.setColorAt(k, own?.glow || look.glow ? look.color : propTint(swap[k], tintColor.copy(look.color)));
+      (own?.glow || look.glow ? tintColor.copy(look.color) : propTint(swap[k], tintColor.copy(look.dark ?? look.color))).toArray(dark, k * 3);
       groundY.set([props.fineY[i] - .08, props.coarseY[i] - .08, props.ultraY[i] - .08], k * 3);
       ids.set(props.id[i], { mesh, index: k });
       minX = Math.min(minX, pointVec.x); maxX = Math.max(maxX, pointVec.x); minZ = Math.min(minZ, pointVec.z); maxZ = Math.max(maxZ, pointVec.z);
@@ -1609,7 +1632,8 @@ function buildImpostors(tile, props) {
     // Bounds include the terrain heights the shader adds, so off-screen tiles are culled.
     const box = new THREE.Box3(new THREE.Vector3(minX - 30, minY - 5, minZ - 30), new THREE.Vector3(maxX + 30, maxY + 40, maxZ + 30));
     mesh.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); mesh.boundingBox = box;
-    mesh.visible = impostorsEnabled; mesh.name = palm ? `Distant ${palm.name}s` : `Distant ${shape === PROP_TYPES[type].far ? type : shape}s`;
+    mesh.userData.always = swapOf(type, list.length ? props.variant?.[list[0]] : undefined)[0] < SWAP_LOW; // (on Low too)
+    mesh.visible = impostorsEnabled || mesh.userData.always; mesh.name = own ? `Distant ${own.name}s` : `Distant ${shape === PROP_TYPES[type].far ? type : shape}s`;
     tile.add(mesh); mesh.updateMatrixWorld(); meshes.push(mesh);
   }
   const entry = tile.userData.impostors ??= { meshes: [], ids: new Map() };
@@ -1946,7 +1970,7 @@ function precompileShaders() {
   nearWater = findWater();
   if (nearWater && !reef) createUnderwater();
   renderer.compile(scene, camera);
-  const warmups = [grass.warmup, waterSystem.riverWarmup, bridgeWarmup, roadsideWarmup, rockWarmup, rockStandinWarmup];
+  const warmups = [grass.warmup, undergrowth.warmup, waterSystem.riverWarmup, bridgeWarmup, roadsideWarmup, rockWarmup, rockStandinWarmup];
   for (const warmup of warmups) renderer.compile(warmup, camera, scene);
   if (theme !== '16bit') motionBlur.compile();
   // Compiling isn't all: each shader finishes setting up on its first real
@@ -1980,7 +2004,7 @@ function beginWorldLoad(continueDriving = false) {
   for (const tile of ultraTiles.values()) disposeTile(tile); ultraTiles.clear();
   terrain = createTerrain(world); syncChart();
   waterSystem.clear(); reef?.clear(); distantAt = { x: Infinity, z: Infinity }; distantReady = false;
-  workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=ocean-1', import.meta.url), { type: 'module' }));
+  workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=forest-1', import.meta.url), { type: 'module' }));
   const failed = message => { streamError = message; running = false; $('loadError').hidden = false; $('startBtn').firstElementChild.textContent = 'Unable to prepare the world'; };
   const received = ({ data }) => {
     if (data.generation !== generation) return;
@@ -2627,12 +2651,12 @@ function applyQuality(index) {
     sun.shadow.map?.dispose(); sun.shadow.map = null;
   }
   setFarShadow(level.farShadow);
-  grass.setQuality(level.grass);
+  grass.setQuality(level.grass); undergrowth.setQuality(level.floor);
   // Distant stand-ins are skipped on Low (real props fade out instead).
-  impostorsEnabled = index > 0 || sixteen; standinUniform.value = impostorsEnabled ? 1 : 0; swapScaleUniform.value = sixteen ? SIXTEEN_BIT.swap : 1;
+  impostorsEnabled = index > 0 || sixteen; standinUniform.value = impostorsEnabled ? 1 : 0; swapScaleUniform.value = sixteen ? SIXTEEN_BIT.swap : index > 0 ? 1 : LOW_SWAP;
   swapFadeUniform.value = sixteen ? SIXTEEN_BIT.swapFade : SWAP_FADE; swapDitherUniform.value = sixteen ? 1 : 0;
   weatherFx.setDensity(sixteen ? .35 : [.35, .6, .8, 1][index]); petals.setDensity(sixteen ? .35 : [.35, .6, .8, 1][index]);
-  for (const tile of farTiles.values()) for (const mesh of tile.userData.impostors?.meshes ?? []) mesh.visible = impostorsEnabled;
+  for (const tile of farTiles.values()) for (const mesh of tile.userData.impostors?.meshes ?? []) mesh.visible = impostorsEnabled || Boolean(mesh.userData.always);
   // Low draws one wave layer with no reflected clouds, sparkle or caustics.
   waterSystem.setDetail(index > 0 && !sixteen);
   reef?.setQuality(sixteen ? 0 : index);
@@ -3135,6 +3159,21 @@ const cameraRates = () => CAMERA_RATES[vehicle.kind] ?? CAMERA_RATES.atlas;
 // 0.125 s), which left it far behind at speed, and the Roadster's old tight
 // one (0.04 s, 0.02 s to the same scale), which hardly fell back at all.
 const CAMERA_TRAIL = { camera: .111, look: .073 };
+// How far above the car the chase camera may be (m): under a tunnel log or in
+// a hollow sequoia (logs.mjs) behind the car it ducks below the roof, sooner
+// at speed.
+function headroom(at, pose) {
+  let most = 12;
+  const cx = Math.floor(at.x / CHUNK), cz = Math.floor(at.z / CHUNK);
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of chunks.get(`${cx + i},${cz + j}`)?.passages ?? []) {
+    // The way goes across a log, and along a hollow trunk's own z.
+    const s = Math.sin(p.turn), c = Math.cos(p.turn), dx = at.x - p.x, dz = at.z - p.z, own = Math.abs(dx * s + dz * c), other = Math.abs(dx * c - dz * s);
+    const [across, along, half, deep, height] = p.type === 'log' ? [own, other, TUNNEL.half, TUNNEL.thick, 3.7] : [other, own, HOLLOW.half * p.size, HOLLOW.end * p.size, 3];
+    const near = (1 - smoothstep(deep + 3, deep + 14 + Math.abs(pose.speed) * .5, along)) * (1 - smoothstep(half + 1, half + (p.type === 'log' ? 6 : 3), across)) * (1 - smoothstep(4, 9, Math.abs(pose.y - p.y)));
+    most = Math.min(most, mix(12, height, near));
+  }
+  return most;
+}
 function updateDesiredCamera(pose = vehicle) {
   vehiclePosition.set(pose.x, pose.y, pose.z);
   // In flight the camera follows the nose in three dimensions, so it stays
@@ -3167,6 +3206,7 @@ function updateDesiredCamera(pose = vehicle) {
     look.copy(vehiclePosition).addScaledVector(forward, (cameraMode === 1 ? 5 : 7) + wings * 8 * (cycle ? .64 : 1)); look.y += cycle ? 1.1 : low ? .8 : 1.4;
     const rates = cameraRates();
     desiredCamera.addScaledVector(forward, pose.speed * (1 / rates.camera - scale * CAMERA_TRAIL.camera)); look.addScaledVector(forward, pose.speed * (1 / rates.look - scale * CAMERA_TRAIL.look));
+    if (cameraMode === 0 && !pose.useAttitude && !pose.flying) desiredCamera.y = Math.min(desiredCamera.y, pose.y + headroom(desiredCamera, pose));
     if (pose.dive > 0) {
       // Lower the chase camera alongside the sealing hull. Even the wide
       // view must fit under the surface when trimming up in a shallow lake.
@@ -3191,7 +3231,7 @@ function showProps(pose) {
   for (const chunk of chunks.values()) {
     const away = Math.hypot(Math.max(chunk.cx * CHUNK - pose.x, 0, pose.x - (chunk.cx + 1) * CHUNK), Math.max(chunk.cz * CHUNK - pose.z, 0, pose.z - (chunk.cz + 1) * CHUNK));
     for (const mesh of chunk.propMeshes) {
-      const reach = impostorsEnabled ? mesh.userData.reach * swapScaleUniform.value : 350;
+      const reach = impostorsEnabled || mesh.userData.reach < SWAP_LOW ? mesh.userData.reach * swapScaleUniform.value : 350;
       mesh.visible = away < reach + PROP_MARGIN || light !== null && castsInto(light, mesh);
     }
   }
@@ -3210,11 +3250,11 @@ function render(dt) {
   if (garage.open) { renderGarage(); return; } // the showroom, in place of the world
   const pose = vehiclePresentation.sample(running ? accumulator / FIXED_DT : 1);
   streamUniforms.uStreamCenter.value.set(pose.x, pose.z);
-  for (const chunk of chunks.values()) grass.update(chunk.grassMesh, chunk.cx, chunk.cz, pose.x, pose.z);
+  for (const chunk of chunks.values()) { grass.update(chunk.grassMesh, chunk.cx, chunk.cz, pose.x, pose.z); undergrowth.update(chunk.floor, chunk.cx, chunk.cz, pose.x, pose.z); }
   // Grass sways with the weather's wind (harder in a storm) and parts for the car.
   const breeze = Math.hypot(weather.gust.x, weather.gust.z) || 1, storm = 1 + .7 * Math.max(weather.rain, weather.snow, weather.sand, weather.blizzard);
   // The simulation clock, so pausing freezes the grass like everything else.
-  if (!synthwave.on) grass.animate(pose.time, pose.x, pose.y, pose.z, weather.gust.x / breeze * storm, weather.gust.z / breeze * storm, Math.abs(pose.speed));
+  if (!synthwave.on) for (const plants of [grass, undergrowth]) plants.animate(pose.time, pose.x, pose.y, pose.z, weather.gust.x / breeze * storm, weather.gust.z / breeze * storm, Math.abs(pose.speed));
   roadLook.uCalm.value = smoothstep(11, 33, Math.abs(pose.speed)); // the road's fine detail softens at speed, like the grass
   if (pose.useAttitude) car.quaternion.set(pose.qx, pose.qy, pose.qz, pose.qw);
   else {
@@ -3337,8 +3377,11 @@ function render(dt) {
   // it creeps in).
   const immersion = cameraImmersion(pose, vehicle.waterLevel, camera);
   const cover = updateWeather(dt, immersion), murk = 1 - .5 * cover, haze = weather.haze, stormFar = 65 + 230 * (1 - Math.min(1, Math.max(weather.sand, weather.blizzard)));
+  // The mist of a wet forest hangs among its trees: it is left behind on the
+  // way up (and thinner in rain, which closes the view in itself).
+  const misty = mist.here * (1 - smoothstep(25, 160, camera.position.y - world.top(camera.position.x, camera.position.z))) * (1 - .4 * cover);
   // Synthwave keeps the far mountains in view, fading into pink only at the horizon.
-  const clearNear = synthwave.on ? 500 + aloft * 900 : (350 + aloft * 900) * murk, clearFar = synthwave.on ? 4200 + aloft * 300 : (1450 + aloft * 2900) * (1 - .35 * cover);
+  const clearNear = synthwave.on ? 500 + aloft * 900 : (350 + aloft * 900) * murk * (1 - .88 * misty), clearFar = synthwave.on ? 4200 + aloft * 300 : (1450 + aloft * 2900) * (1 - .35 * cover) * (1 - .74 * misty);
   // (Negative: with the aerial haze and the low sun's warmth in it, see sky.mjs; not in synthwave.)
   // 16-bit mode draws the land only out to a fog of its own, a few hundred
   // metres off (further from the air), where the weather's isn't closer.

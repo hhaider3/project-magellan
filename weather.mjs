@@ -3,9 +3,9 @@
 // and it rains (or snows) when the roll falls under the region's chance. So
 // weather is the same for everyone in an area for a couple of minutes, then
 // moves on; the game eases between states, so nothing switches abruptly.
-import { hash } from './world.mjs?v=dive-1';
+import { hash } from './world.mjs?v=forest-1';
 import { smoothstep } from './noise.mjs?v=regions-1';
-import { REGIONS, STORMS, regionsOf, regionWeights } from './regions.mjs?v=canyons-1';
+import { REGIONS, STORMS, regionsOf, regionWeights } from './regions.mjs?v=forest-1';
 export { regionWeights };
 
 export const WEATHER_CELL = 120; // seconds

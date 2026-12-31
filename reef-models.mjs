@@ -4,8 +4,8 @@
 // every point carries paint: r how bright its tint is there, g how far it
 // pales to white (growing tips), b how much it glows in the dark, and a
 // how freely it sways with the swell. The shapes with most triangles have a
-// simple version too, for small ones and those further off. Pure data, no
-// renderer.
+// simple version too, for small ones and those further off; the kelp, tall
+// enough to be seen changing, settles into its own. Pure data, no renderer.
 import { random } from './noise.mjs?v=regions-1';
 
 const TAU = Math.PI * 2;
@@ -133,20 +133,29 @@ const shapes = {
   kelp(simple) {
     // One metre tall here, stretched to its own height: a stipe with a blade
     // and its float every little way up, and a canopy streaming from the top.
-    const s = sketch(47), wind = y => [Math.sin(y * 9) * .1, Math.cos(y * 7) * .1];
-    s.stem(Array.from({ length: simple ? 6 : 10 }, (_, i) => { const y = i / (simple ? 5 : 9), [x, z] = wind(y); return [x, y, z, .028 * (1 - y * .5)]; }), 3, t => [.45 + .3 * t, 0, 0, .15 + .85 * t]);
-    const blades = simple ? 24 : 46, across = simple ? 2 : 4;
+    // The simple one is the same plant with every other blade, drawn wider.
+    // The change is in plain sight, so the full one first settles into it
+    // (reef.mjs). into: for each point, the two of the simple plant's that it
+    // goes between, and how far.
+    const s = sketch(47), wind = y => [Math.sin(y * 9) * .1, Math.cos(y * 7) * .1], rings = simple ? 5 : 10, into = [];
+    s.stem(Array.from({ length: rings + 1 }, (_, i) => { const y = i / rings, [x, z] = wind(y); return [x, y, z, .028 * (1 - y * .5)]; }), 3, t => [.45 + .3 * t, 0, 0, .15 + .85 * t]);
+    for (let i = 0; i <= rings; i++) for (let k = 0; k < 3; k++) into.push(Math.floor(i / 2) * 3 + k, Math.ceil(i / 2) * 3 + k, i % 2 / 2);
+    const blades = 46, across = simple ? 2 : 4;
     for (let i = 0; i < blades; i++) {
-      const y = .06 + .93 * (i / (blades - 1)) ** .8, [x, z] = wind(y), a = i * 2.4 + s.rand(), l = (.55 + s.rand() * .5) * (y > .9 ? 1.5 : 1), w = (simple ? .11 : .075) + s.rand() * .04, c = Math.cos(a), n = Math.sin(a), hang = (y > .9 ? .004 : -.02) - s.rand() * .015, flex = .15 + .85 * y;
+      const y = .06 + .93 * (i / (blades - 1)) ** .8, [x, z] = wind(y), a = i * 2.4 + s.rand(), l = (.55 + s.rand() * .5) * (y > .9 ? 1.5 : 1), w = (.075 + s.rand() * .04) * (simple ? 1.95 : 1), c = Math.cos(a), n = Math.sin(a), hang = (y > .9 ? .004 : -.02) - s.rand() * .015, flex = .15 + .85 * y;
+      if (simple && i % 2) continue;
+      const root = Math.min(4, Math.floor(y * 5)), first = 18 + i / 2 * 6;
       let last = null;
       for (let j = 0; j <= across; j++) {
         const t = j / across, wide = w * (simple ? [.25, 1, .06] : [.22, .85, 1, .72, .05])[j], out = l * t, up = y + .012 * Math.sin(t * 3) + hang * t * t, curl = Math.sin(t * 5 + i) * .05, look = [.72 + .45 * t, .06 * t, 0, flex + .16 * t];
         const at = [s.point(x + n * out - c * (wide - curl), up + wide * .05, z + c * out + n * (wide - curl), ...look), s.point(x + n * out + c * (wide + curl), up - wide * .05, z + c * out - n * (wide + curl), ...look)];
         if (last) s.quad(last[0], last[1], at[0], at[1]);
         last = at;
+        // (A blade the simple plant is without draws back into the stipe.)
+        for (const side of [0, 1]) if (i % 2) into.push(root * 3, root * 3 + 3, y * 5 - root); else into.push(first + Math.floor(j / 2) * 2 + side, first + Math.ceil(j / 2) * 2 + side, j % 2 / 2);
       }
     }
-    return s.done();
+    return simple ? s.done() : { ...s.done(), into };
   },
   grass() {
     const s = sketch(53);

@@ -294,6 +294,39 @@ test('highways, country roads and dirt tracks: each kind as wide as it should be
   }
 });
 
+test('roads that run side by side share one level, so neither steps up onto the other', () => {
+  let beside = 0;
+  for (const world of worlds) {
+    const roads = networkOf(world);
+    for (const a of roads) for (const b of roads) {
+      if (b.id <= a.id || a.box[0] > b.box[2] + 10 || a.box[2] < b.box[0] - 10 || a.box[1] > b.box[3] + 10 || a.box[3] < b.box[1] - 10) continue;
+      for (let i = 0; i < a.count; i++) for (let k = 0; k < b.count - 1; k++) {
+        const x = a.points[i * 2], z = a.points[i * 2 + 1], bx = b.points[k * 2], bz = b.points[k * 2 + 1], dx = b.points[k * 2 + 2] - bx, dz = b.points[k * 2 + 3] - bz;
+        if (Math.abs(bx - x) > 24 || Math.abs(bz - z) > 24) continue;
+        const t = Math.max(0, Math.min(1, ((x - bx) * dx + (z - bz) * dz) / (dx * dx + dz * dz)));
+        if (Math.hypot(bx + dx * t - x, bz + dz * t - z) > 2 * ROAD_HALF + a.extra + b.extra) continue;
+        const gap = Math.abs(b.level[k] + (b.level[k + 1] - b.level[k]) * t - a.level[i]);
+        beside++; assert.ok(gap < 1.1, `seed ${world.seed}: ${a.id} and ${b.id} lie over each other, ${gap.toFixed(2)} m apart`);
+      }
+    }
+  }
+  assert.ok(beside > 100, `${beside} points beside another road`);
+});
+
+test('the main roads through the great forests are paved, and the smaller ones dirt', () => {
+  let paved = 0, dirt = 0;
+  const between = n => (n % 3 + 3) % 3 === 1; // (highways link every third row and column; these run midway)
+  for (const world of worlds) for (const road of networkOf(world)) {
+    const [a, b] = road.id.split('>').map(id => id.split(',').map(Number)), across = a[1] === b[1], up = a[0] === b[0];
+    let forest = 0, high = 0;
+    for (let k = 0; k < road.count; k++) { const x = road.points[k * 2], z = road.points[k * 2 + 1]; if (Math.max(world.regionAt('rainforest', x, z), world.regionAt('sequoia', x, z)) > .7) forest++; if (world.mountainAt(x, z) > .4) high++; }
+    if (road.kind === 'highway' || forest < 12 || high > road.count * .5) continue;
+    if (across && between(a[1]) || up && between(a[0])) { paved++; assert.equal(road.kind, 'road', `${road.id}, ${forest * 10} m of it in the forest`); }
+    else if (forest > road.count * .7) { dirt++; assert.equal(road.kind, 'dirt', road.id); }
+  }
+  assert.ok(paved >= 8 && dirt >= 2, `${paved} paved, ${dirt} dirt`);
+});
+
 test('mountain tracks climb from the roads to the high tops, some above the snow line', () => {
   let tracks = 0, highest = 0;
   for (const [world, radius] of [[highland(), 4000], [worlds[1], RADIUS]]) for (const track of world.roadsNear(0, 0, radius).filter(road => road.spur?.track)) {

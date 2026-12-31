@@ -2,7 +2,7 @@
 // shared by the game and the tests, with no renderer required.
 import { waterWave } from './lakes.mjs?v=ocean-1';
 import { controlAxis } from './controls.mjs?v=slider-1';
-import { PROP_TYPES } from './prop-types.mjs?v=canyons-1';
+import { PROP_TYPES } from './prop-types.mjs?v=forest-1';
 export const FLIGHT_TRANSFORM_SECONDS = 1.6;
 export const TAKEOFF_SPEED = 32; // m/s, 115 km/h: the propeller lifts it off here
 export const STALL_SPEED = 26; // m/s; level flight is impossible below this

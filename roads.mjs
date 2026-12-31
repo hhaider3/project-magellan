@@ -4,8 +4,9 @@
 // logic (numbers in, numbers out), shared by the worker that builds the
 // terrain and its road maps and the main thread that drives on it.
 //
-// Every route depends only on its two waypoints and the land between them, so
-// the network is endless and the same whichever way you reach it.
+// Every route depends only on its two waypoints and the land between them, and
+// its heights on those of the other roads from the same two waypoints, so the
+// network is endless and the same whichever way you reach it.
 import { hash, smoothstep, clamp } from './noise.mjs?v=regions-1';
 
 export const ROAD_CELL = 1400;
@@ -28,6 +29,8 @@ const CREST_RADIUS = 650, RAMP_GRADE = .08; // a bridge approach's rounded crest
 const BUCKET = 96;       // road lookups are listed per 96 m square (a terrain chunk)
 const NO_PASSING_BEND = 110, NO_PASSING_CREST = 900; // radii (m): tighter bends and crests get a solid centre line
 const RING = 16;             // a roundabout's radius (to the middle of its lane)
+const TOGETHER = 20;         // roads this near each other (m) share the ground, and so run on one level
+const STEP_OVER = 1;         // and where they can't, the most either may be lifted by the other (m)
 const JUNCTION_KINK = .82;   // two roads meeting straighter than about 145° just continue (a junction otherwise)
 export const ROAD_REACH = 80; // roadAt is exact within this distance of a road
 export const ROAD_MAP = 128;  // road map texels per terrain tile side
@@ -42,7 +45,7 @@ const gcd = (a, b) => b ? gcd(b, a % b) : a;
 const MOVES = [];
 for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) if ((dx || dz) && gcd(Math.abs(dx), Math.abs(dz)) === 1) MOVES.push([dx, dz]);
 
-export function createRoads({ seed, ground, mountainAt, wallAt = () => 0, wildAt = () => false, wet, riverCost = () => 0, riverAt = () => null, prepareRivers = () => true }) {
+export function createRoads({ seed, ground, mountainAt, wallAt = () => 0, wildAt = () => false, pavedAt = () => false, wet, riverCost = () => 0, riverAt = () => null, prepareRivers = () => true }) {
   const nodes = new Map(), edges = new Map(), building = new Map(), buckets = new Map();
   const bounded = (map, limit) => { if (map.size > limit) map.delete(map.keys().next().value); };
 
@@ -75,7 +78,7 @@ export function createRoads({ seed, ground, mountainAt, wallAt = () => 0, wildAt
   // reach up to three cells, so it can cross a slope at a shallow angle.
   // A generator: it pauses every few dozen cells so the work can be spread
   // over frames (see edge).
-  function* route(a, b, limit = ROUTE_GRADE, climb = 70) {
+  function* route(a, b, limit = ROUTE_GRADE, climb = 70, avoid = () => false) {
     // Room around the line between them, enough to zigzag up the height between.
     const span = Math.hypot(b.x - a.x, b.z - a.z), margin = Math.max(clamp(span * .4, 300, 600), Math.min(800, Math.abs((b.y ?? 0) - (a.y ?? 0)) / limit * .4));
     const x0 = Math.min(a.x, b.x) - margin, z0 = Math.min(a.z, b.z) - margin;
@@ -84,7 +87,7 @@ export function createRoads({ seed, ground, mountainAt, wallAt = () => 0, wildAt
     const at = k => {
       if (Number.isNaN(heights[k])) {
         const x = x0 + (k % nx) * LATTICE, z = z0 + Math.floor(k / nx) * LATTICE;
-        heights[k] = ground(x, z); penalty[k] = (wet(x, z) ? 400 : 1 + .8 * mountainAt(x, z) + riverCost(x, z)) + wallAt(x, z) * 3;
+        heights[k] = ground(x, z); penalty[k] = (wet(x, z) ? 400 : 1 + .8 * mountainAt(x, z) + riverCost(x, z)) + wallAt(x, z) * 3 + (avoid(x, z) ? 6 : 0);
       }
       return k;
     };
@@ -138,6 +141,7 @@ export function createRoads({ seed, ground, mountainAt, wallAt = () => 0, wildAt
   function* finish(id, a, b, path, kind) {
     // A highway first evens out the lattice's zigzags into long sweeping curves.
     if (kind === 'highway') for (let pass = 0; pass < 3; pass++) path = path.map((p, k) => k === 0 || k === path.length - 1 ? p : [(path[k - 1][0] + 2 * p[0] + path[k + 1][0]) / 4, (path[k - 1][1] + 2 * p[1] + path[k + 1][1]) / 4]);
+    path = unlooped(path);
     // (A track's hairpins stay tight: rounding them more would cut across its slope.)
     for (let pass = 0; pass < (kind === 'track' ? 2 : 4); pass++) {
       const next = [path[0]];
@@ -170,7 +174,8 @@ export function createRoads({ seed, ground, mountainAt, wallAt = () => 0, wildAt
     yield;
     // Bridges: where the road crosses a river it runs on a level deck about
     // 3 m above the water.
-    const fixed = new Uint8Array(count), bridges = [];
+    const fixed = new Uint8Array(count), bridges = [], unit = total / (count - 1);
+    const rise = (kind === 'highway' ? HIGHWAY_GRADE : kind === 'track' ? TRACK_GRADE + .01 : MAX_GRADE) * unit, most = kind === 'track' ? 35 : MAX_CUT;
     fixed[0] = fixed[count - 1] = 1;
     for (let i = 0; i < count;) {
       const r = riverAt(points[i * 2], points[i * 2 + 1]);
@@ -181,20 +186,45 @@ export function createRoads({ seed, ground, mountainAt, wallAt = () => 0, wildAt
       let deck = top + 3.2;
       for (let k = i0; k <= i1; k++) deck = Math.max(deck, level[k]);
       for (let k = i0; k <= i1; k++) { level[k] = deck; fixed[k] = 1; }
-      bridges.push({ i0, i1, level: deck });
+      bridges.push({ i0, i1, level: deck, least: top + 3.2 });
       i = j + 1;
     }
+    const plan = { raw: raw.slice(), rise, most };
+    if (!grade(level, count, unit, fixed, bridges, plan)) return null;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < count; i++) { x0 = Math.min(x0, points[i * 2]); x1 = Math.max(x1, points[i * 2]); z0 = Math.min(z0, points[i * 2 + 1]); z1 = Math.max(z1, points[i * 2 + 1]); }
+    yield;
+    // A country road through mountains or wild country (forest: dirtRoads,
+    // regions.mjs) is a dirt track; but a main road that runs through one of
+    // the great forests (pavedAt, for 100 m or more) is paved all the way, but
+    // for mountains.
+    if (kind === 'road') {
+      let wild = 0, high = 0, through = 0;
+      const main = mainRoad(a, b);
+      for (let i = 0; i < count; i++) {
+        const x = points[i * 2], z = points[i * 2 + 1], up = mountainAt(x, z) > .4;
+        if (up) high++;
+        if (up || wildAt(x, z)) wild++;
+        if (main && pavedAt(x, z)) through++;
+      }
+      if ((through * STEP >= 100 ? high : wild) / count > .55) kind = 'dirt';
+    }
+    if (kind === 'track') kind = 'dirt';
+    return { id, points, level, count, length: total, bridges, box: [x0, z0, x1, z1], kind, extra: ROAD_EXTRA[kind], plan, ...profile(points, level, count, unit) };
+  }
+  // Shapes a road's heights between its fixed points: the approaches to its
+  // bridges, and nowhere too steep. False if it can't be done.
+  function grade(level, count, unit, fixed, bridges, { raw, rise, most }) {
     // The approaches ease up to each deck over a long rounded crest, gentle
     // enough that a car at full speed stays on the road, then fall at up to
     // 8% to meet the road's own profile (always in a dip, never a crest).
     // Junctions keep their height; the grade cap below joins them in.
-    const unit = total / (count - 1), curve = CREST_RADIUS * RAMP_GRADE;
+    const curve = CREST_RADIUS * RAMP_GRADE;
     const crest = x => x < curve ? x * x / (2 * CREST_RADIUS) : RAMP_GRADE * (x - curve / 2);
     for (const b of bridges) for (let i = 0; i < count; i++) {
       const dist = (i < b.i0 ? b.i0 - i : i > b.i1 ? i - b.i1 : 0) * unit;
       if (dist && !fixed[i]) level[i] = Math.max(level[i], b.level - crest(dist));
     }
-    const rise = (kind === 'highway' ? HIGHWAY_GRADE : kind === 'track' ? TRACK_GRADE + .01 : MAX_GRADE) * total / (count - 1);
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 1; i < count; i++) if (!fixed[i]) level[i] = clamp(level[i], level[i - 1] - rise, level[i - 1] + rise);
       for (let i = count - 2; i >= 0; i--) if (!fixed[i]) level[i] = clamp(level[i], level[i + 1] - rise, level[i + 1] + rise);
@@ -210,20 +240,90 @@ export function createRoads({ seed, ground, mountainAt, wallAt = () => 0, wildAt
     }
     let cut = 0, steepest = 0;
     for (let i = 0; i < count; i++) { cut = Math.max(cut, Math.abs(level[i] - raw[i])); if (i) steepest = Math.max(steepest, Math.abs(level[i] - level[i - 1])); }
-    if (cut > (kind === 'track' ? 35 : MAX_CUT)) return null; // it would need a tunnel or a viaduct
-    if (steepest > rise * 1.1) return null; // its ends are too far apart in height to join at a drivable grade
-    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-    for (let i = 0; i < count; i++) { x0 = Math.min(x0, points[i * 2]); x1 = Math.max(x1, points[i * 2]); z0 = Math.min(z0, points[i * 2 + 1]); z1 = Math.max(z1, points[i * 2 + 1]); }
-    yield;
-    // A country road through mountains or wild country (forest: dirtRoads,
-    // regions.mjs) is a dirt track.
-    if (kind === 'road') {
-      let wild = 0;
-      for (let i = 0; i < count; i++) if (wildAt(points[i * 2], points[i * 2 + 1]) || mountainAt(points[i * 2], points[i * 2 + 1]) > .4) wild++;
-      if (wild / count > .55) kind = 'dirt';
+    // (No tunnels or viaducts; and ends too far apart in height can't join at a drivable grade.)
+    return cut <= most && steepest <= rise * 1.1;
+  }
+  // A route without its loops: where a hairpin has turned too tight and runs
+  // over itself, it goes straight on from there.
+  function unlooped(path) {
+    const turn = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+    for (let i = 0; i < path.length - 3; i++) for (let j = path.length - 2; j > i + 1; j--) {
+      const [a, b, c, d] = [path[i], path[i + 1], path[j], path[j + 1]], u = turn(c, d, a), v = turn(c, d, b);
+      if (u * v >= 0 || turn(a, b, c) * turn(a, b, d) >= 0) continue;
+      const t = u / (u - v);
+      path = [...path.slice(0, i + 1), [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], ...path.slice(j + 1)];
+      break;
     }
-    if (kind === 'track') kind = 'dirt';
-    return { id, points, level, count, length: total, bridges, box: [x0, z0, x1, z1], kind, extra: ROAD_EXTRA[kind], ...profile(points, level, count, unit) };
+    return path;
+  }
+  // Roads that leave one waypoint up the same valley run side by side for a
+  // while, each smoothed over the land its own way: one road's asphalt would
+  // step up or down onto the other's. So wherever a road runs beside others
+  // that come before it (the first counting most) it takes their heights, and
+  // eases back to its own beyond, never steeper than it may climb. Null if it
+  // would still lie across another at a different height: then there is no road
+  // here. A generator, as finish is.
+  function* tie(e, others) {
+    const { points: p, count, plan } = e, unit = e.length / (count - 1), { rise } = plan;
+    // For each point: the height beside it, and how closely to keep to it.
+    const beside = new Float32Array(count), share = new Float32Array(count);
+    let apart = 0;
+    for (const o of others) {
+      const pad = TOGETHER + 4, q = o.points;
+      if (o.box[0] > e.box[2] + pad || o.box[2] < e.box[0] - pad || o.box[1] > e.box[3] + pad || o.box[3] < e.box[1] - pad) continue;
+      for (let i = 1; i < count - 1; i++) {
+        if (i % 32 === 0) yield;
+        if (share[i] > .95) continue;
+        const x = p[i * 2], z = p[i * 2 + 1]; let best = TOGETHER + o.extra, height = 0;
+        for (let k = 0; k < o.count - 1; k++) {
+          const ax = q[k * 2], az = q[k * 2 + 1], away = Math.max(Math.abs(ax - x), Math.abs(az - z));
+          // (Its points are about 10 m apart: from one far off, on to the first that could be near.)
+          if (away > 60) { k += Math.floor((away - 40) / 11); continue; }
+          const dx = q[k * 2 + 2] - ax, dz = q[k * 2 + 3] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = Math.hypot(ax + dx * t - x, az + dz * t - z);
+          if (d < best) { best = d; height = o.level[k] + (o.level[k + 1] - o.level[k]) * t; }
+        }
+        // (As much as the other road shapes the ground here: baseHeight, world.mjs.)
+        const w = (1 - smoothstep(4, TOGETHER, best - o.extra)) * (1 - share[i]);
+        if (w <= 0) continue;
+        beside[i] = (beside[i] * share[i] + height * w) / (share[i] + w); share[i] += w;
+        apart = Math.max(apart, Math.abs(height - e.level[i]) * w);
+      }
+    }
+    if (apart < .05) return e;
+    yield;
+    const own = e.level.slice(), fixed = new Uint8Array(count), bridges = e.bridges.map(b => ({ ...b }));
+    fixed[0] = fixed[count - 1] = 1;
+    // Side by side over a river, both decks are one level.
+    for (const b of bridges) {
+      let deck = -Infinity;
+      for (let k = b.i0; k <= b.i1; k++) if (share[k] > .5) deck = Math.max(deck, beside[k]);
+      if (deck > -Infinity) b.level = Math.max(b.least, deck);
+      for (let k = b.i0; k <= b.i1; k++) { own[k] = b.level; fixed[k] = 1; }
+    }
+    // The highest and lowest each point may be to climb to all the heights
+    // within `slack` of a list of them at no more than rise a point.
+    const reach = (height, slack) => {
+      const low = new Float32Array(count), high = new Float32Array(count);
+      for (let i = 0; i < count; i++) { low[i] = height[i] - slack(i); high[i] = height[i] + slack(i); }
+      for (let i = 1; i < count; i++) { low[i] = Math.max(low[i], low[i - 1] - rise); high[i] = Math.min(high[i], high[i - 1] + rise); }
+      for (let i = count - 2; i >= 0; i--) { low[i] = Math.max(low[i], low[i + 1] - rise); high[i] = Math.min(high[i], high[i + 1] + rise); }
+      return { low, high };
+    };
+    const must = reach(own, i => fixed[i] ? 0 : 1e4), level = own.slice(), near = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      if (must.low[i] > must.high[i] + rise * .1) return null;
+      near[i] = clamp(share[i] ? beside[i] : own[i], must.low[i], Math.max(must.low[i], must.high[i]));
+    }
+    const should = reach(near, i => share[i] > 0 ? .3 * (1 / share[i] - 1) : 1e4);
+    for (let i = 0; i < count; i++) if (!fixed[i]) {
+      const low = Math.max(must.low[i], should.low[i]), high = Math.min(must.high[i], should.high[i]);
+      level[i] = low > high ? (low + high) / 2 : clamp(own[i], low, high);
+    }
+    // Ease it in where it changed (the rest keeps its own crests and dips).
+    const eased = level.map((v, i) => { for (let k = Math.max(0, i - 3); k <= Math.min(count - 1, i + 3); k++) if (Math.abs(level[k] - e.level[k]) > .02) return 1; return 0; });
+    for (let pass = 0; pass < 3; pass++) for (let i = 1; i < count - 1; i++) if (eased[i] && !fixed[i]) level[i] = (level[i - 1] + 2 * level[i] + level[i + 1]) / 4;
+    for (let i = 1; i < count - 1; i++) if (Math.abs(level[i] - beside[i]) * share[i] / (1 + share[i]) > STEP_OVER) return null; // (what the ground would rise by, baseHeight)
+    return { ...e, level, bridges, ...profile(p, level, count, unit) };
   }
   // How the finished road bends and rises, for its markings and roadside:
   // curve (radians per metre, smoothed over 60 m; positive bends to the
@@ -253,18 +353,57 @@ export function createRoads({ seed, ground, mountainAt, wallAt = () => 0, wildAt
   // 4 km across); where one can't be built a country road takes its place.
   const third = n => (n % 3 + 3) % 3 === 0;
   const highwayBetween = (a, b) => (b.i === a.i + 1 && b.j === a.j && third(a.j)) || (b.i === a.i && b.j === a.j + 1 && third(a.i));
-  function* build(id, a, b) {
+  // The main country roads: every third row and column too, midway between
+  // the highways, so that they run on through the country.
+  const mid = n => (n % 3 + 3) % 3 === 1;
+  const mainRoad = (a, b) => (b.i === a.i + 1 && b.j === a.j && mid(a.j)) || (b.i === a.i && b.j === a.j + 1 && mid(a.i));
+  function* build(id, a, b, avoid) {
     // The rivers it may meet come first, a slice at a time too: asked for on
     // the spot, a sea's were traced in one go (up to 8 ms).
     while (!prepareRivers((a.x + b.x) / 2, (a.z + b.z) / 2, Math.hypot(Math.abs(a.x - b.x) / 2 + 800, Math.abs(a.z - b.z) / 2 + 800) + 250, .3)) yield;
     if (highwayBetween(a, b)) {
-      const path = yield* route(a, b, HIGHWAY_GRADE, 150); yield;
+      const path = yield* route(a, b, HIGHWAY_GRADE, 150, avoid); yield;
       const highway = path && (yield* finish(id, a, b, path, 'highway'));
       if (highway) return highway;
     }
-    const path = yield* route(a, b); yield;
+    const path = yield* route(a, b, ROUTE_GRADE, 70, avoid); yield;
     return path && (yield* finish(id, a, b, path, 'road'));
   }
+  // A road, level with those that come before it where it runs beside them.
+  // (They are worked out first; each comes after fewer, so it soon ends.)
+  function* buildTied(id, a, b) {
+    if (edges.has(id)) return edges.get(id);
+    const e = yield* build(id, a, b), keep = result => { bounded(edges, 3000); edges.set(id, result); return result; };
+    if (!e) return keep(null);
+    const own = orderOf(a, b), others = [];
+    // (The waypoints round about one by one: each looks over the ground in its cell.)
+    for (const n of [a, b]) for (let i = n.i - 1; i <= n.i + 1; i++) for (let j = n.j - 1; j <= n.j + 1; j++) if (!nodes.has(`${i},${j}`)) { nodeAt(i, j); yield; }
+    for (const n of [a, b]) for (let i = n.i - 1; i <= n.i; i++) for (let j = n.j - 1; j <= n.j; j++) for (const [c, d] of pairsFrom(i, j)) {
+      if (!c || !d || (c !== n && d !== n && c.id !== n.id && d.id !== n.id)) continue;
+      const order = orderOf(c, d);
+      if (order < own) others.push({ order, id: `${c.id}>${d.id}`, c, d });
+    }
+    const ready = [];
+    for (const { id: other, c, d } of others.sort((p, q) => p.order - q.order)) { const o = yield* buildTied(other, c, d); if (o) ready.push(o); }
+    let tied = ready.length ? yield* tie(e, ready) : e;
+    // It can't be level with them where it is: another way round, if there is one.
+    if (!tied) { const other = yield* build(id, a, b, besideAny(ready, a, b)); tied = other && (yield* tie(other, ready)); }
+    return keep(tied && { ...tied, plan: undefined });
+  }
+  // Whether a point is within about 50 m of any of some roads, away from
+  // the waypoints a and b.
+  function besideAny(list, a, b) {
+    const near = new Set(), key = (x, z) => Math.floor(x / LATTICE) * 65536 + Math.floor(z / LATTICE);
+    for (const { points: p, count } of list) for (let k = 0; k < count; k += 2) {
+      const x = p[k * 2], z = p[k * 2 + 1];
+      if ([a, b].some(n => Math.hypot(n.x - x, n.z - z) < 120)) continue;
+      for (const dx of [-LATTICE, 0, LATTICE]) for (const dz of [-LATTICE, 0, LATTICE]) near.add(key(x + dx, z + dz));
+    }
+    return (x, z) => near.has(key(x, z));
+  }
+  // Which of two roads from one waypoint keeps its heights: highways first,
+  // then the main roads, then by chance (never the same for two).
+  const orderOf = (a, b) => (highwayBetween(a, b) ? 0 : mainRoad(a, b) ? 1 : 2) + hash(a.i * 3 + b.i - a.i, a.j * 3 + b.j - a.j, seed + 1595);
   // The road from waypoint a to b (null if there is none). Built at once when
   // something needs it now; ahead of the car, a slice at a time until the
   // clock passes until, when it returns undefined to be carried on later.
@@ -273,9 +412,9 @@ export function createRoads({ seed, ground, mountainAt, wallAt = () => 0, wildAt
     const id = `${a.id}>${b.id}`;
     if (edges.has(id)) return edges.get(id);
     let work = building.get(id);
-    if (!work) { bounded(building, 50); building.set(id, work = build(id, a, b)); }
+    if (!work) { bounded(building, 50); building.set(id, work = buildTied(id, a, b)); }
     for (let step = work.next(); ; step = work.next()) {
-      if (step.done) { building.delete(id); bounded(edges, 3000); edges.set(id, step.value); return step.value; }
+      if (step.done) { building.delete(id); return step.value; }
       if (performance.now() > until) return undefined;
     }
   }
@@ -602,8 +741,10 @@ export function createRoads({ seed, ground, mountainAt, wallAt = () => 0, wildAt
     if (!summit0) return null;
     // From the nearest point of the roads around its cell, clear of their junctions and bridges.
     let start = null, best = Infinity;
+    const around = [];
     for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
       for (const e of yield* edgesLater(a, b)) {
+        around.push(e);
         // (Its junctions are only worked out for a road that comes near enough.)
         const [x0, z0, x1, z1] = e.box, near = Math.hypot(Math.max(x0 - summit0.x, 0, summit0.x - x1), Math.max(z0 - summit0.z, 0, summit0.z - z1));
         if (near >= Math.min(best, 2200)) continue;
@@ -629,9 +770,11 @@ export function createRoads({ seed, ground, mountainAt, wallAt = () => 0, wildAt
       const path = yield* route(a, top, TRACK_GRADE, 40);
       yield;
       e = path && (yield* finish(id, a, top, path, 'track'));
+      if (e) e = yield* tie(e, around); // (level with any road it runs beside)
       if (e) { summit = top; break; }
     }
     if (!e) return null;
+    e = { ...e, plan: undefined };
     const lx = Math.cos(start.at.heading), lz = -Math.sin(start.at.heading);
     e.spur = { parent: start.parent.id, s: start.at.s, side: Math.sign((summit.x - a.x) * lx + (summit.z - a.z) * lz) || 1, slipway: false, track: true };
     yield* readyAround(start.at.x, start.at.z);

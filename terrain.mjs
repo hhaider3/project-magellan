@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { GRID, smoothstep, clamp, cellWeights, splitsAlongAD } from './world.mjs?v=dive-1';
+import { GRID, smoothstep, clamp, cellWeights, splitsAlongAD } from './world.mjs?v=forest-1';
 // The far and horizon tiers' grids: fine enough that mountains and cliffs keep
 // their shape, and the way the light falls on them, as they come nearer (at
 // 24 m and 48 m whole crags and canyon walls moved by up to 30 m).
@@ -9,7 +9,7 @@ export const FAR_GRID = 8, ULTRA_GRID = 24;
 // land is steep or its cover changes (coversOf).
 const COVER_EVERY = { [FAR_GRID]: 3, [ULTRA_GRID]: 2 };
 import { lakeRadius, offshore } from './lakes.mjs?v=ocean-1';
-import { SNOW_LINE, TREELINE, MAKEUP, presence, regionsOf } from './regions.mjs?v=canyons-1';
+import { SNOW_LINE, TREELINE, MAKEUP, presence, regionsOf } from './regions.mjs?v=forest-1';
 import { noise } from './noise.mjs?v=regions-1';
 export function createTerrain(world) {
   const seed = world.seed;
@@ -85,8 +85,9 @@ export function createTerrain(world) {
     // Grass: lusher in the woods, with smooth drier patches, drier on sunny
     // slopes, turning to alpine meadow above the trees.
     tmpColor.copy(common.grass.color); made.set(common.grass.is);
-    for (const { at, cover, over, by } of tints) lay(cover, smoothstep(over[0], over[1], share[at]) * by);
     const patches = noise(x / 70, z / 70, seed + 18) * .6 + noise(x / 23 + 4.1, z / 23, seed + 19) * .4;
+    // (A forest's floor is of two colours, moss and fallen needles.)
+    for (const { at, cover, shade, over, by } of tints) if (share[at] > over[0]) lay({ color: rockColor.copy(cover.color).lerp(shade, smoothstep(.38, .62, patches) * .85), is: cover.is }, smoothstep(over[0], over[1], share[at]) * by);
     lay(common.dry, smoothstep(.5, .8, patches) * .12 + Math.max(0, sunny) * .1);
     // Valleys and hollows hold water and grow lusher; ridges and rises dry out.
     const dip = world.hollow(x, z);

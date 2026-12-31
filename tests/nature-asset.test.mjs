@@ -4,21 +4,32 @@ import * as THREE from 'three';
 import { assembleNatureLibrary, NATURE_FILES } from '../nature-models.mjs';
 import { createTreeBreakage } from '../tree-breakage.mjs';
 import { cloneOwnedGeometry } from '../scenery.mjs';
+import { VARIANT } from '../prop-types.mjs';
 import { loadFieldProps, cherry } from './field-props.mjs';
 
 const { scene, files } = await loadFieldProps(NATURE_FILES);
 const library = assembleNatureLibrary(scene, cherry());
 
-test('Blender scenery contains twenty colored, correctly scaled assets with bounded geometry', () => {
+// The forests' own kinds, and what they add to the others (forests.test.mjs has
+// more on them): how tall each stands and how many triangles it may have.
+const FOREST = {
+  tree: { vine: [4.6, 520], sapling: [5.5, 450] }, boulder: { mossy: [1.7, 240] }, fern: { sword: [.9, 200], manzanita: [1, 230] }, stump: { mossy: [3, 360], sequoia: [4.2, 480] },
+  giant: { spruce: [31, 1300], fir: [35, 1300], cedar: [27, 1300], hemlock: [25, 1300], maple: [14.6, 1600], snag: [12, 340], redwood: [27, 1300], whitefir: [26, 1300], sugarpine: [32.9, 1300] },
+  sequoia: { giant: [64, 3500], ancient: [56, 3500] }, log: { nurse: [2, 450], sequoia: [5.7, 850], tunnel: [10.3, 1500] },
+};
+const forestModel = (kind, variant) => Object.entries(FOREST[kind] ?? {}).find(([as]) => VARIANT[kind][as] === variant)?.[1];
+
+test('Blender scenery contains colored, correctly scaled assets with bounded geometry', () => {
   // One small file a model, self-contained and without textures (the cherry is sakura-model.mjs's).
   for (const { path, json } of files) {
     assert.ok(json.asset.generator.includes('Blender'), path);
     assert.ok(json.buffers.every(b => !b.uri), path); assert.equal(json.images?.length ?? 0, 0, path);
   }
-  assert.ok(files.reduce((sum, file) => sum + file.bytes.length, 0) < 400 * 1024);
-  // (Nineteen models, and the shale again in the Canyons' red.)
-  assert.equal(library.stats.length, 20);
-  const counts = { tree: 6, cactus: 2, rock: 3, boulder: 2, bush: 3, outcrop: 3, scree: 1 };
+  assert.ok(files.reduce((sum, file) => sum + file.bytes.length, 0) < 1550 * 1024);
+  // (Forty models, and three stones again in other colours: the Canyons' red
+  // shale, and the rainforest's mossy rock and crag.)
+  assert.equal(library.stats.length, 43);
+  const counts = { tree: 8, cactus: 2, rock: 4, boulder: 3, bush: 3, outcrop: 4, scree: 1, giant: 9, sequoia: 2, log: 3, stump: 2, fern: 2 };
   for (const [kind, variants] of Object.entries(library.variants)) {
     assert.equal(variants.length, counts[kind], kind);
     for (const [variant, { geometry, material }] of variants.entries()) {
@@ -26,10 +37,19 @@ test('Blender scenery contains twenty colored, correctly scaled assets with boun
       assert.equal(material.vertexColors, true); assert.equal(material.transparent, false);
       const { position, normal, color } = geometry.attributes;
       assert.equal(position.count, color.count); assert.equal(normal.count, position.count);
-      assert.ok(position.count / 3 < (kind === 'tree' ? 1700 : kind === 'cactus' ? 1250 : kind === 'outcrop' ? 600 : 350));
+      const forest = forestModel(kind, variant);
+      if (forest) {
+        const { min, max } = geometry.boundingBox, [height, triangles] = forest;
+        assert.ok(position.count / 3 < triangles, `${kind} ${variant}: ${position.count / 3} triangles`);
+        assert.ok(Math.abs(max.y - height) < height * .03 + .05, `${kind} ${variant} stands ${max.y} m`);
+        // The great ones run into the ground, to stand on a slope.
+        assert.ok(min.y > (kind === 'sequoia' ? -3.6 : -1.3) && min.y <= .05, `${kind} ${variant} starts at ${min.y} m`);
+      }
+      if (!forest) assert.ok(position.count / 3 < (kind === 'tree' ? 1700 : kind === 'cactus' ? 1250 : kind === 'outcrop' ? 600 : 350));
       for (const attribute of [position, normal, color]) assert.ok([...attribute.array].every(Number.isFinite));
       assert.ok([...color.array].every(c => c >= 0 && c <= 1));
       assert.ok(new Set(color.array).size > 6, 'authored color variation survives glTF export');
+      if (forest) continue;
       const size = geometry.boundingBox.getSize(new THREE.Vector3());
       // Outcrops run a metre or more into the ground so they sit into slopes.
       if (kind === 'outcrop') assert.ok(geometry.boundingBox.min.y < -.8 && geometry.boundingBox.min.y > -2.5, 'outcrops are rooted in the ground');

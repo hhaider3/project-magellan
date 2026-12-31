@@ -12,10 +12,10 @@ export const QUALITY_PRESETS = ['auto', 'low', 'medium', 'high'];
 export function qualityLevels(coarse) {
   const high = coarse ? 2 : 1.7;
   return [
-    { name: 'low', pixelRatio: 1, shadow: 512, farShadow: 0, grass: { density: .1, range: 36, fade: 16, blades: 'simple' } },
-    { name: 'medium', pixelRatio: 1.35, shadow: 1024, farShadow: 1024, grass: { density: .2, range: 48, fade: 22, blades: 'simple' } },
-    { name: 'medium+', pixelRatio: (1.35 + high) / 2, shadow: 2048, farShadow: 1024, grass: { density: .75, range: 62, fade: 30, blades: 'full' } },
-    { name: 'high', pixelRatio: high, shadow: 2048, farShadow: 1024, grass: { density: 1, range: 78, fade: 38, blades: 'full' } },
+    { name: 'low', pixelRatio: 1, shadow: 512, farShadow: 0, grass: { density: .1, range: 36, fade: 16, blades: 'simple' }, floor: { density: .35, range: 40, fade: 18, simple: true } },
+    { name: 'medium', pixelRatio: 1.35, shadow: 1024, farShadow: 1024, grass: { density: .2, range: 48, fade: 22, blades: 'simple' }, floor: { density: .5, range: 60, fade: 28, simple: true } },
+    { name: 'medium+', pixelRatio: (1.35 + high) / 2, shadow: 2048, farShadow: 1024, grass: { density: .75, range: 62, fade: 30, blades: 'full' }, floor: { density: 1, range: 90, fade: 42 } },
+    { name: 'high', pixelRatio: high, shadow: 2048, farShadow: 1024, grass: { density: 1, range: 78, fade: 38, blades: 'full' }, floor: { density: 1, range: 96, fade: 46 } },
   ];
 }
 export const presetLevel = preset => ({ low: 0, medium: 1, high: 3 })[preset];

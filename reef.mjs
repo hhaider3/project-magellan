@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { hash, mix } from './noise.mjs?v=regions-1';
 import { FLORA, FLORA_STRIDE, SWIMMER_STRIDE } from './seabed-data.mjs?v=ocean-1';
-import { buildFlora, buildSwimmer, hasSimple } from './reef-models.mjs?v=ocean-1';
+import { buildFlora, buildSwimmer, hasSimple } from './reef-models.mjs?v=forest-1';
 import { BELOW_GLSL, CAUSTICS_GLSL } from './underwater.mjs?v=dive-1';
 
 const CHUNK = 96, GROW_SECONDS = 1.4;
@@ -52,21 +52,30 @@ function lambert(key, uniforms, head, normal, place, extra = {}, body = '') {
   return material;
 }
 
-const floraMaterial = uniforms => lambert('flora', uniforms, 'attribute vec4 place, look;', `
+// How far off a plant's full shape lasts, besides its size, times the level's
+// detail: the tall kelp's, which settles into its simple one, twice as far.
+const LASTS = .5, KELP_LASTS = 2;
+// How far the view may move before all of it is gathered again (m).
+const STRAY = 2.65;
+// settles: whether its full shape turns into the simple one with distance
+// (attributes settled…), done before the one is ever drawn for the other.
+const floraMaterial = (uniforms, settles = false) => lambert(settles ? 'flora-settling' : 'flora', uniforms, `attribute vec4 place, look;${settles ? ' attribute vec3 settled, settledNormal; attribute vec4 settledPaint; uniform float uDetail;' : ''}`, `
     float turnC=cos(look.x), turnS=sin(look.x);
-    vec3 objectNormal=normalize(vec3(turnC*normal.x+turnS*normal.z,normal.y/max(.35,min(look.y,1.6)),turnC*normal.z-turnS*normal.x));`, `
+    ${settles ? `float lasts=uDetail*(${KELP_LASTS.toFixed(1)}+place.w), settling=smoothstep(lasts*.45,lasts-${(STRAY + .5).toFixed(2)},distance(cameraPosition,place.xyz+vec3(0.,.5*place.w*look.y,0.)));
+    vec3 shape=mix(position,settled,settling), shapeNormal=mix(normal,settledNormal,settling); vec4 shapePaint=mix(paint,settledPaint,settling);` : 'vec3 shape=position, shapeNormal=normal; vec4 shapePaint=paint;'}
+    vec3 objectNormal=normalize(vec3(turnC*shapeNormal.x+turnS*shapeNormal.z,shapeNormal.y/max(.35,min(look.y,1.6)),turnC*shapeNormal.z-turnS*shapeNormal.x)+1e-5);`, `
     float reach=floor(look.w), grown=1.-smoothstep(reach*.8,reach,distance(cameraPosition,place.xyz));
-    vPhase=fract(look.w); vPaint=paint; vTint=unpackTint(look.z)*(.82+.36*vPhase);
-    vec3 transformed=position*place.w*grown; transformed.y*=look.y;
+    vPhase=fract(look.w); vPaint=shapePaint; vTint=unpackTint(look.z)*(.82+.36*vPhase);
+    vec3 transformed=shape*place.w*grown; transformed.y*=look.y;
     transformed.xz=vec2(turnC*transformed.x+turnS*transformed.z,turnC*transformed.z-turnS*transformed.x);
     float tall=max(transformed.y,0.);
     // The swell rolls through, bending everything together; taller stems more
     // and later up their length.
     float beat=uTime*.85+dot(place.xz,vec2(.09,.06))-tall*.3+vPhase*1.6;
-    transformed.xz+=paint.a*tall*.1*vec2(sin(beat)+.45*sin(beat*1.9+1.),.6*cos(beat*.8+.7));
+    transformed.xz+=shapePaint.a*tall*.1*vec2(sin(beat)+.45*sin(beat*1.9+1.),.6*cos(beat*.8+.7));
     // The sub's wash, and the lens, part whatever they pass.
     vec3 off=transformed+place.xyz-uSub, near=transformed+place.xyz-cameraPosition; off.y*=.5;
-    transformed.xz+=paint.a*min(tall,1.5)*(normalize(off.xz+.001)*exp(-dot(off,off)/8.)+1.4*normalize(near.xz+.001)*exp(-dot(near,near)/3.));
+    transformed.xz+=shapePaint.a*min(tall,1.5)*(normalize(off.xz+.001)*exp(-dot(off,off)/8.)+1.4*normalize(near.xz+.001)*exp(-dot(near,near)/3.));
     transformed+=place.xyz; vAt=transformed;`, {}, `
     // (Leaves let light through; stone and coral have a grain.)
     float grainy=texture2D(uCaustics,(vAt.xz+vAt.y*vec2(.62,.78))*.55).r;`);
@@ -127,7 +136,7 @@ const swimmerMaterial = (uniforms, kind, extra) => lambert(`swimmer-${kind}`, un
 // water: what the ground's shader shares with the water's (water.mjs).
 export function createReef(scene, { uCaustics, uBelow, uUnder }) {
   const uniforms = { uTime: { value: 0 }, uSub: { value: new THREE.Vector3(0, -1e4, 0) }, uLevel: { value: 0 }, uGlow: { value: 0 }, uSunny: { value: 1 }, uSynth: { value: 0 },
-    uView: { value: 100 }, uFill: { value: new THREE.Color() }, uCaustics, uBelow, uUnder };
+    uView: { value: 100 }, uDetail: { value: 24 }, uFill: { value: new THREE.Color() }, uCaustics, uBelow, uUnder };
   const group = new THREE.Group(); group.name = 'Reef'; group.visible = false; group.matrixAutoUpdate = false; scene.add(group);
   const geometryOf = data => {
     const geometry = new THREE.InstancedBufferGeometry();
@@ -145,10 +154,22 @@ export function createReef(scene, { uCaustics, uBelow, uUnder }) {
     draw.mesh.geometry.instanceCount = draw.count; draw.mesh.visible = draw.count > 0;
     if (draw.count) { draw.buffer.clearUpdateRanges?.(); draw.buffer.addUpdateRange?.(0, draw.count * stride); draw.buffer.needsUpdate = true; }
   };
-  const most = LEVELS.at(-1).most, flora = floraMaterial(uniforms);
-  const plants = FLORA.map(kind => ({ kind, tall: kind === 'kelp' ? 1 : kind === 'weed' ? 3 : 0,
-    full: instanced(buildFlora(kind), flora, kind === 'grass' ? most * 2 : most, ['place', 'look'], `Reef ${kind}`),
-    simple: hasSimple(kind) ? instanced(buildFlora(kind, true), flora, most, ['place', 'look'], `Reef ${kind}, simple`) : null }));
+  // Gives a full shape the points, normals and paint of the simple one it settles into.
+  function settle({ geometry: full }, { geometry: simple }, into) {
+    for (const [name, from] of [['settled', 'position'], ['settledNormal', 'normal'], ['settledPaint', 'paint']]) {
+      const { array, itemSize: n } = simple.getAttribute(from), values = new Float32Array(into.length / 3 * n);
+      for (let i = 0; i < into.length / 3; i++) for (let k = 0; k < n; k++) values[i * n + k] = mix(array[into[i * 3] * n + k], array[into[i * 3 + 1] * n + k], into[i * 3 + 2]);
+      full.setAttribute(name, new THREE.BufferAttribute(values, n));
+    }
+  }
+  const most = LEVELS.at(-1).most, flora = floraMaterial(uniforms), settling = floraMaterial(uniforms, true);
+  const plants = FLORA.map(kind => {
+    const shape = buildFlora(kind), names = ['place', 'look'];
+    const full = instanced(shape, shape.into ? settling : flora, kind === 'grass' ? most * 2 : most, names, `Reef ${kind}`);
+    const simple = hasSimple(kind) ? instanced(buildFlora(kind, true), flora, most, names, `Reef ${kind}, simple`) : null;
+    if (shape.into) settle(full.mesh, simple.mesh, shape.into);
+    return { kind, tall: kind === 'kelp' ? 1 : kind === 'weed' ? 3 : 0, full, simple };
+  });
   const fishAt = [0, 0, 2, 1].map((slot, kind) => ({ slot, kind }));
   const swimmers = [
     instanced(buildSwimmer('fish'), swimmerMaterial(uniforms, 0), LEVELS.at(-1).fish, ['home', 'own', 'look'], 'Fish'),
@@ -206,7 +227,7 @@ export function createReef(scene, { uCaustics, uBelow, uUnder }) {
           if (d2 > far * far) continue;
           const spare = 7 + high * .6, along = dx * fx + dy * fy + dz * fz;
           if (d2 > spare * spare && (along < 0 || along * along < d2 * cos2)) continue;
-          const clear = detail * (.5 + size), draw = simple && d2 > clear * clear ? simple : full;
+          const clear = detail * ((kind === 'kelp' ? KELP_LASTS : LASTS) + size), draw = simple && d2 > clear * clear ? simple : full;
           if (draw.count >= draw.most) continue;
           const own = grown < 1 ? sizeAt(grown, phase) : 1;
           if (!own) continue;
@@ -258,11 +279,11 @@ export function createReef(scene, { uCaustics, uBelow, uUnder }) {
     if (sub) uniforms.uSub.value.copy(sub); else uniforms.uSub.value.y = -1e4;
     camera.getWorldDirection(way);
     const v = Math.tan(camera.fov * Math.PI / 360), angle = Math.atan(Math.hypot(v, v * camera.aspect)) + .16;
-    if (!stale && from.distanceToSquared(camera.position) < 7 && facing.dot(way) > .992 && Math.abs(angle - wide) < .05) return;
+    if (!stale && from.distanceToSquared(camera.position) < STRAY ** 2 && facing.dot(way) > .992 && Math.abs(angle - wide) < .05) return;
     stale = false; from.copy(camera.position); facing.copy(way); wide = angle;
     gather(camera, world);
   }
-  function setQuality(index) { level = LEVELS[index]; uniforms.uView.value = level.view; stale = true; }
+  function setQuality(index) { level = LEVELS[index]; uniforms.uView.value = level.view; uniforms.uDetail.value = level.detail; stale = true; }
   function clear() { beds.clear(); centre = null; stale = true; group.visible = false; }
   return { group, wanted, wants, install, update, setQuality, clear, get view() { return level.view; }, get chunks() { return beds.size; },
     // For shader warm-up: every material drawn once, too small to see.

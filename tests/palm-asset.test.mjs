@@ -11,11 +11,11 @@ const library = addPalms(assembleNatureLibrary(nature.scene, cherry()), palms.sc
 test('the synthwave palms are three coloured, rooted trees after the others, with neon frond tips', () => {
   for (const { path, json } of palms.files) { assert.ok(json.asset.generator.includes('Blender'), path); assert.equal(json.images?.length ?? 0, 0, path); }
   assert.ok(palms.files.reduce((sum, file) => sum + file.bytes.length, 0) < 120 * 1024);
-  assert.deepEqual(library.palms, { first: 6, count: 3 });
-  assert.equal(library.variants.tree.length, 9);
+  assert.deepEqual(library.palms, { first: 8, count: 3 });
+  assert.equal(library.variants.tree.length, 11);
   // Tall, leaning and young: heights in metres before the world's own scale.
   const heights = [[8.6, 9.8], [7.6, 8.7], [4.5, 5.3]];
-  library.variants.tree.slice(6).forEach(({ name, geometry, material }, i) => {
+  library.variants.tree.slice(8).forEach(({ name, geometry, material }, i) => {
     assert.ok(name.startsWith('Palm_'));
     assert.equal(material.vertexColors, true); assert.equal(material.transparent, false);
     assert.equal(material.side, THREE.DoubleSide, 'each leaflet is one triangle, seen from both sides');
@@ -39,7 +39,7 @@ test('the synthwave palms are three coloured, rooted trees after the others, wit
 });
 
 test('each palm has a far model of about fifty triangles in its own shape and height', () => {
-  for (const { name, geometry, standin } of library.variants.tree.slice(6)) {
+  for (const { name, geometry, standin } of library.variants.tree.slice(8)) {
     assert.ok(standin.attributes.position.count / 3 <= 60, `${name}: ${standin.attributes.position.count / 3} far triangles`);
     assert.ok(standin.hasAttribute('color'));
     const near = geometry.boundingBox, far = standin.boundingBox;
@@ -54,16 +54,16 @@ test('each palm has a far model of about fifty triangles in its own shape and he
 
 test('with synthwave on, each pine grows its palm and nothing else changes', () => {
   // Alpine and snow-dusted: tall; windswept: leaning; stunted: young.
-  assert.deepEqual([0, 1, 2, 3, 4, 5].map(variant => library.variantFor({ type: 'tree', x: 0, z: 0, variant }, true)), [6, 7, 6, 8, 4, 5]);
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(variant => library.variantFor({ type: 'tree', x: 0, z: 0, variant }, true)), [8, 9, 8, 10, 4, 5]);
   for (let i = -30; i <= 30; i++) {
     const prop = { type: 'tree', x: i * 7.123, z: i * 2.819 }, pine = library.variantFor(prop);
-    assert.ok(pine < 2); assert.equal(library.variantFor(prop, true), pine === 0 ? 6 : 7);
+    assert.ok(pine < 2); assert.equal(library.variantFor(prop, true), pine === 0 ? 8 : 9);
     assert.equal(library.variantFor({ type: 'bush', x: prop.x, z: prop.z }, true), library.variantFor({ type: 'bush', x: prop.x, z: prop.z }));
   }
 });
 
 test('a palm breaks into its six coloured, glowing sections, filling its own outline', () => {
-  for (let variant = 6; variant < 9; variant++) {
+  for (let variant = 8; variant < 11; variant++) {
     const scene = new THREE.Scene(), effect = createTreeBreakage(scene, library.treeSources);
     effect.burst({ x: 0, y: .08, z: 0, turn: 0, size: 1, vx: 0, vz: 83.3, variant });
     effect.update(0, { surface: () => 0 }); scene.updateMatrixWorld(true);

@@ -120,3 +120,19 @@ test('reef shapes are whole, and their far versions are cheaper', () => {
   for (const kind of FLORA) { const full = whole(buildFlora(kind)); assert.ok(full <= 900, `${kind}: ${full} triangles`); if (hasSimple(kind)) assert.ok(whole(buildFlora(kind, true)) < full * .75, kind); }
   for (const kind of ['fish', 'ray', 'jelly']) whole(buildSwimmer(kind));
 });
+
+test('the full kelp settles into exactly the simple one, so the change between them is not seen', () => {
+  const full = buildFlora('kelp'), simple = buildFlora('kelp', true), n = full.position.length / 3, { into } = full, met = new Set();
+  assert.equal(into.length, n * 3); assert.equal(simple.into, undefined);
+  for (let i = 0; i < n; i++) {
+    const [a, b, t] = into.slice(i * 3, i * 3 + 3);
+    assert.ok(a < simple.position.length / 3 && b < simple.position.length / 3 && t >= 0 && t <= 1);
+    if (t === 0) met.add(a);
+  }
+  assert.equal(met.size, simple.position.length / 3, 'every point of the simple one is reached');
+  // Settled, it covers what the simple one does: nothing left over, nothing missing.
+  const area = (at, index) => { let sum = 0; for (let i = 0; i < index.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => at(index[i + k])), u = b.map((v, k) => v - a[k]), v = c.map((w, k) => w - a[k]); sum += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2; } return sum; };
+  const own = i => [0, 1, 2].map(k => simple.position[i * 3 + k]), settled = i => { const [a, b, t] = into.slice(i * 3, i * 3 + 3), p = own(a), q = own(b); return p.map((v, k) => v + (q[k] - v) * t); };
+  const [to, from] = [area(own, simple.index), area(settled, full.index)];
+  assert.ok(Math.abs(to - from) < to * .02, `${from} and ${to} m²`);
+});

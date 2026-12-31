@@ -9,7 +9,7 @@
 // the signs: each is its own small piece (positions from its foot), so a car
 // can knock it over. The models' reflective faces shine back in the
 // headlights. Guardrails and signs are also obstacles.
-import { CHUNK } from './world.mjs?v=dive-1';
+import { CHUNK } from './world.mjs?v=forest-1';
 import { GUARDRAIL_LENGTH } from './roadside-models.mjs?v=field-1';
 
 const TIGHT = 1 / 170, SHARP = 1 / 110; // bend curvature (1/m) for guardrails, and for chevrons too
@@ -49,6 +49,7 @@ export function buildRoadside(world, terrain, cx, cz, models) {
   };
 
   const roads = world.roadsNear(x0 + CHUNK / 2, z0 + CHUNK / 2, CHUNK);
+  const logs = world.tunnelLogsIn(x0, z0, x0 + CHUNK, z0 + CHUNK, 140); // (great fallen trunks right across a road)
   for (const road of roads) {
     if (road.ring) continue; // a roundabout's ring: kerbed island, no bend furniture
     const w = road.extra; // set out by the road's own width
@@ -64,8 +65,10 @@ export function buildRoadside(world, terrain, cx, cz, models) {
     const [startArm, endArm] = world.roadEnds(road);
     const curveAt = s => { const f = Math.min(s / road.length, 1) * (road.count - 1), k = Math.min(Math.floor(f), road.count - 2); return road.curve[k] + (road.curve[k + 1] - road.curve[k]) * (f - k); };
     const levelAt = s => { const f = Math.min(s / road.length, 1) * (road.count - 1), k = Math.min(Math.floor(f), road.count - 2); return road.level[k] + (road.level[k + 1] - road.level[k]) * (f - k); };
-    // Clear of junctions and bridge decks (which have their own railings).
-    const open = (s, margin) => s > (startArm ? startArm.setback + margin : 4) && s < road.length - (endArm ? endArm.setback + margin : 4)
+    // Not in or right against a tunnel log.
+    const barred = s => logs.some(log => log.road === road.id && Math.abs(log.s - s) < 9);
+    // Clear of junctions, tunnel logs and bridge decks (which have their own railings).
+    const open = (s, margin) => !barred(s) && s > (startArm ? startArm.setback + margin : 4) && s < road.length - (endArm ? endArm.setback + margin : 4)
       && !road.bridges.some(b => s > (b.i0 - .6) * unit - 2 && s < (b.i1 + .6) * unit + 2);
     // Stands beside this road alone (not on another road).
     const clear = (x, z, gap) => { const here = world.roadAt(x, z); return here.id === road.id && here.od > gap; };
@@ -139,7 +142,7 @@ export function buildRoadside(world, terrain, cx, cz, models) {
     // each way: whichever way you drive, the posts on your right show amber
     // and those on your left white. None where a guardrail runs.
     for (let s = 21; s < road.length - 21; s += 42) {
-      if (s < s0 || s > s1 || road.kind === 'dirt') continue; // (tracks go without)
+      if (s < s0 || s > s1 || road.kind === 'dirt' || barred(s)) continue; // (tracks go without)
       for (const side of [-1, 1]) {
         const at = world.alongRoad(road, s, side * (6.4 + w));
         if (!mine(at.x, at.z) || world.roadAt(at.x, at.z).d < 5.8 || obstacles.some(o => o.type === 'rail' && Math.hypot(o.x - at.x, o.z - at.z) < 4)) continue;

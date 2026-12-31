@@ -2,19 +2,20 @@ import { cycleState, stepCycle, cycleCarve, skimWorld, CYCLE_BOOST_SPEED, CYCLE_
 // Shared, deterministic world and vehicle simulation. No browser or renderer required.
 import { createLakes, lakeRadius } from './lakes.mjs?v=ocean-1';
 import { createOceans, landfall, offshore } from './oceans.mjs?v=ocean-1';
-import { createRoads, ROAD_HALF, ROAD_CELL } from './roads.mjs?v=canyons-1';
+import { createRoads, ROAD_HALF, ROAD_CELL } from './roads.mjs?v=forest-1';
 import { createRivers } from './rivers.mjs?v=ocean-1';
 import { stepAmphibious } from './amphibious-motion.mjs?v=dive-1';
 import { controlAxis } from './controls.mjs?v=slider-1';
-import { stepFlight, wingStrikes } from './flight-motion.mjs?v=ocean-1';
-import { stepCycleFlight, CYCLE_FRAME } from './cycle-flight.mjs?v=ocean-1';
+import { stepFlight, wingStrikes } from './flight-motion.mjs?v=forest-1';
+import { stepCycleFlight, CYCLE_FRAME } from './cycle-flight.mjs?v=forest-1';
 import { ROADSTER, SUCTION, hoverWorld, overWater, roadsterAcceleration, roadsterDrag, fireThrusters, roadsterState } from './roadster-motion.mjs?v=regions-1';
 import { clamp, mix, smoothstep, hash, random, noise } from './noise.mjs?v=regions-1';
-import { createLandforms, TREELINE } from './landforms.mjs?v=canyons-1';
-import { REGIONS, presence, regionsOf, regionHere } from './regions.mjs?v=canyons-1';
-import { PROP_TYPES, VARIANT, SAKURA_HEIGHT, propSize } from './prop-types.mjs?v=canyons-1';
+import { createLandforms, TREELINE } from './landforms.mjs?v=forest-1';
+import { REGIONS, TRIES, presence, regionsOf, regionHere } from './regions.mjs?v=forest-1';
+import { PROP_TYPES, VARIANT, SAKURA_HEIGHT, propSize } from './prop-types.mjs?v=forest-1';
 import { ARCHES, createRocks, reachOf } from './arches.mjs?v=canyons-1';
-import { createPlanting } from './planting.mjs?v=canyons-1';
+import { createTunnelLogs, gapTo, hollowSolids, lengthOf, segmentGap } from './logs.mjs?v=forest-1';
+import { createPlanting } from './planting.mjs?v=forest-1';
 export { clamp, mix, smoothstep, hash, random, noise, VARIANT, SAKURA_HEIGHT };
 export const CHUNK = 96;
 export const GRID = 4;
@@ -58,13 +59,12 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
   // Where a country road is a dirt track. Roads are routed before the finished
   // land is known, so this goes by the regions' places alone.
   const wilds = regions.filter(region => region.dirtRoads !== null);
-  function wildAt(x, z) {
-    return wilds.some(region => (region.place ? land.regionMask(region.id, x, z) * (region.lowland ? 1 - land.mountainAt(x, z) : 1) : region.field === 'woodlandAt' ? woodlandAt(x, z) : 0) > region.dirtRoads);
-  }
+  const wildIn = (region, x, z) => (region.place ? land.regionMask(region.id, x, z) * (region.lowland ? 1 - land.mountainAt(x, z) : 1) : region.field === 'woodlandAt' ? woodlandAt(x, z) : 0) > region.dirtRoads;
+  const wildAt = (x, z) => wilds.some(region => wildIn(region, x, z)), pavedMain = wilds.filter(region => region.pavedMain), pavedAt = (x, z) => pavedMain.some(region => wildIn(region, x, z));
   // Rivers feed the seas (rivers.mjs); roads cross them where they are narrow.
   const rivers = createRivers({ seed, ground: natural, wet, seasNear: lakes.seasNear, mountainAt: land.mountainAt });
   const riverCost = (x, z) => { const r = rivers.riverAt(x, z); return r && r.d < r.width / 2 + 12 ? 6 : 0; };
-  const roads = createRoads({ seed, ground: natural, mountainAt: land.mountainAt, wallAt, wildAt, wet, riverCost, riverAt: rivers.riverAt, prepareRivers: rivers.prepare });
+  const roads = createRoads({ seed, ground: natural, mountainAt: land.mountainAt, wallAt, wildAt, pavedAt, wet, riverCost, riverAt: rivers.riverAt, prepareRivers: rivers.prepare });
   const roadAt = roads.roadAt;
   // The first road runs north from the start; the first ramps stand beside it.
   const starterRoad = roads.edgesFrom(0, 0).find(e => e.id === '0,0>0,1');
@@ -442,6 +442,18 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
     }
     return list;
   }
+  // A fallen trunk comes to rest along the slope, on ground that carries its
+  // whole length, clear of what stands there. It keeps within its chunk.
+  function layDown(p, g, slope, list, x0, z0) {
+    const kind = PROP_TYPES.log, half = (kind.models[p.variant].long ?? kind.long) * p.size;
+    if (slope > .05) p.turn = Math.atan2(-g.z, g.x) + (p.turn > Math.PI ? Math.PI : 0) + (p.turn % 1 - .5) * .3;
+    Object.assign(p, lengthOf(p, half), { room: p.r });
+    for (const t of [-1, -.5, .5, 1]) {
+      const x = p.x + Math.sin(p.turn) * half * t, z = p.z + Math.cos(p.turn) * half * t;
+      if (x < x0 + 2 || z < z0 + 2 || x > x0 + CHUNK - 2 || z > z0 + CHUNK - 2 || Math.abs(surface(x, z) - p.y) > p.r * .75 + .1 || roadAt(x, z).d < 8 + p.r || waterAt(x, z) || reserved(x, z)) return false;
+    }
+    return !list.some(q => segmentGap(q.x, q.z, p) < p.r + Math.max(q.r, .8) + .6);
+  }
   // What grows in a chunk: seeded tries at random spots, each given to the
   // planting rules (planting.mjs). Fixed candidates and clearances make
   // revisited chunks identical.
@@ -449,18 +461,34 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
     const rng = random((hash(cx, cz, seed + 101) * 4294967296) >>> 0), list = [];
     const tries = planting.triesFor(cx * CHUNK, cz * CHUNK, CHUNK);
     const stones = rocksIn(cx * CHUNK - 40, cz * CHUNK - 40, (cx + 1) * CHUNK + 40, (cz + 1) * CHUNK + 40).map(rock => ({ ...rock, reach: reachOf(rock) }));
+    const x0 = cx * CHUNK, z0 = cz * CHUNK, fallen = tunnelLogs?.inside(x0, z0, x0 + CHUNK, z0 + CHUNK, 12) ?? [];
     for (let i = 0; i < tries; i++) {
-      const x = cx * CHUNK + 9 + rng() * (CHUNK - 18), z = cz * CHUNK + 9 + rng() * (CHUNK - 18);
+      const u = rng(), v = rng();
+      let x = x0 + 9 + u * (CHUNK - 18), z = z0 + 9 + v * (CHUNK - 18);
       const chance = rng(), size = .8 + rng() * .65, turn = rng() * Math.PI * 2;
-      if (Math.hypot(x, z) < 24 || roadAt(x, z).d < 12 || waterAt(x, z) || iceAt(x, z) || reserved(x, z)) continue;
-      if (stones.some(rock => Math.hypot(rock.x - x, rock.z - z) < rock.reach + 2)) continue;
+      // A forest's plants come nearer the chunk's edges (elsewhere none do),
+      // and nearer the road.
+      let here = null, own;
+      if (tries > TRIES) {
+        here = planting.presences(x, z); own = planting.ownOf(here, x, z);
+        if (own && own.plants.edge < 9) { const { edge } = own.plants; x = x0 + edge + u * (CHUNK - 2 * edge); z = z0 + edge + v * (CHUNK - 2 * edge); }
+      }
+      if (Math.hypot(x, z) < 24 || roadAt(x, z).d < (own?.plants.verge ?? 12) || waterAt(x, z) || iceAt(x, z) || reserved(x, z)) continue;
+      if (stones.some(rock => Math.hypot(rock.x - x, rock.z - z) < rock.reach + 2) || fallen.some(log => gapTo(log, x, z) < log.r + 4)) continue;
       const g = gradient(x, z), slope = Math.hypot(g.x, g.z), y = surface(x, z);
-      const near = (metres, only) => list.some(p => (!only || only(p)) && Math.hypot(p.x - x, p.z - z) < metres);
-      const grown = planting.growAt(i, { x, z, y, slope, chance, here: planting.presences(x, z), near });
+      const near = (metres, only) => list.some(p => (!only || only(p)) && gapTo(p, x, z) < metres + (p.room ?? 0));
+      const grown = planting.growAt(i, { x, z, y, slope, chance, here: here ?? planting.presences(x, z), near, ...(own && { own }), inner: Math.min(x - x0, x0 + CHUNK - x, z - z0, z0 + CHUNK - z) });
       if (!grown) continue;
       const { type, water } = grown, sized = propSize(type, grown.variant, size, grown);
       const p = { id: `${cx},${cz}:${i}`, type, variant: grown.variant, x, z, y, turn, ...sized };
       if (!seated(p)) continue;
+      if (grown.room) { p.room = grown.room; if (roadAt(x, z).d < ROAD_HALF + 2.5 + p.r * 1.4) continue; } // (the great trunks spread at the foot)
+      if (type === 'log' && !layDown(p, g, slope, list, x0, z0)) continue;
+      // The way through an ancient sequoia runs level, along the slope.
+      if (type === 'sequoia' && p.variant === VARIANT.sequoia.ancient) {
+        if (slope > .06) p.turn = Math.atan2(-g.z, g.x) + (p.turn > Math.PI ? Math.PI : 0);
+        p.solids = hollowSolids(p);
+      }
       // (Synthwave's own stones are chosen by place, in nature-models.mjs.)
       if (type === 'rock' || type === 'boulder') p.variant = synthwave ? undefined : planting.stoneAt(type, x, z);
       if (type === 'tree') {
@@ -473,6 +501,7 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
       }
       list.push(p);
     }
+    for (const log of fallen) if (Math.floor(log.x / CHUNK) === cx && Math.floor(log.z / CHUNK) === cz) list.push(log);
     if (synthwave) list.push(...roadPalms(cx, cz));
     for (const f of featuresNear(cx * CHUNK + CHUNK / 2, cz * CHUNK + CHUNK / 2, 100)) {
       if (Math.floor(f.x / CHUNK) !== cx || Math.floor(f.z / CHUNK) !== cz || f.type === 'ramp') continue;
@@ -485,6 +514,9 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
   const rocky = regions.filter(region => region.arches);
   const rocks = rocky.length ? createRocks({ seed, here: (x, z) => rocky.reduce((most, region) => Math.max(most, regionAt(region.id, x, z)), 0), world: { surface, roadAt, waterAt, reserved, featuresNear }, roads, roadHalf: ROAD_HALF, openStart: OPEN_START }) : null;
   const rocksIn = (x0, z0, x1, z1) => rocks ? rocks.inside(x0, z0, x1, z1) : [];
+  // Great logs lie across the roads of some regions (logs.mjs).
+  const logged = regions.filter(region => region.tunnelLogs);
+  const tunnelLogs = logged.length ? createTunnelLogs({ seed, roads, roadAt, surface, reserved, wet: (x, z) => Boolean(waterAt(x, z) || iceAt(x, z)), within: (x, z) => Math.max(...logged.map(({ id }) => regionAt(id, x, z))) }) : null;
   // On a road 130 m short of the nearest arch over one, or level with the
   // nearest arch beside one, within 900 m; null if there's none.
   function beforeArch({ x, z }, region) {
@@ -507,6 +539,7 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
   // to its nearest broad part (well inside it, if it's one the climate
   // places), or on open ground there if no road is near.
   // In arch country, facing one: under a gate's road if there's one nearby.
+  // Among the sequoias, up the road from a tunnel log.
   // Null if there's none of it within reach (m). Searched by the bare land,
   // before any road is worked out: the roads of 12 km all round would take
   // many seconds.
@@ -526,7 +559,7 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
         if (broad && ![[broad, 0], [-broad, 0], [0, broad], [0, -broad]].every(([dx, dz]) => inside(x + dx, z + dz))) continue;
         if (tried.some(t => Math.hypot(t.x - x, t.z - z) < 500)) continue;
         const road = roads.nearestRoad(x, z, 250);
-        if (road && regionHere(world, road.x, road.z).id === region.id && !roadAt(road.x, road.z).bridge && !waterAt(road.x, road.z) && !iceAt(road.x, road.z)) return region.arches && beforeArch(road, region) || { x: road.x, z: road.z, heading: road.heading };
+        if (road && regionHere(world, road.x, road.z).id === region.id && !roadAt(road.x, road.z).bridge && !waterAt(road.x, road.z) && !iceAt(road.x, road.z)) return region.arches && beforeArch(road, region) || region.tunnelLogs && tunnelLogs.before(road.x, road.z, 900, (px, pz) => !roadAt(px, pz).bridge && !waterAt(px, pz) && regionAt(region.id, px, pz) > .85) || { x: road.x, z: road.z, heading: road.heading };
         const slope = gradient(x, z);
         if (!fallback && regionHere(world, x, z).id === region.id && !waterAt(x, z) && !iceAt(x, z) && Math.hypot(slope.x, slope.z) < .35) fallback = { x, z, heading: 0 };
         tried.push({ x, z });
@@ -540,7 +573,7 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
   // The top of the land or, where there is any, of the water on it: what lies
   // below something in the air.
   const top = (x, z) => waterAt(x, z)?.level ?? surface(x, z);
-  const world = { seed, regions, regionAt, startIn, rocksIn, height, surface, groundSurface, gradient, hollow, footOfSlope, mountainAt, woodlandAt, blossomAt, shoreAt, desertAt, frostAt, roadAt, roadsNear: roads.roadsNear, prepareRoads, prepareAt, riversNear: rivers.riversNear, riverAt: rivers.riverAt, roadMap: roads.roadMap, alongRoad: roads.along, junctionAt: roads.junctionAt, roadEnds: roads.endsOf, startHeading: starterRoad ? roads.along(starterRoad, 0).heading : 0, props, featuresNear, rampLift, rampAt, reserved, starterRamp, twistRamp, waterAt, iceAt, frozen, lakeAt: lakes.lakeAt, lakesNear: lakes.near, seasNear: lakes.seasNear, starterLake: lakes.starter, starterSea: lakes.starterSea, starterOcean: lakes.starterOcean, top, oceanDepth: oceans.oceanDepth, reefAt: oceans.reefAt, meadowAt: oceans.meadowAt, kelpAt: oceans.kelpAt, brokenProps, breakProp, drainBreakEvents: () => breakEvents.splice(0), wind: { x: 0, z: 0, turbulence: 0 }, setSynthwave: on => { synthwave = on; }, isSynthwave: () => synthwave };
+  const world = { seed, regions, regionAt, startIn, rocksIn, tunnelLogsIn: (x0, z0, x1, z1, margin = 0) => tunnelLogs?.inside(x0, z0, x1, z1, margin) ?? [], height, surface, groundSurface, gradient, hollow, footOfSlope, mountainAt, woodlandAt, blossomAt, shoreAt, desertAt, frostAt, roadAt, roadsNear: roads.roadsNear, prepareRoads, prepareAt, riversNear: rivers.riversNear, riverAt: rivers.riverAt, roadMap: roads.roadMap, alongRoad: roads.along, junctionAt: roads.junctionAt, roadEnds: roads.endsOf, startHeading: starterRoad ? roads.along(starterRoad, 0).heading : 0, props, featuresNear, rampLift, rampAt, reserved, starterRamp, twistRamp, waterAt, iceAt, frozen, lakeAt: lakes.lakeAt, lakesNear: lakes.near, seasNear: lakes.seasNear, starterLake: lakes.starter, starterSea: lakes.starterSea, starterOcean: lakes.starterOcean, top, oceanDepth: oceans.oceanDepth, reefAt: oceans.reefAt, meadowAt: oceans.meadowAt, kelpAt: oceans.kelpAt, brokenProps, breakProp, drainBreakEvents: () => breakEvents.splice(0), wind: { x: 0, z: 0, turbulence: 0 }, setSynthwave: on => { synthwave = on; }, isSynthwave: () => synthwave };
   const planting = createPlanting(world, seed);
   return world;
 }
@@ -571,18 +604,22 @@ export function createVehicle(world, x = 0, z = 0, heading = 0, kind = 'atlas') 
   return { kind, ...(kind === 'lightcycle' ? cycleState() : {}), ...(roadster ? roadsterState(overWater(world, x, z)) : {}), x, z, y: floating ? Math.max(g.y, water.level - .52) : g.y, vx: 0, vz: 0, vy: 0, heading, steer: 0, grounded: !floating, groundY: g.y, pitch: floating ? 0 : g.pitch, roll: floating ? 0 : g.roll, rollVelocity: 0, airRoll: 0, rolls: 0, smashed: 0, distance: 0, airtime: 0, bestAir: 0, airDistance: 0, bestJump: 0, landings: 0, jumps: 0, jumpBuffer: 0, coyote: .1, jumpHeld: false, landLock: 0, impact: 0, speed: 0, onRoad: !floating, onDirt: false, time: 0, transform: floating ? 1 : 0, boatMode: floating, floating, waterDepth: water?.depth ?? 0, waterLevel: water?.level ?? null, boatDistance: 0, transformations: 0, submarineMode: false, dive: 0, targetDepth: 0, flightMode: false, flight: 0, flying: false, airspeed: 0, climb: 0, sink: 0, flights: 0, flightDistance: 0, maxAltitude: 0, climbOut: false, crashFold: false, alpha: 0, power: 0, buffet: 0, load: 1, shadow: 0, shadowVy: 0, qx: 0, qy: Math.sin(heading / 2), qz: 0, qw: Math.cos(heading / 2) };
 }
 export function resolveObstacles(car, obstacles, world) {
-  for (let pass = 0; pass < 3; pass++) for (const o of obstacles) {
+  for (let pass = 0; pass < 3; pass++) for (const obstacle of obstacles) for (const o of obstacle.solids ?? [obstacle]) {
     // Small rocks are forgiving ground detail. Trees collide only with their
     // trunks; airborne cars can clear props, and canopies never form walls.
-    if (world?.brokenProps?.has(o.id) || car.y + .2 > o.y + o.h || car.y + (car.kind === 'lightcycle' ? 1.8 : 2.3) < o.y) continue;
-    const kind = PROP_TYPES[o.type], obstacleRadius = o.r || (kind?.bump ? kind.bump * o.size : 0);
+    const tall = car.kind === 'lightcycle' ? 1.8 : 2.3;
+    if (world?.brokenProps?.has(o.id) || car.y + .2 > o.y + o.h || car.y + tall < o.y) continue;
+    // (A great trunk narrows as it rises, for what flies between them.)
+    const kind = PROP_TYPES[o.type], obstacleRadius = (o.r || (kind?.bump ? kind.bump * o.size : 0)) * (kind?.taper ? 1 - kind.taper * clamp((car.y - o.y) / o.h, 0, 1) : 1);
     if (!obstacleRadius) continue;
-    // A guardrail is a segment: the car meets its nearest point.
+    // A guardrail or a log is a segment: the car meets its nearest point.
     let ox = o.x, oz = o.z;
-    if (o.type === 'rail') { const ex = o.bx - o.ax, ez = o.bz - o.az, t = clamp(((car.x - o.ax) * ex + (car.z - o.az) * ez) / (ex * ex + ez * ez || 1), 0, 1); ox = o.ax + ex * t; oz = o.az + ez * t; }
+    if (o.ax !== undefined) { const ex = o.bx - o.ax, ez = o.bz - o.az, t = clamp(((car.x - o.ax) * ex + (car.z - o.az) * ez) / (ex * ex + ez * ez || 1), 0, 1); ox = o.ax + ex * t; oz = o.az + ez * t; }
     const dx = car.x - ox, dz = car.z - oz, radius = obstacleRadius + (car.kind === 'lightcycle' ? .42 : .93);
     const d = Math.hypot(dx, dz);
     if (d >= radius) continue;
+    // Whatever jumps up into the roof of a way through stops beneath it.
+    if (o.roof && car.y + tall / 2 < o.y) { car.y = o.y - tall; car.vy = Math.min(car.vy, 0); continue; }
     const nx = d > 1e-6 ? dx / d : -Math.sin(car.heading), nz = d > 1e-6 ? dz / d : -Math.cos(car.heading);
     const impactSpeed = -(car.vx * nx + car.vz * nz);
     if (kind?.breaks && world?.breakProp && impactSpeed >= kind.breaks) {

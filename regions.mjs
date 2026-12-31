@@ -18,7 +18,7 @@
 // what they leave, so no region has to know about the others.
 import { fbm, mix, noise, smoothstep } from './noise.mjs?v=regions-1';
 import { canyonLand } from './canyons.mjs?v=canyons-1';
-import { PROP_TYPES, VARIANT } from './prop-types.mjs?v=canyons-1';
+import { PROP_TYPES, VARIANT } from './prop-types.mjs?v=forest-1';
 
 // Snow lies above SNOW_LINE (metres above sea level), on the upper third of
 // the peaks, and trees give way to alpine meadow and rock around TREELINE.
@@ -62,8 +62,9 @@ const defaults = {
   grass: null,
   // Sandy beaches fade out over this much of it (null: they don't).
   beaches: null,
-  // Country roads that run mostly through more of it than this are dirt.
-  dirtRoads: null,
+  // Country roads that run mostly through more of it than this are dirt
+  // (pavedMain: but a main road that runs through it is paved, roads.mjs).
+  dirtRoads: null, pavedMain: false,
   // Its stones, where they aren't granite and shale.
   stone: null,
   // What grows, where the region is more than `from`: each try rolls 0–1 and
@@ -72,13 +73,31 @@ const defaults = {
   // stones. tries: how many a 96 m chunk gets, and room: how far apart (m).
   // null: the common pines, bushes and stones. fringe: what changes at the
   // region's edges, among the common plants.
+  // A forest can say more:
+  //   canopy  { tries, room, mixes, list }: its great trees, which take the
+  //           first tries and stand `room` apart, before the rest grow in
+  //           between. mixes: how much of the list any one spot draws on, so
+  //           neighbours in the list share a stand and others lie further on.
+  //   glades  how much of it (0-1) is open, with no great trees.
+  //   edge    how close to a chunk's edge its plants grow (m; 9 leaves aisles).
+  //   verge   how close to a road's line (m; 12 elsewhere).
+  //   frays   how far its edge scatters into its neighbours, in shares of it.
+  // and a line of a list, how much more room it needs around it (room), and
+  // the steepest ground it grows on (steep).
   plants: null, fringe: {},
+  // What covers the ground under the trees, close by: a kind of floor in
+  // undergrowth-data.mjs (ferns, flowers, twigs).
+  undergrowth: null,
+  // Fallen giants lie across its roads, with a way cut through (logs.mjs).
+  tunnelLogs: false,
   // Its sky and weather (weather.mjs): what falls and how often, how cloudy
   // it is, and the storm it has.
   weather: { falls: 'rain', chance: .2, cloudy: .36 },
   // The light thrown up from its ground, and the far bank as water mirrors it
   // (null: as the woods, or white where there's snow to slip on).
   light: '#747552', bank: null,
+  // How far mist closes in the view here, 0-1, near the ground.
+  mist: 0,
   // The dust off its dirt tracks (null: earth), or none above noDust of it.
   dust: null, noDust: null,
   // How far the walls of a road's cutting reach past its shoulders at most (m;
@@ -170,6 +189,56 @@ const table = [
     light: '#a5684a', bank: '#a3664a', dust: [.74, .47, .32], sandy: .3, dirtRoads: .82, cuts: 11, arches: true, startsBeyond: 1200,
     map: { hue: 18, sat: 42, lift: 9 },
   },
+  {
+    // Old-growth rainforest of the Pacific Northwest, as on the Olympic
+    // Peninsula and down the Columbia Gorge: the cool, wet side of the chart,
+    // up the mountains too. Mossy giants over ferns and fallen trunks, in mist
+    // and rain more often than not.
+    id: 'rainforest', name: 'THE RAINFOREST', also: ['rainforests', 'hoh', 'quinault', 'olympic', 'cascadia', 'oregon', 'washington'], lowland: null,
+    place: slot({ cold: [.42, .64], dry: [0, .365] }),
+    relief: { swell: 11, hills: 1.2 },
+    ground: { style: 'tint', color: '#3f5427', shade: '#46472a', over: [.22, .6], by: .94, is: { grass: 1 }, rock: ['#5d645a', '#3f463e'] },
+    grass: { over: [.3, .6] }, beaches: [.3, .7], undergrowth: 'rainforest',
+    stone: { outcrop: 'mossy', boulder: 'mossy', rock: 'mossy' },
+    plants: { from: .5, frays: .3, stones: .04, tries: 112, room: 3, edge: 2, verge: 7.8,
+      canopy: { tries: 60, room: 7.4, mixes: .5, glades: .16, list: [
+        { under: .2, type: 'giant', variant: 'maple', scale: 1.15, steep: .5 }, { under: .44, type: 'giant', variant: 'spruce', scale: 1.3, steep: .6 }, { under: .66, type: 'giant', variant: 'hemlock', scale: 1.2, steep: .75 },
+        { under: .83, type: 'giant', variant: 'cedar', scale: 1.25, steep: .6 }, { under: 1, type: 'giant', variant: 'fir', scale: 1.3, steep: .75 },
+      ] },
+      list: [
+        { under: .3, type: 'fern', variant: 'sword' }, { under: .46, type: 'tree', variant: 'vine' }, { under: .66, type: 'tree', variant: 'sapling' }, { under: .74, type: 'log', variant: 'nurse', steep: .45 },
+        { under: .79, type: 'stump', variant: 'mossy', steep: .45 }, { under: .82, type: 'giant', variant: 'snag' }, { under: .87, type: 'boulder' }, { under: 1, type: 'fern', variant: 'sword', scale: 1.3 },
+      ] },
+    fringe: { cherries: .15 },
+    weather: { falls: 'rain', chance: .56, cloudy: .66 }, mist: .8,
+    light: '#46522f', bank: '#2f3d26', noDust: .3, dirtRoads: .6, pavedMain: true,
+    map: { hue: 132, sat: 30, lift: -7 },
+  },
+  {
+    // Groves of giant sequoias, as in the Sierra Nevada: rare, on the warm
+    // side of the temperate country, between the rainforest and the desert.
+    // The biggest trees there are, well apart over a dry, sunlit floor of
+    // needles, with firs and sugar pines among them.
+    id: 'sequoia', name: 'THE SEQUOIA GROVES', also: ['sequoias', 'redwood', 'redwoods', 'bigtrees', 'giants', 'grove', 'sierra'],
+    place: slot({ cold: [.335, .42], dry: [0, .42] }), startsBeyond: 1000,
+    relief: { swell: 9, hills: .8, rollers: .8 },
+    ground: { style: 'tint', color: '#7a5238', shade: '#735f45', over: [.22, .6], by: .95, is: { grass: 1 }, rock: ['#a9a79c', '#7f7d74'] },
+    grass: { over: [.3, .65] }, undergrowth: 'sequoia', tunnelLogs: true,
+    stone: { outcrop: 'granite', boulder: 'granite', rock: 'granite' },
+    plants: { from: .5, frays: .3, stones: .06, tries: 76, room: 3.6, edge: 3, verge: 9.5,
+      canopy: { tries: 52, room: 8, mixes: .8, glades: .18, list: [
+        { under: .26, type: 'sequoia', variant: 'giant', room: 9, steep: .4 }, { under: .4, type: 'sequoia', variant: 'ancient', room: 9, steep: .4 }, { under: .58, type: 'giant', variant: 'redwood', steep: .6 },
+        { under: .82, type: 'giant', variant: 'whitefir', steep: .7 }, { under: 1, type: 'giant', variant: 'sugarpine', steep: .7 },
+      ] },
+      list: [
+        { under: .34, type: 'fern', variant: 'manzanita' }, { under: .5, type: 'tree', variant: 'sapling' }, { under: .56, type: 'log', variant: 'sequoia', steep: .3 }, { under: .6, type: 'stump', variant: 'sequoia', steep: .35 },
+        { under: .7, type: 'boulder' }, { under: .76, type: 'giant', variant: 'redwood' }, { under: 1, type: 'fern', variant: 'manzanita', scale: .8 },
+      ] },
+    fringe: { cherries: .15 },
+    weather: { falls: 'rain', chance: .1, cloudy: .2 }, mist: .15,
+    light: '#7d6040', bank: '#5d5136', dust: [.5, .38, .27], dirtRoads: .5, pavedMain: true,
+    map: { hue: 30, sat: 36, lift: -4 },
+  },
   // ——— New regions go here: they take their slot from the woods and meadows. ———
   {
     // The mountain ranges below the snow: only a name, over whatever is there.
@@ -226,9 +295,12 @@ export function defineRegions(entries) {
     if (region.stone) region.stone = Object.fromEntries(Object.entries(region.stone).map(([type, variant]) => [type, known(type, variant)]));
     if (region.fringe.bush) region.fringe = { ...region.fringe, bush: [known('bush', region.fringe.bush[0]), region.fringe.bush[1]] };
     if (region.plants) {
-      const { list } = region.plants;
-      if (list.at(-1)?.under !== 1) wrong('the last of its plants must be under 1, or some tries grow nothing');
-      region.plants = { from: .55, stones: .22, tries: TRIES, room: ROOM, ...region.plants, list: list.map(plant => ({ ...plant, variant: known(plant.type, plant.variant) })) };
+      const named = list => {
+        if (list.at(-1)?.under !== 1) wrong('the last of its plants must be under 1, or some tries grow nothing');
+        return list.map(plant => ({ ...plant, variant: known(plant.type, plant.variant) }));
+      };
+      const { list, canopy } = region.plants;
+      region.plants = { from: .55, stones: .22, tries: TRIES, room: ROOM, edge: 9, verge: 12, frays: 0, ...region.plants, list: named(list), canopy: canopy ? { mixes: 1, glades: 0, ...canopy, list: named(canopy.list) } : null };
     }
     return region;
   });
