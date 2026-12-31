@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './harness.mjs';
 
 test('sun shadows fade continuously at all four moving map edges on desktop and mobile resolutions', async ({ page }) => {
   const errors = [];

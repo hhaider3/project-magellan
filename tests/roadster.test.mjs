@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, createVehicle, stepVehicle, recoverVehicle, FIXED_DT, SPEED_LIMIT } from '../world.mjs';
+import { createVehicle, stepVehicle, recoverVehicle, FIXED_DT, SPEED_LIMIT } from '../world.mjs';
+import { sharedWorld } from './worlds.mjs';
 import { ROADSTER, SUCTION, AERO, MPH60, hoverWorld, roadsterDrag } from '../roadster-motion.mjs';
 const flat = { surface: () => 0, gradient: () => ({ x: 0, z: 0 }), roadAt: (x, z) => ({ d: 0, x, z }), props: () => [] };
 const grass = { ...flat, roadAt: () => ({ d: 20 }) }, dirt = { ...flat, roadAt: () => ({ d: 0, kind: 'dirt' }) };
@@ -99,7 +100,7 @@ test('hovering slows a fall from a big jump and turns the car on the spot', () =
 
 test('deep water: the thrusters carry it across without floating or transforming', () => {
   for (const seed of [1, 3, 78]) {
-    const world = createWorld(seed), lake = world.starterLake;
+    const world = sharedWorld(seed), lake = world.starterLake;
     const car = roadster(world, lake.x, lake.z - lake.rz * 1.12, 0);
     let over = 0;
     for (let i = 0; i < 120 * 17; i++) {
@@ -119,7 +120,7 @@ test('deep water: the thrusters carry it across without floating or transforming
 });
 
 test('starting or recovering on water keeps the Roadster above it, with its records', () => {
-  const world = createWorld(3), lake = world.starterLake;
+  const world = sharedWorld(3), lake = world.starterLake;
   const car = roadster(world, lake.x, lake.z), water = world.waterAt(lake.x, lake.z);
   assert.ok(car.overWater && car.grounded && !car.floating);
   assert.ok(Math.abs(car.y - (water.level + ROADSTER.waterGap + .06)) < 1e-6);
@@ -173,7 +174,7 @@ test('suction fans: it corners far harder and stays down over crests; never on w
   const highest = kind => { const c = createVehicle(land, 0, 0, 0, kind); c.vz = 25; let top = 0; for (let i = 0; i < 360; i++) { stepVehicle(c, {}, land, []); top = Math.max(top, c.y - bank(c.z)); } return top; };
   assert.ok(highest('atlas') > 1, 'the ATLAS leaves the crest');
   assert.ok(highest('roadster') < .5, 'the Roadster stays down');
-  const world = createWorld(3), lake = world.starterLake, skimmer = roadster(world, lake.x, lake.z);
+  const world = sharedWorld(3), lake = world.starterLake, skimmer = roadster(world, lake.x, lake.z);
   stepVehicle(skimmer, { up: true }, world, []);
   assert.equal(skimmer.suction, false);
 });
@@ -210,7 +211,7 @@ test('with the fans switched off it handles like any car: no steep climbs, no ex
   // Space jumps the same either way; recovery keeps the switch where it was.
   const jump = fans => { const car = roadster(); car.fans = fans; let top = 0; for (let i = 0; i < 120; i++) { stepVehicle(car, { jump: true }, flat, []); top = Math.max(top, car.y); } return top; };
   assert.equal(jump(true), jump(false));
-  const world = createWorld(483921), car = roadster(world, 340, -210); car.fans = false;
+  const world = sharedWorld(3), car = roadster(world, 340, -210); car.fans = false;
   assert.ok(recoverVehicle(car, world)); assert.equal(car.fans, false);
 });
 

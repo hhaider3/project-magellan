@@ -5,6 +5,7 @@ import { cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from '
 import { createTerrain, FAR_GRID, ULTRA_GRID } from '../terrain.mjs';
 import { ultraIndices, ultraCoverage, FAR_SIZE, ULTRA_SIZE, FAR_VIEW, ULTRA_BLEND_END } from '../streaming-layout.mjs';
 import { createWorld } from '../world.mjs';
+import { sharedWorld } from './worlds.mjs';
 
 test('chunk geometry owns its metadata and instance attributes independently', () => {
   const template = new THREE.BoxGeometry(), a = cloneOwnedGeometry(template), b = cloneOwnedGeometry(template);
@@ -17,7 +18,7 @@ test('chunk geometry owns its metadata and instance attributes independently', (
   b.dispose(); template.dispose();
 });
 test('a landmark’s stand-in is built in small steps, reading little of the ground in each', () => {
-  const world = createWorld(3), terrain = createTerrain(world), features = world.featuresNear(0, 0, 1200), surface = world.surface;
+  const world = sharedWorld(3), terrain = createTerrain(world), features = world.featuresNear(0, 0, 1200), surface = world.surface;
   let reads = 0, most = 0, steps = 0, step;
   // (The ramp's deck paints its boards on a canvas.)
   const pen = new Proxy({}, { get: () => () => {}, set: () => true });
@@ -44,7 +45,7 @@ test('synthwave terrain skips the land colours, and switching back brings them b
   assert.deepEqual(terrain.build(0, 0, 96, 4).coarseColor, everyday.coarseColor);
 });
 test('worker terrain retains exact fine triangles and matching coarse boundaries', () => {
-  const world = createWorld(100003), terrain = createTerrain(world);
+  const world = sharedWorld(100003), terrain = createTerrain(world);
   const a = terrain.build(-96, 0, 96, 4), b = terrain.build(0, 0, 96, 4);
   for (let z = 0; z <= 24; z++) {
     const i = (z * 25 + 24) * 3, j = z * 25 * 3;
@@ -80,7 +81,7 @@ test('horizon tiles cut out loaded far tiles, and far tiles meet them with ident
   assert.equal(ultraCoverage(0, 0, (fx, fz) => fx === 3 && fz === 3), 1 << 15);
   // The blend to horizon heights completes before the far tiles end.
   assert.ok(ULTRA_BLEND_END < FAR_VIEW * FAR_SIZE);
-  const world = createWorld(100003), terrain = createTerrain(world);
+  const world = sharedWorld(100003), terrain = createTerrain(world);
   const horizon = terrain.build(0, 0, ULTRA_SIZE, ULTRA_GRID), far = terrain.build(FAR_SIZE, 0, FAR_SIZE, FAR_GRID);
   // Along the far tile's whole outline, its fully blended height is the
   // horizon tile's own triangle surface: no cracks between the tiers.
@@ -104,7 +105,7 @@ test('horizon tiles cut out loaded far tiles, and far tiles meet them with ident
 });
 
 test('a near chunk turns into exactly what the far tile draws there', () => {
-  const world = createWorld(100003), terrain = createTerrain(world), n = FAR_SIZE / FAR_GRID;
+  const world = sharedWorld(100003), terrain = createTerrain(world), n = FAR_SIZE / FAR_GRID;
   for (const [tx, tz] of [[0, 0], [-6, -4]]) { // plains, and a mountainside
     const x0 = tx * FAR_SIZE, z0 = tz * FAR_SIZE, far = terrain.build(x0, z0, FAR_SIZE, FAR_GRID), near = terrain.build(x0 + 96, z0 + 192, 96, 4);
     let colour = 0, points = 0;
@@ -122,7 +123,7 @@ test('a near chunk turns into exactly what the far tile draws there', () => {
 test('mountains and canyon walls keep their shape as they come nearer', () => {
   // How far the drawn ground moves on the screen (900 px tall) while a tier
   // turns into the next, at the middle of that blend: 290 m and 1300 m off.
-  const pixels = (metres, away) => metres / away * 829, world = createWorld(3), terrain = createTerrain(world);
+  const pixels = (metres, away) => metres / away * 829, world = sharedWorld(3), terrain = createTerrain(world);
   for (const [name, x0, z0] of [['mountains', 6154, 4065], ['canyon', 1480, 2600]]) {
     const near = [], far = [];
     for (let i = 0; i < 100; i++) for (let j = 0; j < 100; j++) {

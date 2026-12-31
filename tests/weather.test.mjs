@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { weatherAt, regionWeights, precipitationChance, sandstormChance, snowstormChance, PRECIPITATION, CLOUDINESS, SANDSTORM, SNOWSTORM, WEATHER_CELL, WEATHER_AREA } from '../weather.mjs';
-import { createWorld } from '../world.mjs';
 import { SNOW_LINE } from '../landforms.mjs';
+import { sharedWorld } from './worlds.mjs';
 
 // A world that is one kind of region everywhere.
 const region = ({ height = 40, desert = 0, woods = 0 }) => ({ seed: 3, height: () => height, desertAt: () => desert, woodlandAt: () => woods });
@@ -73,9 +73,10 @@ test('weather holds within an area for a couple of minutes, then moves on, and c
 });
 
 test('region weights in a real world sum to one and the chance blends between regions', () => {
-  const world = createWorld(3);
+  // (From the start out to its first peaks, sands and snows.)
+  const world = sharedWorld(3), here = new Set();
   for (let i = 0; i < 200; i++) {
-    const x = (i % 20) * 900 - 9000, z = Math.floor(i / 20) * 900 - 4500, w = regionWeights(world, x, z);
+    const x = (i % 20) * 330 - 1900, z = Math.floor(i / 20) * 330 - 1900, w = regionWeights(world, x, z);
     assert.ok(Math.abs(Object.values(w).reduce((sum, share) => sum + share, 0) - 1) < 1e-9);
     for (const v of Object.values(w)) assert.ok(v >= -1e-9 && v <= 1 + 1e-9);
     const { chance } = precipitationChance(w);

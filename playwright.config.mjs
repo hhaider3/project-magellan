@@ -7,6 +7,9 @@ import { defineConfig } from '@playwright/test';
 const renderer = process.env.PW_RENDERER || (process.env.CI || process.platform !== 'darwin' ? 'swiftshader' : 'metal');
 const software = renderer !== 'metal';
 const rendererArgs = software ? ['--use-angle=swiftshader', '--enable-webgl', '--enable-unsafe-swiftshader'] : ['--use-angle=metal', '--enable-gpu'];
+// The tests' own port, so that a game being played on `npm run dev`'s, perhaps
+// from another checkout, is never what gets tested. PORT picks another.
+const port = Number(process.env.PORT || 8012);
 export default defineConfig({
   // On the CPU every step waits on slow frames, so each test and each
   // expectation gets longer; the specs skip the two tests a slow frame can miss.
@@ -15,7 +18,9 @@ export default defineConfig({
   workers: 1, fullyParallel: true,
   outputDir: 'output/playwright/results', reporter: [['list'], ['html', { outputFolder: 'output/playwright/report', open: 'never' }]],
   // Half-resolution pixels on the CPU: the page lays out the same, with a quarter of the pixels to shade.
-  use: { baseURL: 'http://127.0.0.1:8002', viewport: { width: 960, height: 600 }, deviceScaleFactor: software ? .5 : 1, trace: 'retain-on-failure', screenshot: 'only-on-failure',
+  use: { baseURL: `http://127.0.0.1:${port}`, viewport: { width: 960, height: 600 }, deviceScaleFactor: software ? .5 : 1, screenshot: 'only-on-failure',
+    // (Without the film strip: capturing every frame slows the game down.)
+    trace: { mode: 'retain-on-failure', screenshots: false },
     launchOptions: { ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}), args: rendererArgs } },
-  webServer: { command: 'node scripts/serve.mjs', url: 'http://127.0.0.1:8002', reuseExistingServer: !process.env.CI, timeout: 10000 },
+  webServer: { command: 'node scripts/serve.mjs', env: { PORT: String(port) }, url: `http://127.0.0.1:${port}`, reuseExistingServer: false, timeout: 10000 },
 });

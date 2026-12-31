@@ -7,7 +7,7 @@ import { lakeExtent } from '../lakes.mjs';
 // on a highway (880447, 575140, 1644205), the first roll and jump on a road
 // (670168, 1066118), and sites on a lake's slipway or a mountain track.
 const SEEDS = [880447, 575140, 1644205, 670168, 1066118, 187109, 345489, 606816, 868143, 3];
-const worlds = SEEDS.map(seed => { const world = createWorld(seed); world.prepareRoads(0, 0, 1600, 1e9); return { seed, world }; });
+const worlds = SEEDS.map(seed => ({ seed, world: createWorld(seed) }));
 
 test('camps, lookouts and ramps never stand on a road of any kind, nor in the water', () => {
   for (const { seed, world } of worlds) for (const f of world.featuresNear(0, 0, 1400)) {

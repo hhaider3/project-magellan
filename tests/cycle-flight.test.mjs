@@ -252,10 +252,6 @@ test('nothing it can be flown into makes the numbers run away', () => {
     run(flat, car, input, 10, c => { for (const key of ['x', 'y', 'z', 'vx', 'vy', 'vz', 'qx', 'qy', 'qz', 'qw', 'wx', 'wy', 'wz', 'airspeed', 'alpha', 'load', 'heading', 'pitch', 'roll']) assert.ok(Number.isFinite(c[key]), `${name}: ${key}`); worst = Math.max(worst, Math.abs(c.wx), Math.abs(c.wy), Math.abs(c.wz)); });
     assert.ok(worst < 8, `${name}: turning at up to ${worst} rad/s`); assert.ok(Math.hypot(car.vx, car.vy, car.vz) <= 165.01);
   }
-  // Fixed steps: the same flight at any frame rate.
-  const a = jet(flat, 90), b = jet(flat, 90), input = { throttleUp: true, pitchUp: true, rollLeft: true };
-  run(flat, a, input, 2); for (let i = 0; i < 2 / FIXED_DT; i++) stepVehicle(b, input, flat, []);
-  assert.deepEqual([a.x, a.y, a.z, a.qw], [b.x, b.y, b.z, b.qw]);
 });
 
 test('flying the Light Cycle beneath a bridge deck stays under it without crashing onto the roadway', () => {

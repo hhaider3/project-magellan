@@ -7,9 +7,10 @@ import { FLOOR, RIM } from '../canyons.mjs';
 import { regionHere } from '../regions.mjs';
 import { ARCHES, FORMS, ROCK_CELL, TOWERS, buildRocks, openingOf, reachOf, rockMesh, rockObstacles, solidsOf } from '../arches.mjs';
 import { LOW, SPAN, TEXELS, bedColour, strataTexels } from '../strata.mjs';
-import { stepFlight, wingStrikes } from '../flight-motion.mjs';
+import { wingStrikes } from '../flight-motion.mjs';
+import { sharedWorld } from './worlds.mjs';
 
-const world = createWorld(11), REACH = 3000;
+const world = sharedWorld(11), REACH = 3000;
 const rocks = world.rocksIn(-REACH, -REACH, REACH, REACH), of = form => rocks.filter(rock => rock.form === form);
 
 test('the Canyons have a level floor, high rims and cliffs between, and the start is left open', () => {
@@ -21,7 +22,7 @@ test('the Canyons have a level floor, high rims and cliffs between, and the star
     steepest = Math.max(steepest, Math.abs(world.height(x + GRID, z) - h) / GRID);
   }
   assert.ok(land > 1000 && floor / land > .3, `floor: ${floor} of ${land}`); assert.ok(rim / land > .05, `rims: ${rim} of ${land}`); assert.ok(steepest > 2.5, `cliffs only ${steepest}`);
-  for (const seed of [3, 42]) { const other = createWorld(seed); for (let a = 0; a < 12; a++) assert.ok(other.height(Math.round(Math.sin(a) * 300), Math.round(Math.cos(a) * 300)) < 90, `seed ${seed}: walls at the start`); }
+  for (const seed of [3, 42]) { const other = sharedWorld(seed); for (let a = 0; a < 12; a++) assert.ok(other.height(Math.round(Math.sin(a) * 300), Math.round(Math.cos(a) * 300)) < 90, `seed ${seed}: walls at the start`); }
 });
 
 test('no wall is ever cut off mid-air: cliffs climb within a few metres, inside the region and at its borders', () => {
@@ -106,7 +107,7 @@ test('what is drawn of a rock is closed, faces outward, and is what a car hits',
 test('a link to the Canyons starts inside them, on a road, and facing an arch where one is near', () => {
   let arches = 0; const seeds = [3, 11, 42];
   for (const seed of seeds) {
-    const world = createWorld(seed), region = world.regions.find(({ id }) => id === 'canyons'), at = world.startIn(region);
+    const world = sharedWorld(seed), region = world.regions.find(({ id }) => id === 'canyons'), at = world.startIn(region);
     assert.equal(regionHere(world, at.x, at.z).id, 'canyons'); assert.ok(world.roadAt(at.x, at.z).d < 2 && Math.hypot(at.x, at.z) > region.startsBeyond * .45);
     arches += world.rocksIn(at.x - 300, at.z - 300, at.x + 300, at.z + 300).some(rock => ARCHES.includes(rock.form));
   }
@@ -136,7 +137,6 @@ test('a plane fits through an arch, and a wing that strikes one is knocked back 
   assert.equal(wingStrikes(plane(0), solids, sky), 0, 'through the middle');
   const clipped = plane(openingOf(gate).half - 2.5);
   assert.ok(wingStrikes(clipped, solids, sky) > 0, 'a wing in the leg'); assert.ok(clipped.airspeed < 45 && clipped.impact >= .3); assert.deepEqual(broken, []);
-  assert.equal(typeof stepFlight, 'function');
 });
 
 test('each tile gets its own rocks once, near and far, set on the ground it draws', () => {

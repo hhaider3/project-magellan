@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { qualityLevels, presetLevel, autoStartLevel, createAutoQuality, refreshInterval, isSlowFrame } from '../quality.mjs';
 import { controlAxis, steerAxis } from '../controls.mjs';
-import { createWorld, createVehicle, stepVehicle } from '../world.mjs';
+import { createVehicle, stepVehicle } from '../world.mjs';
 
 // Feed a constant frame interval for a duration; return every level change.
 function drive(auto, ms, seconds, from = 0) {
@@ -113,7 +113,8 @@ test('analog input combines with digital keys and scales car acceleration', () =
   assert.equal(controlAxis(undefined, true, false), 1);
   assert.equal(controlAxis(.4, false, false), .4);
   assert.equal(controlAxis(.6, true, false), 1);
-  const world = createWorld(3);
+  // Flat road: it is the controls that are compared.
+  const world = { surface: () => 0, gradient: () => ({ x: 0, z: 0 }), roadAt: (x, z) => ({ d: 0, x, z }), props: () => [] };
   const run = input => { const car = createVehicle(world); for (let i = 0; i < 240; i++) stepVehicle(car, input, world, []); return car; };
   const full = run({ up: true }), analogFull = run({ throttle: 1 }), half = run({ throttle: .5 });
   assert.equal(analogFull.speed, full.speed);

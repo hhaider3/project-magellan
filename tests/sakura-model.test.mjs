@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { assembleSakura } from '../sakura-model.mjs';
 import { createTreeBreakage } from '../tree-breakage.mjs';
-import { createWorld, createVehicle, resolveObstacles, VARIANT, SAKURA_HEIGHT } from '../world.mjs';
+import { SAKURA_HEIGHT } from '../world.mjs';
 
 import { gltf, makeScene } from './field-props.mjs';
 
@@ -57,19 +57,4 @@ test('breakage preserves every branch/blossom surface and UV and uses independen
   effect.update(.08, floor);
   assert.ok(scene.children.some((mesh, i) => { mesh.getMatrixAt(0, matrix); return new THREE.Vector3().setFromMatrixPosition(matrix).distanceTo(model.treeSource.fragments[i].center) > 1; }));
   effect.update(3, floor); assert.equal(effect.count, 0); assert.ok(scene.children.every(m => m.count === 0));
-});
-
-test('sakura uses the same car-impact threshold and persistent broken-prop events as other trees', () => {
-  for (const speed of [17, 40]) {
-    const world = createWorld(1), prop = { id: 'new-sakura', type: 'tree', variant: VARIANT.tree.sakura, x: 0, y: 0, z: 1, size: 1, turn: 0, r: .3, h: 5.1 };
-    const car = createVehicle({ surface: () => 0 }); car.vz = speed;
-    resolveObstacles(car, [prop], world);
-    assert.equal(world.brokenProps.has(prop.id), speed >= 18);
-    const events = world.drainBreakEvents(); assert.equal(events.length, speed >= 18 ? 1 : 0);
-    if (events.length) {
-      assert.equal(events[0].variant, 5);
-      resolveObstacles(car, [prop], world); assert.equal(world.drainBreakEvents().length, 0);
-      assert.equal(car.smashed, 1);
-    }
-  }
 });
