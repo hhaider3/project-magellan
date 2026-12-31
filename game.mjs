@@ -3282,7 +3282,9 @@ function frame(now) {
   const real = clamp((now - previousTime) / 1000, 0, testMode ? .5 : .1); previousTime = now;
   // Reaching a lookout, the drive slows to a stop as the camera leaves it.
   const dt = rise && running ? real * Math.max(0, 1 - rise.elapsed / PACE_SECONDS) ** 2 : real;
-  if (document.hidden || contextLost) return;
+  // (The graphics context can be gone a frame before its event says so, and
+  // three.js throws if it sets up a shader without one.)
+  if (document.hidden || contextLost || renderer.getContext().isContextLost()) return;
   if (running) profiler.record('frame', (now - (frame.lastNow || now)));
   // Auto quality reacts to sustained frame intervals while actually driving.
   if (auto && theme !== '16bit' && running && !loading && drivable() && frame.lastNow) {
