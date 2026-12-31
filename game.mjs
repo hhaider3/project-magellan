@@ -1988,7 +1988,11 @@ loadVehicle(bootVehicleKind).then(asset => {
   setTimeout(() => { const order = availableVehicles(); loadVehicle(order[(order.indexOf(vehicleKind) + 1) % order.length]).catch(() => {}); }, 4000); // ready for V
 }).catch(error => { if (!shownAsset && vehicleKind === bootVehicleKind) vehicleFailed(error); });
 const headlight = new THREE.SpotLight('#ffe4b1', 0, 60, .5, .5, 1.2); headlight.position.set(0, 1.5, 2);
-const lightTarget = new THREE.Object3D(); lightTarget.position.set(0, 0, 25); car.add(headlight, lightTarget); headlight.target = lightTarget;
+const lightTarget = new THREE.Object3D(); lightTarget.position.set(0, 0, 25); headlight.target = lightTarget;
+// They hang beside the car, in its pose (set each frame), not in it: the
+// bonnet view hides the car, and three.js skips a hidden group's lights too
+// (and builds every shader again for the new number of lights).
+const lamps = new THREE.Group(); scene.add(lamps); lamps.add(headlight, lightTarget);
 const headlightAt = new THREE.Vector3(), headlightAim = new THREE.Vector3();
 // Headlights come on by themselves at dusk and go off after sunrise, until you
 // choose with L for the rest of the visit.
@@ -3258,6 +3262,7 @@ function render(dt) {
   profiler.measure('waterUpdate', () => waterSystem.update(world, waterPose, dt));
   const splashes = waterSystem.drainSplashes();
   if (audio && running && !muted) profiler.measure('audio', () => updateSound(throttle, splashes, dt));
+  lamps.position.copy(car.position); lamps.quaternion.copy(car.quaternion);
   headlight.getWorldPosition(headlightAt); lightTarget.getWorldPosition(headlightAim);
   roadLook.uHeadlight.value.set(headlightAt.x, headlightAt.y, headlightAt.z, headlight.intensity > 0 ? .35 + .65 * dayLight.night : 0);
   roadLook.uHeadlightDir.value.copy(headlightAim.sub(headlightAt).normalize());
