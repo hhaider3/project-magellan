@@ -2,8 +2,8 @@
 // car. It has a worker of its own, started as you near the first lookout or
 // first open the map: a tile takes about 50 ms and the roads of new country
 // longer, which would hold up the two workers that build the land ahead.
-import { createWorld } from './world.mjs?v=plain-1';
-import { reliefTile, tileRoads, tileSites } from './relief-map.mjs?v=plain-1';
+import { createWorld } from './world.mjs?v=bark-1';
+import { reliefTile, tileRoads, tileSites } from './relief-map.mjs?v=bark-1';
 let world = null;
 const sent = new Set(); // the roads the game already has
 self.onmessage = ({ data: job }) => {

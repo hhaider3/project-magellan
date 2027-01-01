@@ -1,39 +1,40 @@
 import { createCycleTrail, createWaterSpray } from './cycle-trail.mjs?v=realism-1';
 import { skimWorld, CYCLE_MAX_LEAN } from './cycle-motion.mjs?v=review-1';
-import { createTerrain } from './terrain.mjs?v=plain-1';
+import { createTerrain } from './terrain.mjs?v=bark-1';
 import { createWater } from './water.mjs?v=plain-1';
 import { beachStart, offshore, reefStart } from './oceans.mjs?v=crags-1';
 import { BELOW_GLSL, CAUSTICS_GLSL, cameraHaze, cameraImmersion, createDepths, createDiveParticles, underwaterLight, waterBelow } from './underwater.mjs?v=plain-1';
 import { createReef } from './reef.mjs?v=plain-1';
-import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=plain-1';
+import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=bark-1';
 import { forgetReflections, loadVehicleModel, poseRoadsterWing, VEHICLE_NAMES } from './vehicle-model.mjs?v=plain-1';
 import { createShowroom } from './garage.mjs?v=plain-1';
 import { VEHICLE_ORDER, vehicleOr, VEHICLE_SPECS, PREVIEWS } from './vehicle-specs.mjs?v=plain-1';
 import { createProfiler } from './profiling.mjs?v=timing-1';
-import { createDebris } from './debris.mjs?v=plain-1';
+import { createDebris } from './debris.mjs?v=bark-1';
 import { createDust } from './dust.mjs?v=review-1';
 import { createThrusterPlumes, createVapour } from './thrusters.mjs?v=roadster-1';
 import { ROADSTER, hoverWorld } from './roadster-motion.mjs?v=crags-1';
 import { createVehiclePresentation } from './vehicle-presentation.mjs?v=dive-1';
 import { followTarget, followValue } from './camera-motion.mjs?v=review-1';
 import { createTreeBreakage } from './tree-breakage.mjs?v=plain-1';
-import { loadNatureLibrary } from './nature-models.mjs?v=plain-1';
-import { keepCoverage } from './sakura-model.mjs?v=plain-1';
+import { loadNatureLibrary } from './nature-models.mjs?v=bark-1';
+import { keepCoverage } from './sakura-model.mjs?v=bark-1';
+import { plainCopy } from './scenery-materials.mjs?v=bark-1';
 import { createBreakAudio } from './break-audio.mjs?v=review-1';
 import { createVehicleAudio } from './vehicle-audio.mjs?v=dive-1';
 import { createMusic, volumeGain } from './music.mjs?v=plain-1';
 import { installSunShadowFade, separateVehicleShadow } from './shadow-fade.mjs?v=headroom-1';
-import { createGrass } from './grass.mjs?v=plain-1';
-import { createUndergrowth } from './undergrowth.mjs?v=plain-1';
+import { createGrass } from './grass.mjs?v=bark-1';
+import { createUndergrowth } from './undergrowth.mjs?v=bark-1';
 import { createPerfMeter, createGpuTimer } from './perf-meter.mjs?v=forest-1';
 import { QUALITY_PRESETS, qualityLevels, presetLevel, autoStartLevel, createAutoQuality } from './quality.mjs?v=forest-1';
 import { controlAxis, steerAxis } from './controls.mjs?v=slider-1';
 import { canDive, DIVE_MIN_DEPTH, toggleSubmarine } from './amphibious-motion.mjs?v=crags-1';
 import { readTilt, tiltAxes } from './tilt.mjs?v=tilt-1';
-import { toggleFlight, flightAxes, TAKEOFF_SPEED, STALL_SPEED } from './flight-motion.mjs?v=crags-1';
-import { toggleCycleFlight, CYCLE_LAUNCH_SPEED, CYCLE_STALL_SPEED } from './cycle-flight.mjs?v=crags-1';
-import { createClouds } from './clouds.mjs?v=plain-1';
-import { weatherAt, regionWeights } from './weather.mjs?v=plain-1';
+import { toggleFlight, flightAxes, TAKEOFF_SPEED, STALL_SPEED } from './flight-motion.mjs?v=bark-1';
+import { toggleCycleFlight, CYCLE_LAUNCH_SPEED, CYCLE_STALL_SPEED } from './cycle-flight.mjs?v=bark-1';
+import { createClouds } from './clouds.mjs?v=bark-1';
+import { weatherAt, regionWeights } from './weather.mjs?v=bark-1';
 import { createSky, installAerialHaze } from './sky.mjs?v=plain-1';
 import { cloudAcross, cloudBefore, lightUnder } from './cloud-cover.mjs?v=light-1';
 import { daylight, advanceClock, clockLabel, startHour } from './daylight.mjs?v=realism-1';
@@ -41,19 +42,19 @@ import { createWeatherEffects, toneMappedHorizon } from './weather-effects.mjs?v
 import { createLightning, createThunder } from './storm.mjs?v=review-1';
 import { createPetals, TREES as PETAL_TREES } from './petals.mjs?v=review-1';
 import * as THREE from 'three';
-import { PROP_TYPES, FAR_TYPES, FAR_SHAPES, SWAP_LOW, farShape, swapOf } from './prop-types.mjs?v=logs-1';
-import { CHUNK, GRID, ROAD_HALF, FIXED_DT, FEATURE_SPACING, featurePoint, clamp, mix, smoothstep, hash, createWorld, createVehicle, stepVehicle, recoverVehicle, groundAt, VARIANT, SAKURA_HEIGHT } from './world.mjs?v=plain-1';
-import { REGIONS, presence, regionHere, regionCalled, mapColour as regionMapColour } from './regions.mjs?v=plain-1';
+import { PROP_TYPES, FAR_TYPES, FAR_SHAPES, SWAP_LOW, farShape, swapOf } from './prop-types.mjs?v=bark-1';
+import { CHUNK, GRID, ROAD_HALF, FIXED_DT, FEATURE_SPACING, featurePoint, clamp, mix, smoothstep, hash, createWorld, createVehicle, stepVehicle, recoverVehicle, groundAt, VARIANT, SAKURA_HEIGHT } from './world.mjs?v=bark-1';
+import { REGIONS, presence, regionHere, regionCalled, mapColour as regionMapColour } from './regions.mjs?v=bark-1';
 import { ROAD_MAP } from './roads.mjs?v=crags-1';
 import { TOWERS } from './arches.mjs?v=crags-1';
-import { HOLLOW, TUNNEL } from './logs.mjs?v=crags-1';
+import { HOLLOW, TUNNEL } from './logs.mjs?v=bark-1';
 import { createRise, PACE_SECONDS, RISE_SECONDS } from './rise.mjs?v=plain-1';
-import { across, createChart, down, drawCar, drawSite, strokeRoads } from './chart.mjs?v=plain-1';
-import { createMapView } from './map-view.mjs?v=plain-1';
+import { across, createChart, down, drawCar, drawSite, strokeRoads } from './chart.mjs?v=bark-1';
+import { createMapView } from './map-view.mjs?v=bark-1';
 import { STRATA_GLSL, TEXELS, strataTexels } from './strata.mjs?v=crags-1';
 import { CRAG_TEXELS, CRAGS_GLSL, cragTexels } from './crags.mjs?v=rock-1';
 import { landMixes, landParts } from './land-parts.mjs?v=rock-1';
-import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=plain-1';
+import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=bark-1';
 import { createMotionBlur } from './motion-blur.mjs?v=plain-1';
 
 const $ = id => document.getElementById(id);
@@ -613,6 +614,7 @@ const cragLook = { uCrags: { value: cragSquare } };
 const grass = createGrass(streamUniforms.uStreamCenter, levels[qualityLevel].grass, roadLook);
 // The forests' floor: ferns, moss, flowers and what the trees shed.
 const undergrowth = createUndergrowth(streamUniforms.uStreamCenter, levels[qualityLevel].floor, roadLook);
+if (screenMultisampled || renderer.capabilities.maxSamples >= 4) coverageOnly(undergrowth.leaves);
 const roadTexture = data => {
   const texture = new THREE.DataTexture(data, ROAD_MAP, ROAD_MAP, THREE.RGBAFormat);
   // No mipmaps: averaging distances would erase thin distant roads (the
@@ -989,9 +991,9 @@ function bakeStandins(library) {
   standinsNeedBake = false;
   standinLooks = natureLooks(library);
   standinLooks.blossom = bakeBlossomStandin(library.variants.tree[VARIANT.tree.sakura]);
-  fitStandins(library, standinLooks); buildPendingStandins();
+  dressStandins(library); fitStandins(library, standinLooks); buildPendingStandins();
 }
-loadNatureLibrary().then(library => {
+Promise.all([loadNatureLibrary(), undergrowth.load()]).then(([library]) => {
   nature = library; bakeStandins(library);
   treeBreakage = createTreeBreakage(scene, nature.treeSources);
 }).catch(error => {
@@ -1254,39 +1256,15 @@ function propTint(swap, color) {
 }
 const tintColor = new THREE.Color();
 const standinUniform = { value: qualityLevel > 0 ? 1 : 0 };
-const TREE_LIT = .45; // how lit the pine shape's fans are on average (each triangle: the trunk's 0, a tip's 1, the dip between tips' .35)
 // Unit shapes, one for each `far` in prop-types.mjs: x and z in [-.5, .5], y
 // in [0, 1]; each is scaled to its model.
 const standinShapes = (() => {
-  // (Each says in its vertex colours where it is lit, 1, and where it is in its own shade, 0: lit all over unless it says otherwise.)
-  const shaded = g => g.hasAttribute('color') ? g : g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count * 3).fill(1), 3));
   const merge = parts => {
-    const merged = new THREE.BufferGeometry(), flat = parts.map(g => shaded(g.index ? g.toNonIndexed() : g));
-    for (const name of ['position', 'normal', 'color']) merged.setAttribute(name, new THREE.Float32BufferAttribute(flat.flatMap(g => [...g.getAttribute(name).array]), 3));
+    const merged = new THREE.BufferGeometry(), flat = parts.map(g => g.index ? g.toNonIndexed() : g);
+    for (const name of ['position', 'normal']) merged.setAttribute(name, new THREE.Float32BufferAttribute(flat.flatMap(g => [...g.getAttribute(name).array]), 3));
     return merged;
   };
-  const inShade = g => { const flat = shaded(g.index ? g.toNonIndexed() : g); flat.getAttribute('color').array.fill(0); return flat; }; // (a pine's trunk, under its crown)
-  // A tier of a pine's needles: fans drooping from the trunk to a ring of
-  // points, as the models' fans do (twelve flat triangles, lit at the tips
-  // and in shade in by the trunk; seen from inside it is its own underside,
-  // the stand-ins being drawn from both sides).
-  const tier = (apex, low, radius, turn, points = 6) => {
-    const position = [], color = [], ring = Array.from({ length: points * 2 }, (_, i) => {
-      const angle = turn + i / (points * 2) * Math.PI * 2, tip = i % 2 === 0, r = tip ? radius : radius * .55;
-      return { at: [Math.cos(angle) * r, tip ? low : low + (apex - low) * .22, Math.sin(angle) * r], light: tip ? 1 : .35 };
-    });
-    ring.forEach((a, i) => {
-      const b = ring[(i + 1) % ring.length];
-      position.push(0, apex, 0, ...b.at, ...a.at); color.push(0, 0, 0, b.light, b.light, b.light, a.light, a.light, a.light);
-    });
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3)); geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
-    geometry.computeVertexNormals();
-    return geometry;
-  };
   return {
-    // A pine: a short trunk and four tiers of fans, narrowing to the top.
-    tree: merge([inShade(new THREE.CylinderGeometry(.035, .06, .2, 5, 1, true).translate(0, .1, 0)), tier(.4, .07, .5, 0), tier(.62, .28, .41, .5), tier(.82, .5, .3, 1.1), tier(1, .7, .18, 1.7)]),
     cactus: merge([new THREE.CylinderGeometry(.13, .15, 1, 7).translate(0, .5, 0),
       new THREE.CylinderGeometry(.06, .06, .3, 5).rotateZ(Math.PI / 2).translate(-.24, .38, 0), new THREE.CylinderGeometry(.09, .09, .42, 6).translate(-.38, .57, 0),
       new THREE.CylinderGeometry(.06, .06, .3, 5).rotateZ(Math.PI / 2).translate(.24, .5, 0), new THREE.CylinderGeometry(.09, .09, .36, 6).translate(.38, .66, 0)]),
@@ -1329,7 +1307,7 @@ function natureLooks(library) {
   return looks;
 }
 let standinLooks = null;
-const standinMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .94, vertexColors: true, side: THREE.DoubleSide }); // (the shapes' own shading; a pine's tiers are open underneath)
+const standinMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .94 });
 // The stand-in's own share of the dissolve, for every kind of them.
 const dissolveStandin = shader => {
   shader.fragmentShader = `varying float vStandinCover; ${DISSOLVE_FRAGMENT}` + shader.fragmentShader.replace('#include <alphatest_fragment>', `
@@ -1357,16 +1335,21 @@ coverageOnly(standinMaterial);
 // from its dark inside (0) to its lit outside (1), and each stand-in has a
 // colour for both (its instance colour the outside's): a pine's fans go from
 // shade by the trunk to their lit, or snow-laden, tips, as its model's do.
-standinMaterial.onBeforeCompile = shader => {
-  standinShader(shader);
-  shader.vertexShader = 'attribute vec3 standinDark;\n' + shader.vertexShader.replace('#include <color_vertex>', 'vColor = mix(standinDark, instanceColor, color.r);');
-};
-standinMaterial.customProgramCacheKey = () => 'standin-v4';
-// The forests' great trees have low models of their own (scripts/
-// build-rainforest.py, build-sequoia.py), shaded as the real ones are.
-const ownStandinMaterial = coverageOnly(new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: .94 }));
-ownStandinMaterial.onBeforeCompile = standinShader;
-ownStandinMaterial.customProgramCacheKey = () => 'standin-own-v1';
+standinMaterial.onBeforeCompile = standinShader;
+standinMaterial.customProgramCacheKey = () => 'standin-v5';
+// The trees have low models of their own (scripts/dress-scenery.py), with the
+// real ones' bark and leaves and shaded as they are. (Made once the models
+// are loaded: dressStandins.)
+let ownStandinMaterial = null;
+function dressStandins(library) {
+  ownStandinMaterial = coverageOnly(plainCopy(library.material)); ownStandinMaterial.name = 'Distant scenery';
+  const { compile } = ownStandinMaterial.userData;
+  ownStandinMaterial.onBeforeCompile = shader => {
+    standinShader(shader); compile(shader);
+    shader.fragmentShader = shader.fragmentShader.replace('diffuseColor.a = dissolve(', 'diffuseColor.a *= dissolve('); // (its leaves' own edges too)
+  };
+  ownStandinMaterial.customProgramCacheKey = () => 'standin-own-v2';
+}
 // Far cherries show the real tree: a picture of it, drawn once at load, on
 // crossed cards. (A round stand-in read as a pink bubble.) The picture keeps
 // the crown's own light and shade: drawn side on under midday light, then
@@ -1436,19 +1419,18 @@ function bakeBlossomStandin({ parts, bounds }) {
 // the model's vertices.
 function fitStandins(library, looks) {
   const CELL = 48, VIEWS = 3, entries = [];
-  const plain = side => new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: .94, side });
-  const sides = new Map([THREE.FrontSide, THREE.DoubleSide].map(side => [side, plain(side)])), white = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .94, side: THREE.DoubleSide });
+  const copies = new Map(), plain = material => copies.get(material) ?? copies.set(material, plainCopy(material)).get(material), white = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .94, side: THREE.DoubleSide });
   for (const type of FAR_TYPES) (library.variants[type] ?? []).forEach((model, variant) => {
-    // (Not the cherry, which is textured and has its own, below.)
+    // (Not the cherry, which has its own, below.)
     if (!model.geometry) return;
     // (One with a far model of its own is only matched in colour.)
     if (model.standin) {
       model.look = { min: new THREE.Vector3(), size: new THREE.Vector3(1, 1, 1), color: new THREE.Color(1, 1, 1) };
-      entries.push({ look: model.look, frame: looks[type][variant], colourOnly: true, real: [new THREE.Mesh(model.geometry, sides.get(THREE.FrontSide))], standin: new THREE.Mesh(model.standin, sides.get(THREE.FrontSide)) });
+      entries.push({ look: model.look, frame: looks[type][variant], colourOnly: true, real: [new THREE.Mesh(model.geometry, plain(model.material))], standin: new THREE.Mesh(model.standin, plain(model.material)) });
       return;
     }
     const shape = farShape(type, variant), { tall, sparse } = PROP_TYPES[type];
-    entries.push({ look: looks[type][variant], tall, sparse, tiers: shape === 'tree', real: [new THREE.Mesh(model.geometry, sides.get(model.material.side) ?? sides.get(THREE.FrontSide))], standin: new THREE.Mesh(standinShapes[shape], white) });
+    entries.push({ look: looks[type][variant], tall, sparse, real: [new THREE.Mesh(model.geometry, plain(model.material))], standin: new THREE.Mesh(standinShapes[shape], white) });
   });
   const cherry = library.variants.tree[VARIANT.tree.sakura], cherryMaterials = [];
   if (cherry?.parts && looks.blossom) {
@@ -1486,26 +1468,26 @@ function fitStandins(library, looks) {
   renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels);
   renderer.setRenderTarget(was); renderer.setClearColor(clear, clearAlpha); renderer.autoClear = autoClear; renderer.shadowMap.enabled = shadows;
   holder.clear(); target.dispose(); white.dispose();
-  for (const material of [...sides.values(), ...cherryMaterials]) material.dispose();
+  for (const material of [...copies.values(), ...cherryMaterials]) material.dispose();
   // What a cell holds: how many of its pixels were drawn on, their summed
   // colour, and each one's. Colours are added up as the eye weighs them
   // (gamma-encoded), so a crown of white snow over dark needles averages to
   // the grey it looks, not to the far lighter one its light adds up to.
   const GAMMA = 2.2, seen = value => Math.pow(Math.max(0, value), 1 / GAMMA);
   const read = index => {
-    const x0 = index % columns * CELL, y0 = Math.floor(index / columns) * CELL, sum = [0, 0, 0], drawn = [];
+    const x0 = index % columns * CELL, y0 = Math.floor(index / columns) * CELL, sum = [0, 0, 0]; let covered = 0;
     for (let y = y0; y < y0 + CELL; y++) for (let x = x0; x < x0 + CELL; x++) {
       const i = (y * width + x) * 4;
       if (!pixels[i + 3]) continue;
       const rgb = [seen(pixels[i]), seen(pixels[i + 1]), seen(pixels[i + 2])];
-      drawn.push(rgb); sum[0] += rgb[0]; sum[1] += rgb[1]; sum[2] += rgb[2];
+      covered++; sum[0] += rgb[0]; sum[1] += rgb[1]; sum[2] += rgb[2];
     }
-    return { covered: drawn.length, sum, drawn };
+    return { covered, sum };
   };
-  entries.forEach(({ look, colourOnly, tall, sparse, tiers }, n) => {
-    const model = { covered: 0, sum: [0, 0, 0], drawn: [] }, plainOne = { covered: 0, sum: [0, 0, 0] };
+  entries.forEach(({ look, colourOnly, tall, sparse }, n) => {
+    const model = { covered: 0, sum: [0, 0, 0] }, plainOne = { covered: 0, sum: [0, 0, 0] };
     for (let k = 0; k < VIEWS; k++) for (const [into, index] of [[model, (n * VIEWS + k) * 2], [plainOne, (n * VIEWS + k) * 2 + 1]]) {
-      const got = read(index); into.covered += got.covered; got.sum.forEach((value, c) => { into.sum[c] += value; }); into.drawn?.push(...got.drawn);
+      const got = read(index); into.covered += got.covered; got.sum.forEach((value, c) => { into.sum[c] += value; });
     }
     if (model.covered < 12 || plainOne.covered < 12 || plainOne.sum.some(value => !(value > 0))) return;
     const colour = model.sum.map((value, c) => Math.pow(value / model.covered / (plainOne.sum[c] / plainOne.covered), GAMMA));
@@ -1513,16 +1495,6 @@ function fitStandins(library, looks) {
     // (The cherry's picture is its own shape already; it only takes the light and shade it is short of.)
     look.color.setRGB(...colour.map(value => Math.min(colourOnly ? 1.8 : 1, Math.max(0, value))));
     if (colourOnly) return;
-    // A pine's two tones: its model's darker half (the shade in its crown)
-    // and its lighter half (lit needles, or snow), set either side of the
-    // colour above so the shape, lit over TREE_LIT of itself, still averages it.
-    if (tiers && model.drawn.length > 24) {
-      const light = rgb => rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722, sorted = model.drawn.sort((a, b) => light(a) - light(b)), half = sorted.length >> 1;
-      const mean = list => [0, 1, 2].map(c => Math.pow(list.reduce((sum, rgb) => sum + rgb[c], 0) / list.length / (plainOne.sum[c] / plainOne.covered), GAMMA));
-      const low = mean(sorted.slice(0, half)), high = mean(sorted.slice(half)), spread = high.map((value, c) => value - low[c]);
-      const shade = colour.map((value, c) => Math.max(0, value - spread[c] * TREE_LIT));
-      look.dark = new THREE.Color(...shade); look.color.setRGB(...shade.map((value, c) => Math.min(1, value + spread[c])));
-    }
     // A tree keeps its height (it stands against the sky) and takes the
     // difference in its width; a bush, a few leaves in a lot of air, in all
     // its sizes alike. Stones and cacti fill their bounds much as their
@@ -1536,7 +1508,7 @@ function buildImpostors(tile, props) {
   if (!standinLooks) { tile.userData.pendingStandins = props; return; } // built once the models load
   // One mesh for each type and shape (FAR_SHAPES: cherries have their own
   // crown shape, and dead snags theirs, in the trees' looks), and one for each
-  // model with a far one of its own (the great trees).
+  // model with a far one of its own (the trees).
   const groups = new Map(FAR_SHAPES.map(([type, shape]) => [`${type} ${shape}`, { type, shape, list: [] }]));
   props.id.forEach((id, i) => {
     if (world.brokenProps.has(id)) return;
@@ -1549,7 +1521,6 @@ function buildImpostors(tile, props) {
     if (!list.length || !standinLooks[type]?.length) continue;
     const geometry = (own ? own.standin : standinShapes[shape]).clone(), groundY = new Float32Array(list.length * 3), swap = new Float32Array(list.length);
     const looks = list.map(i => own ? own.look : shape === 'blossom' ? standinLooks.blossom : standinLooks[type][variantOf({ type, x: props.x[i], z: props.z[i], variant: props.variant?.[i] })]);
-    const dark = new Float32Array(list.length * 3);
     const mesh = new THREE.InstancedMesh(geometry, own ? ownStandinMaterial : shape === 'blossom' ? blossomStandinMaterial : standinMaterial, list.length);
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, minY = Infinity, maxY = -Infinity;
     list.forEach((i, k) => {
@@ -1558,7 +1529,6 @@ function buildImpostors(tile, props) {
       scaleVec.copy(look.size).multiplyScalar(size); matrix.compose(pointVec, quaternion, scaleVec); mesh.setMatrixAt(k, matrix);
       swap[k] = swapDistance(p);
       mesh.setColorAt(k, propTint(swap[k], tintColor.copy(look.color)));
-      propTint(swap[k], tintColor.copy(look.dark ?? look.color)).toArray(dark, k * 3);
       groundY.set([props.fineY[i] - .08, props.coarseY[i] - .08, props.ultraY[i] - .08], k * 3);
       ids.set(props.id[i], { mesh, index: k });
       minX = Math.min(minX, pointVec.x); maxX = Math.max(maxX, pointVec.x); minZ = Math.min(minZ, pointVec.z); maxZ = Math.max(maxZ, pointVec.z);
@@ -1566,7 +1536,6 @@ function buildImpostors(tile, props) {
     });
     geometry.setAttribute('groundY', new THREE.InstancedBufferAttribute(groundY, 3));
     geometry.setAttribute('swapAt', new THREE.InstancedBufferAttribute(swap, 1));
-    geometry.setAttribute('standinDark', new THREE.InstancedBufferAttribute(dark, 3)); // (the plain stand-ins' second tone)
     // Bounds include the terrain heights the shader adds, so off-screen tiles are culled.
     const box = new THREE.Box3(new THREE.Vector3(minX - 30, minY - 5, minZ - 30), new THREE.Vector3(maxX + 30, maxY + 40, maxZ + 30));
     mesh.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); mesh.boundingBox = box;
@@ -1878,7 +1847,7 @@ for (const parts of landMixes) { const mesh = new THREE.Mesh(emptyTriangle, terr
 // with no cherry grove near the start would otherwise set up the textured
 // cherry's shaders in the frame the first grove streams in (about 300 ms).
 function natureWarmup() {
-  const group = new THREE.Group(), seen = new Set(), solid = {};
+  const group = new THREE.Group(), seen = new Set();
   const one = (geometry, material, depthMaterial) => {
     const mesh = new THREE.InstancedMesh(geometry, material, 1);
     if (depthMaterial) mesh.customDepthMaterial = depthMaterial;
@@ -1889,14 +1858,13 @@ function natureWarmup() {
     if (seen.has(material)) continue;
     seen.add(material); softenScenery(material, 'swap');
     one(geometry, material, depthMaterial);
-    if (!depthMaterial && !material.map) solid[material.side] ??= [geometry, material];
   }
   // Every solid thing's shadow shares one material, which three.js gives a new
   // shader only as the draws go from single meshes to instanced ones or back,
   // for whichever side comes next: go through all four here.
   for (const [single, side] of [[[...chunks.values()][0].ground.material, THREE.DoubleSide], [roadsideMaterial, THREE.FrontSide]]) {
     const mesh = new THREE.Mesh(emptyTriangle, single); mesh.frustumCulled = false; mesh.castShadow = true; group.add(mesh);
-    if (solid[side]) one(...solid[side]);
+    one(emptyTriangle, new THREE.MeshStandardMaterial({ side }));
   }
   const standin = new THREE.InstancedMesh(standinShapes.blossom, blossomStandinMaterial, 1);
   standin.setMatrixAt(0, new THREE.Matrix4().makeScale(0, 0, 0)); standin.setColorAt(0, new THREE.Color(1, 1, 1));
@@ -1911,7 +1879,7 @@ function precompileShaders() {
   if (nearWater && !reef) createUnderwater();
   groundWarmup.visible = true;
   renderer.compile(scene, camera);
-  const warmups = [grass.warmup, undergrowth.warmup, waterSystem.riverWarmup, bridgeWarmup, roadsideWarmup, rockWarmup, rockStandinWarmup];
+  const warmups = [grass.warmup, ...undergrowth.warmups, waterSystem.riverWarmup, bridgeWarmup, roadsideWarmup, rockWarmup, rockStandinWarmup];
   for (const warmup of warmups) renderer.compile(warmup, camera, scene);
   motionBlur.compile();
   // Compiling isn't all: each shader finishes setting up on its first real
@@ -1946,7 +1914,7 @@ function beginWorldLoad(continueDriving = false) {
   for (const tile of ultraTiles.values()) disposeTile(tile); ultraTiles.clear();
   terrain = createTerrain(world); syncChart();
   waterSystem.clear(); reef?.clear(); distantAt = { x: Infinity, z: Infinity }; distantReady = false;
-  workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=plain-1', import.meta.url), { type: 'module' }));
+  workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=bark-1', import.meta.url), { type: 'module' }));
   const failed = message => { streamError = message; running = false; $('loadError').hidden = false; $('startBtn').firstElementChild.textContent = 'Unable to prepare the world'; };
   const received = ({ data }) => {
     if (data.generation !== generation) return;

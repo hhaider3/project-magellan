@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/libs/meshopt_decoder.module.js';
-import { assembleSakura, SAKURA_URL } from './sakura-model.mjs?v=plain-1';
-import { PROP_TYPES, farModelName, farShape } from './prop-types.mjs?v=logs-1';
-import { FIELD_TAG, fieldPropPath } from './field-props.mjs?v=field-1';
+import { assembleSakura, SAKURA_URL } from './sakura-model.mjs?v=bark-1';
+import { PROP_TYPES, farModelName, farShape } from './prop-types.mjs?v=bark-1';
+import { FIELD_TAG, fieldPropPath } from './field-props.mjs?v=bark-1';
+import { ATLAS, atlasColor, loadSceneryTextures, plainCopy, sceneryMaterials } from './scenery-materials.mjs?v=bark-1';
 
 export { fieldPropPath };
 // A scenery model's file (field-props.mjs). The cherry is sakura-model.mjs's.
@@ -25,18 +26,18 @@ export function joinScenes(scenes) {
   return all;
 }
 
+// What the game shades with, and how many numbers each takes a corner.
+const ATTRIBUTES = { position: 3, normal: 3, color: 3, uv: 2 };
 function mergeParts(parts) {
   const count = parts.reduce((n, g) => n + g.attributes.position.count, 0);
   const result = new THREE.BufferGeometry();
-  for (const name of ['position', 'normal', 'color']) {
-    const data = new Float32Array(count * 3); let at = 0;
+  for (const [name, size] of Object.entries(ATTRIBUTES)) {
+    const data = new Float32Array(count * size); let at = 0;
     for (const part of parts) {
       const attribute = part.getAttribute(name);
-      for (let i = 0; i < attribute.count; i++) {
-        data[at++] = attribute.getX(i); data[at++] = attribute.getY(i); data[at++] = attribute.getZ(i);
-      }
+      for (let i = 0; i < attribute.count; i++) for (let k = 0; k < size; k++) data[at++] = attribute.getComponent(i, k);
     }
-    result.setAttribute(name, new THREE.BufferAttribute(data, 3));
+    result.setAttribute(name, new THREE.BufferAttribute(data, size));
   }
   result.computeBoundingBox(); result.computeBoundingSphere();
   return result;
@@ -47,20 +48,16 @@ function mergeParts(parts) {
 // toward where it meets the ground, and a tree's crown toward its trunk, the
 // low inner needles most. Crown normals also lean out and up from the trunk,
 // so a pine shades as one rounded mass rather than as separate flat fans
-// (trunks, stone and cacti stay faceted). Ground level is y = 0 (outcrops run
+// (trunks, stone and cacti keep their own). Ground level is y = 0 (outcrops run
 // a metre or two below it). Returns the colour the prop shows from afar: its
-// plain average, as the far stand-ins have always had it, times how much the
-// visible surface darkened (the crown's outside counts, its hidden inside
-// hardly at all).
+// plain average (its tints over the picture it is covered with), times how
+// much the visible surface darkened (the crown's outside counts, its hidden
+// inside hardly at all).
+const STONE = [ATLAS.mean, ATLAS.mean, ATLAS.mean];
 const shadeStep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function bakeShade(parts, kind) {
   const [darkest, reach] = PROP_TYPES[kind].shade;
-  const tree = Boolean(PROP_TYPES[kind].tall), foliage = parts.map(part => {
-    if (part.userData.part) return part.userData.part === 'Foliage'; // (it says so itself)
-    const c = part.getAttribute('color'); let r = 0, g = 0;
-    for (let i = 0; i < c.count; i++) { r += c.getX(i); g += c.getY(i); }
-    return tree && g > r; // green needles; the trunk and a snag's bare limbs are brown
-  });
+  const tree = Boolean(PROP_TYPES[kind].tall), foliage = parts.map(part => tree && part.userData.part === 'Foliage');
   let top = 0, low = Infinity, high = -Infinity;
   parts.forEach((part, k) => {
     const p = part.getAttribute('position');
@@ -90,10 +87,10 @@ function bakeShade(parts, kind) {
   const floor = tree ? top * .3 : -Infinity, plain = [0, 0, 0];
   let seen = 0, shadeSeen = 0, counted = 0;
   parts.forEach((part, k) => {
-    const p = part.getAttribute('position'), n = part.getAttribute('normal'), c = part.getAttribute('color');
+    const p = part.getAttribute('position'), n = part.getAttribute('normal'), c = part.getAttribute('color'), at = part.getAttribute('uv'), stone = part.userData.part === 'Stone';
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      if (y >= floor) { plain[0] += c.getX(i); plain[1] += c.getY(i); plain[2] += c.getZ(i); counted++; }
+      if (y >= floor) { const [r, g, b] = stone ? STONE : atlasColor(at.getX(i), at.getY(i)); plain[0] += c.getX(i) * r; plain[1] += c.getY(i) * g; plain[2] += c.getZ(i) * b; counted++; }
       let shade = darkest + (1 - darkest) * shadeStep(0, reach, y), open = 1;
       if (crowned) {
         const b = band(y), a = axis[b], dx = x - a[0], dz = z - a[1], r = Math.hypot(dx, dz), out = reachAt(b);
@@ -120,18 +117,16 @@ function bakeShade(parts, kind) {
   return new THREE.Color(plain[0] / counted * dim, plain[1] / counted * dim, plain[2] / counted * dim);
 }
 
-// A tree that arrives as one mesh, in the six sections it breaks into (and
-// that bakeShade tells trunk from needles by). Its mesh is many separate
-// pieces already: lengths of trunk, roots, and each fan of needles or frond.
-// Pieces joined by a shared corner stay together; the dark, brown ones (wood)
-// and the rest (needles, fronds, a snag's pale limbs) each go three ways by
-// height, wood first, as the authored sections used to. Every triangle lands
-// in exactly one section, unchanged.
+// A tree in the six sections it breaks into. Its meshes, the wood and the
+// leaves, are many separate pieces already: lengths of trunk, roots, and each
+// spray of needles. Pieces joined by a shared corner stay together; the wood
+// and the leaves each go three ways by height (a bare tree's wood goes six),
+// the wood first. Every triangle lands in exactly one section, unchanged.
 const SECTIONS = 6;
 // The separate pieces a mesh is made of, as the vertices of each: how low and
-// high it is, and its colours added up.
+// high it is.
 function loosePieces(geometry) {
-  const position = geometry.getAttribute('position'), color = geometry.getAttribute('color'), count = position.count;
+  const position = geometry.getAttribute('position'), count = position.count;
   const parent = Int32Array.from({ length: count }, (_, i) => i);
   const find = i => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
   const at = new Map();
@@ -142,18 +137,14 @@ function loosePieces(geometry) {
   for (let i = 0; i < count; i += 3) { parent[find(i + 1)] = find(i); parent[find(i + 2)] = find(i); }
   const pieces = new Map();
   for (let i = 0; i < count; i++) {
-    const id = find(i), piece = pieces.get(id) ?? pieces.set(id, { vertices: [], low: Infinity, high: -Infinity, rgb: [0, 0, 0] }).get(id);
+    const id = find(i), piece = pieces.get(id) ?? pieces.set(id, { vertices: [], low: Infinity, high: -Infinity }).get(id);
     piece.vertices.push(i); piece.low = Math.min(piece.low, position.getY(i)); piece.high = Math.max(piece.high, position.getY(i));
-    piece.rgb[0] += color.getX(i); piece.rgb[1] += color.getY(i); piece.rgb[2] += color.getZ(i);
   }
   return [...pieces.values()];
 }
-function treeSections(geometry) {
-  const wood = [], leafy = [];
-  for (const piece of loosePieces(geometry)) {
-    const [r, g, b] = piece.rgb.map(c => c / piece.vertices.length);
-    (r >= g && Math.max(r, g, b) < .3 ? wood : leafy).push(piece);
-  }
+function treeSections(parts) {
+  const of = name => parts.filter(part => part.userData.part === name).flatMap(part => loosePieces(part).map(piece => ({ ...piece, part })));
+  const wood = of('Wood'), leafy = of('Foliage');
   // Each kind in as many sections as it can fill, three apiece where both can.
   let ofWood = Math.min(SECTIONS / 2, wood.length), ofLeafy = Math.min(SECTIONS - ofWood, leafy.length);
   ofWood = Math.min(SECTIONS - ofLeafy, wood.length);
@@ -172,12 +163,13 @@ function treeSections(geometry) {
     return groups;
   };
   return [...(ofWood ? runs(wood, ofWood) : []), ...(ofLeafy ? runs(leafy, ofLeafy) : [])].map(group => {
-    const vertices = group.flatMap(piece => piece.vertices).sort((a, b) => a - b), part = new THREE.BufferGeometry();
-    for (const [name, attribute] of Object.entries(geometry.attributes)) {
-      const size = attribute.itemSize, values = new Float32Array(vertices.length * size);
-      vertices.forEach((from, to) => { for (let k = 0; k < size; k++) values[to * size + k] = attribute.array[from * size + k]; });
+    const source = group[0].part, vertices = group.flatMap(piece => piece.vertices).sort((a, b) => a - b), part = new THREE.BufferGeometry();
+    for (const [name, size] of Object.entries(ATTRIBUTES)) {
+      const attribute = source.getAttribute(name), values = new Float32Array(vertices.length * size);
+      vertices.forEach((from, to) => { for (let k = 0; k < size; k++) values[to * size + k] = attribute.getComponent(from, k); });
       part.setAttribute(name, new THREE.BufferAttribute(values, size));
     }
+    part.userData = { ...source.userData };
     return part;
   });
 }
@@ -185,12 +177,12 @@ function treeSections(geometry) {
 // A log in the lengths it breaks into, cut across at each of cuts and, if it
 // is a great one (more than THICK from its middle to its side), split down the
 // middle too. The cut faces
-// are closed, in the colour of the wood inside. Whatever is small enough (a
+// are closed, in the colour of the wood inside and with its rings. Whatever is small enough (a
 // fern, a root, a broken stub) stays whole, on the length its middle is over.
 const THICK = 1.5;
 function logSections(geometry, { cuts, wood }) {
-  const arrays = ['position', 'normal', 'color'].map(name => geometry.getAttribute(name)), inside = new THREE.Color(wood).toArray();
-  const corner = i => arrays.flatMap(a => [a.getX(i), a.getY(i), a.getZ(i)]); // [x y z, normal, colour]
+  const arrays = Object.keys(ATTRIBUTES).map(name => geometry.getAttribute(name)), inside = new THREE.Color(wood).toArray().map(c => Math.min(1, c / ATLAS.mean)), rings = ATLAS.strips.bare;
+  const corner = i => arrays.flatMap(a => Array.from({ length: a.itemSize }, (_, k) => a.getComponent(i, k))); // [x y z, normal, colour, u v]
   // One side of a plane across an axis (side 1: above it), closed if it's solid.
   function half(faces, axis, at, side, solid) {
     const kept = [], edge = new Map();
@@ -209,8 +201,13 @@ function logSections(geometry, { cuts, wood }) {
     const [u, w] = [0, 1, 2].filter(k => k !== axis), ring = [...edge.values()], middle = [0, 0, 0], normal = [0, 0, 0];
     for (const v of ring) for (let k = 0; k < 3; k++) middle[k] += v[k] / ring.length;
     normal[axis] = -side; ring.sort((a, b) => Math.atan2(a[w] - middle[w], a[u] - middle[u]) - Math.atan2(b[w] - middle[w], b[u] - middle[u]));
-    const flat = v => [...v.slice(0, 3), ...normal, ...inside], turned = (axis === 1 ? -1 : 1) * normal[axis] < 0;
-    ring.forEach((v, i) => { const next = ring[(i + 1) % ring.length]; kept.push([flat(middle), ...(turned ? [next, v] : [v, next]).map(flat)]); });
+    // The atlas's bare wood has its grain along it: bent round the middle, that is a trunk's rings.
+    const wide = Math.max(...ring.map(v => Math.hypot(v[u] - middle[u], v[w] - middle[w]))), round = v => Math.atan2(v[w] - middle[w], v[u] - middle[u]) / Math.PI;
+    const flat = (v, turn) => [...v.slice(0, 3), ...normal, ...inside, turn, (rings.y + Math.hypot(v[u] - middle[u], v[w] - middle[w]) / wide * rings.h) / ATLAS.size], turned = (axis === 1 ? -1 : 1) * normal[axis] < 0;
+    ring.forEach((v, i) => {
+      const next = ring[(i + 1) % ring.length], from = round(v), to = round(next) + (round(next) < from ? 2 : 0), edge = [flat(v, from), flat(next, to)];
+      kept.push([flat(middle, (from + to) / 2), ...(turned ? edge.reverse() : edge)]);
+    });
     return kept;
   }
   const bounds = [-Infinity, ...cuts, Infinity], sections = cuts.concat(0).map(() => [[], []]), pieces = loosePieces(geometry).sort((a, b) => b.vertices.length - a.vertices.length);
@@ -230,12 +227,36 @@ function logSections(geometry, { cuts, wood }) {
   });
   return sections.flat().filter(faces => faces.length).map(faces => {
     const corners = faces.flatMap(face => face.slice(2).flatMap((c, i) => [face[0], face[i + 1], c])), part = new THREE.BufferGeometry();
-    ['position', 'normal', 'color'].forEach((name, k) => part.setAttribute(name, new THREE.Float32BufferAttribute(corners.flatMap(c => c.slice(k * 3, k * 3 + 3)), 3)));
+    let at = 0; for (const [name, size] of Object.entries(ATTRIBUTES)) { const from = at; part.setAttribute(name, new THREE.Float32BufferAttribute(corners.flatMap(c => c.slice(from, from + size)), size)); at += size; }
     return part;
   });
 }
 
-// The same light and dark in another color, which is what its average becomes.
+// Each corner once, however many triangles meet there: the forests draw tens of
+// millions of corners a frame, and every one listed apart is worked out apart.
+function shareCorners(geometry) {
+  const lists = Object.values(geometry.attributes), { count } = lists[0], bits = lists.map(({ array }) => new Uint32Array(array.buffer, array.byteOffset, array.length));
+  const size = 2 ** Math.ceil(Math.log2(count * 2)), table = new Int32Array(size).fill(-1), kept = [], index = new Uint32Array(count);
+  const same = (i, j) => bits.every((b, k) => { const n = lists[k].itemSize; for (let c = 0; c < n; c++) if (b[i * n + c] !== b[j * n + c]) return false; return true; });
+  for (let i = 0; i < count; i++) {
+    let h = 0;
+    bits.forEach((b, k) => { const n = lists[k].itemSize; for (let c = 0; c < n; c++) { h = Math.imul(h ^ b[i * n + c], 0x9e3779b1); h ^= h >>> 15; } });
+    let slot = h & size - 1;
+    while (table[slot] >= 0 && !same(kept[table[slot]], i)) slot = slot + 1 & size - 1;
+    if (table[slot] < 0) { table[slot] = kept.length; kept.push(i); }
+    index[i] = table[slot];
+  }
+  for (const [name, { array, itemSize }] of Object.entries(geometry.attributes)) {
+    const out = new Float32Array(kept.length * itemSize);
+    kept.forEach((i, j) => { for (let c = 0; c < itemSize; c++) out[j * itemSize + c] = array[i * itemSize + c]; });
+    geometry.setAttribute(name, new THREE.BufferAttribute(out, itemSize));
+  }
+  geometry.setIndex(new THREE.BufferAttribute(kept.length > 65535 ? index : Uint16Array.from(index), 1));
+  return geometry;
+}
+
+// The same light and dark in another color, which is what its average becomes
+// (stone: to is over what its picture is on average).
 function recolour(parts, to) {
   const bright = c => i => (c.getX(i) + c.getY(i) + c.getZ(i)) / 3;
   let sum = 0, count = 0;
@@ -251,26 +272,25 @@ function assembleRoot(scene, name, kind, shade = false, cut = null) {
   const { of = name, color } = recoloured[name] ?? {}, root = scene.getObjectByName(of);
   if (!root) throw new Error(`Scenery asset is missing ${name}`);
   const inverse = root.matrixWorld.clone().invert();
-  let parts = [], twoSided = false;
+  let parts = [], stone = false;
   root.traverse(node => {
     if (!node.isMesh) return;
     const geometry = node.geometry.index ? node.geometry.toNonIndexed() : node.geometry.clone();
     geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, node.matrixWorld));
     if (!geometry.hasAttribute('color')) throw new Error(`${name} is missing its vertex colors`);
-    // Only what the game shades with: an RGBA colour's alpha, or texture coordinates, aren't.
-    for (const extra of Object.keys(geometry.attributes)) if (!['position', 'normal', 'color'].includes(extra)) geometry.deleteAttribute(extra);
-    const [, part] = node.name.match(/_(Wood|Foliage)(_\d+)?$/) ?? []; // the great trees name theirs
-    if (part) geometry.userData = { part };
-    twoSided ||= node.material.side === THREE.DoubleSide; // leaves made of single sheets
+    if (!geometry.hasAttribute('uv')) throw new Error(`${name} is missing its texture coordinates`);
+    for (const extra of Object.keys(geometry.attributes)) if (!ATTRIBUTES[extra]) geometry.deleteAttribute(extra);
+    const [, part = 'Wood'] = node.name.match(/_(Wood|Foliage|Stone)(_\d+)?$/) ?? []; // (scripts/dress-scenery.py names them)
+    geometry.userData = { part }; stone ||= part === 'Stone';
     parts.push(geometry);
   });
   if (!parts.length) throw new Error(`${name} contains no geometry`);
-  if (kind === 'tree' && parts.length === 1) { const whole = parts[0]; parts = treeSections(whole); whole.dispose(); }
+  if (kind === 'tree') { const whole = parts; parts = treeSections(whole); for (const part of whole) part.dispose(); }
   // A model drawn clear of its origin (the creeping juniper's pads) is set down on the ground.
   let lowest = Infinity;
   for (const part of parts) { part.computeBoundingBox(); lowest = Math.min(lowest, part.boundingBox.min.y); }
   if (lowest > .02) for (const part of parts) part.translate(0, -lowest - .03, 0);
-  if (color) recolour(parts, new THREE.Color(color));
+  if (color) recolour(parts, new THREE.Color(color).multiplyScalar(1 / ATLAS.mean));
   const farColor = shade ? bakeShade(parts, kind) : null;
   const geometry = mergeParts(parts);
   const sections = kind === 'tree' ? parts : cut ? logSections(geometry, cut) : null;
@@ -280,11 +300,10 @@ function assembleRoot(scene, name, kind, shade = false, cut = null) {
     const half = geometry.boundingBox.getSize(new THREE.Vector3()).multiplyScalar(.5);
     // (Roots a few centimetres in the ground aren't lifted out of it as the tree breaks.)
     if (center.y - half.y < 0) half.y = Math.max(0, center.y);
-    geometry.translate(-center.x, -center.y, -center.z);
-    return { geometry, center, half };
+    return { geometry: shareCorners(geometry.translate(-center.x, -center.y, -center.z)), center, half };
   }) ?? null;
   for (const part of parts) part.dispose();
-  return { geometry, fragments, sections: fragments?.length ?? 0, farColor, twoSided };
+  return { geometry: shareCorners(geometry), fragments, sections: fragments?.length ?? 0, farColor, stone };
 }
 const disposeScene = scene => scene.traverse(node => {
   if (!node.isMesh) return;
@@ -293,12 +312,11 @@ const disposeScene = scene => scene.traverse(node => {
 });
 
 // This pure assembly step is shared by the game, visual preview and asset tests.
-export function assembleNatureLibrary(scene, treeOverrides = new Map()) {
+// textures: loadSceneryTextures's (scenery-materials.mjs), if there are any.
+export function assembleNatureLibrary(scene, treeOverrides = new Map(), textures = undefined) {
   scene.updateMatrixWorld(true);
   const variants = {}, treeSources = [], stats = [];
-  const material = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: .94 });
-  // The bushes' leaves are single sheets, seen from both sides.
-  const leafMaterial = new THREE.MeshStandardMaterial({ name: 'Leaves', color: '#ffffff', vertexColors: true, roughness: .94, side: THREE.DoubleSide });
+  const materials = sceneryMaterials(textures), broken = plainCopy(materials.growing);
   for (const [kind, list] of Object.entries(names)) {
     variants[kind] = list.map((name, variant) => {
       const replacement = kind === 'tree' ? treeOverrides.get(name) : null;
@@ -307,11 +325,11 @@ export function assembleNatureLibrary(scene, treeOverrides = new Map()) {
         stats.push({ name: replacement.name, kind, triangles: replacement.triangles, fragments: replacement.treeSource.fragments.length });
         return replacement;
       }
-      const { geometry, fragments, sections, farColor, twoSided } = assembleRoot(scene, name, kind, true, kind === 'log' ? { ...PROP_TYPES.log, ...PROP_TYPES.log.models[variant] } : null);
-      if (fragments) treeSources.push({ fragments, color: '#ffffff', vertexColors: true, type: kind, variant });
-      stats.push({ name, kind, triangles: geometry.attributes.position.count / 3, fragments: sections });
+      const { geometry, fragments, sections, farColor, stone } = assembleRoot(scene, name, kind, true, kind === 'log' ? { ...PROP_TYPES.log, ...PROP_TYPES.log.models[variant] } : null);
+      if (fragments) treeSources.push({ fragments: fragments.map(fragment => ({ ...fragment, material: broken, depthMaterial: materials.growingShadow })), type: kind, variant });
+      stats.push({ name, kind, triangles: geometry.index.count / 3, fragments: sections });
       const far = farShape(kind, variant) === 'own' ? assembleRoot(scene, farModelName(name), kind, true) : null;
-      return { name, geometry, material: twoSided && kind !== 'tree' ? leafMaterial : material, farColor, ...(far && { standin: far.geometry }) };
+      return { name, geometry, material: stone ? materials.stone : materials.growing, depthMaterial: stone ? materials.stoneShadow : materials.growingShadow, farColor, ...(far && { standin: far.geometry }) };
     });
   }
   // Layout transforms exist only for the Blender studio. Runtime instances use
@@ -324,12 +342,12 @@ export function assembleNatureLibrary(scene, treeOverrides = new Map()) {
     const seed = Math.imul(Math.round(prop.x * 8), 73856093) ^ Math.imul(Math.round(prop.z * 8), 19349663);
     return (seed >>> 0) % pool;
   }
-  return { variants, treeSources, material, stats, variantFor };
+  return { variants, treeSources, material: materials.growing, stats, variantFor };
 }
 
 export async function loadNatureLibrary() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // the models are packed (scripts/compress-models.mjs)
   const scenes = files => Promise.all(files.map(([folder, name]) => loader.loadAsync(fieldProp(folder, name).href))).then(loaded => joinScenes(loaded.map(gltf => gltf.scene)));
-  const [nature, sakura] = await Promise.all([scenes(NATURE_FILES), loader.loadAsync(SAKURA_URL.href)]);
-  return assembleNatureLibrary(nature, new Map([['Sakura_Blossom', assembleSakura(sakura.scene)]]));
+  const [nature, sakura, textures] = await Promise.all([scenes(NATURE_FILES), loader.loadAsync(SAKURA_URL.href), loadSceneryTextures()]);
+  return assembleNatureLibrary(nature, new Map([['Sakura_Blossom', assembleSakura(sakura.scene)]]), textures);
 }

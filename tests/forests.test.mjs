@@ -142,8 +142,8 @@ test('a plane\'s wing breaks a fallen log anywhere along it, and flies clear thr
 
 test('a log comes apart in closed lengths of itself, open where it was hit', () => {
   const ground = { surface: () => -9 }, volume = (geometry, { x, y, z }) => {
-    const p = geometry.attributes.position, [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3()); let sum = 0;
-    for (let i = 0; i < p.count; i += 3) { [a, b, c].forEach((v, k) => { v.fromBufferAttribute(p, i + k); v.x += x; v.y += y; v.z += z; }); sum += a.dot(b.cross(c)) / 6; }
+    const p = geometry.attributes.position, { index } = geometry, [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3()); let sum = 0;
+    for (let i = 0; i < index.count; i += 3) { [a, b, c].forEach((v, k) => { v.fromBufferAttribute(p, index.getX(i + k)); v.x += x; v.y += y; v.z += z; }); sum += a.dot(b.cross(c)) / 6; }
     return sum;
   };
   for (const [as, variant] of Object.entries(VARIANT.log)) {
@@ -202,7 +202,7 @@ test('no car brings down a great tree, and its trunk narrows for what flies past
 
 test('every great tree has a far model of the same height that is far lighter', async () => {
   for (const type of ['giant', 'sequoia', 'log']) PROP_TYPES[type].models.forEach(({ name, height, long }, variant) => {
-    const { geometry, standin } = library.variants[type][variant], count = g => g.attributes.position.count / 3;
+    const { geometry, standin } = library.variants[type][variant], count = g => g.index.count / 3;
     geometry.computeBoundingBox();
     if (farShape(type, variant) !== 'own') { assert.equal(standin, undefined); return; }
     standin.computeBoundingBox();
@@ -215,11 +215,11 @@ test('every great tree has a far model of the same height that is far lighter', 
     if (long) assert.ok(Math.abs(near[2] / 2 - long) < 1.5, `${name} is ${near[2]} m long`);
   });
   // The ancient sequoia's hollow is open: looking along it, nothing crosses where a car goes.
-  const trunk = library.variants.sequoia[VARIANT.sequoia.ancient].geometry.attributes.position;
+  const { index, attributes: { position: trunk } } = library.variants.sequoia[VARIANT.sequoia.ancient].geometry;
   for (let x = -HOLLOW.half + .08; x < HOLLOW.half; x += .3) for (let y = .4; y < 5.6; y += .4) {
     if (y > 2.2 && Math.abs(x) > 1.1 || y > 3.2 && Math.abs(x) > .6) continue;
-    for (let i = 0; i < trunk.count; i += 3) {
-      const [a, b, c] = [0, 1, 2].map(k => { const p = i + k, q = i + (k + 1) % 3; return (trunk.getX(q) - trunk.getX(p)) * (y - trunk.getY(p)) - (trunk.getY(q) - trunk.getY(p)) * (x - trunk.getX(p)); });
+    for (let i = 0; i < index.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map(k => { const p = index.getX(i + k), q = index.getX(i + (k + 1) % 3); return (trunk.getX(q) - trunk.getX(p)) * (y - trunk.getY(p)) - (trunk.getY(q) - trunk.getY(p)) * (x - trunk.getX(p)); });
       assert.ok(!(a > 0 && b > 0 && c > 0 || a < 0 && b < 0 && c < 0), `wood across the hollow at ${x.toFixed(1)}, ${y.toFixed(1)}`);
     }
   }

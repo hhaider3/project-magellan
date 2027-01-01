@@ -47,7 +47,7 @@ export const PROP_TYPES = {
       { name: 'Tree_Dead', as: 'dead', height: 5.8, far: 'snag' }, { name: 'Sakura_Blossom', as: 'sakura', radius: .6, height: SAKURA_HEIGHT, far: 'blossom' },
       { name: 'Maple_Vine', as: 'vine', height: 4.6, far: null, swap: [140, 50] }, { name: 'Hemlock_Young', as: 'sapling', height: 5.5, far: null, swap: [140, 50] },
     ],
-    everyday: 2, radius: .24, height: 6.8, far: 'tree', tall: true, shade: [.62, 1.2],
+    everyday: 2, radius: .24, height: 6.8, far: 'own', tall: true, shade: [.62, 1.2],
     breaks: 18, sound: 'tree', dip: .45, wing: { reach: 1.25, cone: true, scrub: .93, yaw: .16, roll: .22 },
     debris: { count: 6, color: '#91724c', leaves: '#426547', splinters: true },
   },
@@ -85,17 +85,17 @@ export const PROP_TYPES = {
   // everything behind it, so the far tiles carry them all.
   giant: {
     models: [
-      { name: 'Spruce_Sitka', as: 'spruce', far: 'own', radius: 1, height: 31 }, { name: 'Fir_Douglas', as: 'fir', far: 'own', radius: .9, height: 35 },
-      { name: 'Cedar_Red', as: 'cedar', far: 'own', radius: 1.3, height: 27 }, { name: 'Hemlock_Western', as: 'hemlock', far: 'own', radius: .6, height: 25 },
-      { name: 'Maple_Bigleaf', as: 'maple', far: 'own', radius: .75, height: 14.6 }, { name: 'Snag_Mossy', as: 'snag', far: 'own', radius: .75, height: 12 },
-      { name: 'Sequoia_Young', as: 'redwood', far: 'own', radius: .85, height: 27 }, { name: 'Fir_White', as: 'whitefir', far: 'own', radius: .55, height: 26 }, { name: 'Pine_Sugar', as: 'sugarpine', far: 'own', radius: .8, height: 33 },
+      { name: 'Spruce_Sitka', as: 'spruce', radius: 1, height: 31 }, { name: 'Fir_Douglas', as: 'fir', radius: .9, height: 35 },
+      { name: 'Cedar_Red', as: 'cedar', radius: 1.3, height: 27 }, { name: 'Hemlock_Western', as: 'hemlock', radius: .6, height: 25 },
+      { name: 'Maple_Bigleaf', as: 'maple', radius: .75, height: 14.6 }, { name: 'Snag_Mossy', as: 'snag', radius: .75, height: 12 },
+      { name: 'Sequoia_Young', as: 'redwood', radius: .85, height: 27 }, { name: 'Fir_White', as: 'whitefir', radius: .55, height: 26 }, { name: 'Pine_Sugar', as: 'sugarpine', radius: .8, height: 33 },
     ],
-    radius: 1, height: 30, far: 'tree', swap: [150, 40], tall: true, taper: .8, shade: [.55, 5],
+    radius: 1, height: 30, far: 'own', swap: [150, 40], tall: true, taper: .8, shade: [.55, 5],
     wing: { reach: 1.4, heavy: true, solid: true, scrub: .6, yaw: .3, roll: .35 },
   },
   sequoia: {
-    models: [{ name: 'Sequoia_Giant', as: 'giant', far: 'own', height: 64 }, { name: 'Sequoia_Ancient', as: 'ancient', far: 'own', radius: 3.8, height: 56 }],
-    radius: 3.5, height: 64, far: 'tree', swap: [205, 45], tall: true, taper: .55, shade: [.62, 9],
+    models: [{ name: 'Sequoia_Giant', as: 'giant', height: 64 }, { name: 'Sequoia_Ancient', as: 'ancient', radius: 3.8, height: 56 }],
+    radius: 3.5, height: 64, far: 'own', swap: [205, 45], tall: true, taper: .55, shade: [.62, 9],
     wing: { reach: 3.6, heavy: true, solid: true, scrub: .6, yaw: .3, roll: .35 },
   },
   // Fallen trunks, lying along their own z: a car meets them all along their

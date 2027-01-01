@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { MODELS, EXTENSION, STEPS, compress, readGlb } from '../scripts/compress-models.mjs';
+import { MODELS, EXTENSION, SHARED, STEPS, compress, readGlb } from '../scripts/compress-models.mjs';
 import { MeshoptDecoder } from '../vendor/libs/meshopt_decoder.module.js';
 
 const root = new URL('../', import.meta.url);
@@ -44,8 +44,9 @@ test('compressed vertices stay 32-bit floats on the rounding grid, with honest b
         values.forEach((value, n) => { min[n % 3] = Math.min(min[n % 3], value); max[n % 3] = Math.max(max[n % 3], value); });
         assert.deepEqual(accessor.min, min); assert.deepEqual(accessor.max, max);
       }
-      // A model without textures carries no texture coordinates.
-      if (!json.textures?.length) assert.ok(!Object.keys(primitive.attributes).some(key => key.startsWith('TEXCOORD')), `${path} ${mesh.name}`);
+      // A model carries texture coordinates if it has textures, or shares the scenery's, and only then.
+      const shares = SHARED.has(json.materials?.[primitive.material]?.name), placed = Object.keys(primitive.attributes).some(key => key.startsWith('TEXCOORD'));
+      if (!json.textures?.length) assert.equal(placed, shares, `${path} ${mesh.name}`);
     }
   }
 });

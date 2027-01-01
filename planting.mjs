@@ -3,8 +3,8 @@
 // own plants, or the common pines, bushes and cherries (regions.mjs). The
 // kinds of prop, and how big each is, are in prop-types.mjs. Pure logic.
 import { hash, mix, noise, smoothstep } from './noise.mjs?v=crags-1';
-import { SNOW_LINE, TREELINE, TRIES, ROOM, presence, regionsOf } from './regions.mjs?v=plain-1';
-import { VARIANT } from './prop-types.mjs?v=logs-1';
+import { SNOW_LINE, TREELINE, TRIES, ROOM, presence, regionsOf } from './regions.mjs?v=bark-1';
+import { VARIANT } from './prop-types.mjs?v=bark-1';
 
 export function createPlanting(world, seed) {
   const regions = regionsOf(world).filter(region => region.place), stony = regions.filter(region => region.stone);

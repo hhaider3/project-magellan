@@ -18,7 +18,7 @@
 // what they leave, so no region has to know about the others.
 import { fbm, mix, noise, smoothstep } from './noise.mjs?v=crags-1';
 import { canyonLand } from './canyons.mjs?v=crags-1';
-import { PROP_TYPES, VARIANT } from './prop-types.mjs?v=logs-1';
+import { PROP_TYPES, VARIANT } from './prop-types.mjs?v=bark-1';
 
 // Snow lies above SNOW_LINE (metres above sea level), on the upper third of
 // the peaks, and trees give way to alpine meadow and rock around TREELINE.

@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { GRID, smoothstep, clamp, cellWeights, splitsAlongAD } from './world.mjs?v=plain-1';
+import { GRID, smoothstep, clamp, cellWeights, splitsAlongAD } from './world.mjs?v=bark-1';
 // The far and horizon tiers' grids: fine enough that mountains and cliffs keep
 // their shape, and the way the light falls on them, as they come nearer (at
 // 24 m and 48 m whole crags and canyon walls moved by up to 30 m).
@@ -9,7 +9,7 @@ export const FAR_GRID = 8, ULTRA_GRID = 24;
 // land is steep or its cover changes (coversOf).
 const COVER_EVERY = { [FAR_GRID]: 3, [ULTRA_GRID]: 2 };
 import { lakeRadius, offshore } from './lakes.mjs?v=crags-1';
-import { SNOW_LINE, TREELINE, MAKEUP, presence, regionsOf } from './regions.mjs?v=plain-1';
+import { SNOW_LINE, TREELINE, MAKEUP, presence, regionsOf } from './regions.mjs?v=bark-1';
 import { noise } from './noise.mjs?v=crags-1';
 export function createTerrain(world) {
   const seed = world.seed;

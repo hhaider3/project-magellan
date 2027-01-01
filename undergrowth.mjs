@@ -11,9 +11,10 @@
 // changing to a cheaper shape, ending) is done by the vertex shader before the
 // gathering leaves a plant out or swaps its shape.
 import * as THREE from 'three';
-import { CHUNK, smoothstep } from './world.mjs?v=plain-1';
-import { STRIDE, PATCHES, PATCH } from './undergrowth-data.mjs?v=plain-1';
-import { KINDS, buildShape } from './undergrowth-models.mjs?v=crags-1';
+import { CHUNK, smoothstep } from './world.mjs?v=bark-1';
+import { STRIDE, PATCHES, PATCH } from './undergrowth-data.mjs?v=bark-1';
+import { KINDS, PICTURED, SHEET, buildShape } from './undergrowth-models.mjs?v=bark-1';
+import { CUTOFF, lightShadow, loadFloorTexture, sharpCut } from './scenery-materials.mjs?v=bark-1';
 
 // How far the car goes before the plants are gathered again (m), and how far
 // the view turns; what is gathered allows for as much more.
@@ -34,7 +35,7 @@ export function createUndergrowth(center, quality = { density: 1, range: 90, fad
     // How far off the first and second levels of detail end, and all of it
     // does; how much of what grows is drawn.
     uSwap: { value: new THREE.Vector2() }, uRange: { value: new THREE.Vector2() }, uDensity: { value: 1 },
-    uTime: { value: 0 }, uCar: { value: new THREE.Vector3(1e6, -1e6, 1e6) }, uWind: { value: new THREE.Vector2(.8, .6) }, uRush: { value: 0 }, uCalm: { value: 0 },
+    uTime: { value: 0 }, uCar: { value: new THREE.Vector3(1e6, -1e6, 1e6) }, uWind: { value: new THREE.Vector2(.8, .6) }, uRush: { value: 0 }, uCalm: { value: 0 }, uSheet: { value: null },
   };
   let density = 1, range = 90, simple = false, stale = true;
   function setQuality(next) {
@@ -44,11 +45,12 @@ export function createUndergrowth(center, quality = { density: 1, range: 90, fad
   }
   setQuality(quality);
 
-  // One material for everything: solid triangles, lit from above on both sides
-  // like the grass, with their colours worked out at the corners.
-  const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
-  material.onBeforeCompile = shader => {
+  // Lit from above on both sides like the grass, with their colours worked out
+  // at the corners. What has a picture (leafy) is cut out of it, in greys that
+  // those colours tint; the rest are solid triangles.
+  const dress = (leafy, shader) => {
     Object.assign(shader.uniforms, uniforms);
+    if (leafy) shader.vertexShader = 'attribute vec4 leaf; varying vec3 vLeaf;\n' + shader.vertexShader;
     shader.vertexShader = `attribute vec4 place, look, settled, paint, settledPaint, plain; attribute vec3 settledNormal;
       uniform vec2 uCenter, uSwap, uRange, uWind; uniform float uDensity, uTime, uRush, uCalm, uWet, uSnow; uniform vec3 uCar;
       varying vec3 vPlant;\n#define GROUND_LIT 1.07 // (what the ground's own material catches besides)\n` + shader.vertexShader;
@@ -110,12 +112,21 @@ export function createUndergrowth(center, quality = { density: 1, range: 90, fad
       // Snow lies on whatever faces up, most on what stands highest, and on what
       // is partly ground as it does on the ground (game.mjs).
       vPlant = mix(vPlant, vec3(.74, .77, .78), uSnow * mix(.42 + .36 * smoothstep(.0, .5, tall), .62, earthy));
+      ${leafy ? '// (Its picture fades where it is the ground that shows, and as its light and dark ease.)\nvLeaf = vec3(mix(leaf.xy, leaf.zw, ease), (1.0 - bare) * (1.0 - .6 * uCalm));' : ''}
     `);
-    shader.fragmentShader = 'varying vec3 vPlant;\n' + shader.fragmentShader
+    shader.fragmentShader = 'varying vec3 vPlant;\n' + lightShadow(shader.fragmentShader)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vPlant;');
+    if (leafy) shader.fragmentShader = 'uniform sampler2D uSheet; varying vec3 vLeaf;\n' + sharpCut(shader.fragmentShader).replace('#include <color_fragment>', `#include <color_fragment>
+      vec4 leaf = texture2D(uSheet, vLeaf.xy); diffuseColor.a = leaf.a; diffuseColor.rgb *= mix(vec3(1.0), leaf.rgb * 2.0, vLeaf.z);`);
   };
-  material.customProgramCacheKey = () => 'undergrowth-v1';
+  const materialOf = leafy => {
+    const material = new THREE.MeshLambertMaterial({ name: leafy ? 'Undergrowth leaves' : 'Undergrowth', side: THREE.DoubleSide, ...(leafy && { alphaTest: CUTOFF }) });
+    material.onBeforeCompile = shader => dress(leafy, shader); material.customProgramCacheKey = () => `undergrowth-v2-${leafy}`;
+    return material;
+  };
+  const solid = materialOf(false), leaves = materialOf(true);
+  const load = async () => { uniforms.uSheet.value = await loadFloorTexture(SHEET); }; // (its pictures; the game waits for them)
 
   // The meshes, one for each kind at each level: they stand together at a
   // chunk's corner near the car (so no plant's place is a large number) and
@@ -136,8 +147,9 @@ export function createUndergrowth(center, quality = { density: 1, range: 90, fad
     for (let i = 0; i < count; i++) plain.set(whole, i * 4);
     geometry.setAttribute('settled', new THREE.BufferAttribute(settled, 4)); geometry.setAttribute('settledNormal', new THREE.BufferAttribute(shape.settledNormal, 4, true));
     geometry.setAttribute('paint', new THREE.BufferAttribute(shape.paint, 4, true)); geometry.setAttribute('settledPaint', new THREE.BufferAttribute(shape.settledPaint, 4, true)); geometry.setAttribute('plain', new THREE.BufferAttribute(plain, 4, true));
+    if (PICTURED.has(name)) geometry.setAttribute('leaf', new THREE.BufferAttribute(shape.leaf, 4, true));
     geometry.instanceCount = 0;
-    const mesh = new THREE.Mesh(geometry, material); mesh.name = `Undergrowth ${name} ${level}`;
+    const mesh = new THREE.Mesh(geometry, PICTURED.has(name) ? leaves : solid); mesh.name = `Undergrowth ${name} ${level}`;
     mesh.receiveShadow = true; mesh.frustumCulled = mesh.matrixAutoUpdate = mesh.visible = false;
     mesh.onBeforeRender = (renderer, scene, camera) => { if (camera.isPerspectiveCamera) eye = camera; };
     return { mesh, geometry, triangles: corners / 3, values: new Float32Array(0), buffer: null, count: 0 };
@@ -257,9 +269,9 @@ export function createUndergrowth(center, quality = { density: 1, range: 90, fad
     kept.delete(object); here.delete(object); stale = true;
   }
   const drawn = value => { settle(); let sum = 0; for (const levels of draws) for (const draw of levels) if (draw.count) sum += value(draw); return sum; };
-  // An empty mesh with the plants' material, for building its shader while loading.
-  const warmup = new THREE.Mesh(new THREE.BufferGeometry(), material);
-  return { build, update, animate, setQuality, dispose, warmup, get range() { return range; }, get density() { return density; },
+  // An empty mesh with each of the plants' materials, for building its shader while loading.
+  const warmups = [solid, leaves].map(material => new THREE.Mesh(new THREE.BufferGeometry(), material));
+  return { build, update, animate, setQuality, dispose, load, leaves, warmups, get range() { return range; }, get density() { return density; },
     get triangles() { return drawn(draw => draw.count * draw.triangles); }, get draws() { return drawn(() => 1); }, get plants() { return drawn(draw => draw.count); },
     get counts() { return Object.fromEntries(field.children.filter(mesh => mesh.visible).map(mesh => [mesh.name.slice(12), mesh.geometry.instanceCount])); } };
 }

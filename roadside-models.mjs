@@ -10,7 +10,7 @@
 // (Marker_White's is white with amber behind, Marker_Amber's the reverse),
 // and the face of the guardrail's beam, which runs 4 m either way along x
 // with a post 2 m from each end and one reflector.
-import { FIELD_TAG, fieldPropPath } from './field-props.mjs?v=field-1';
+import { FIELD_TAG, fieldPropPath } from './field-props.mjs?v=bark-1';
 import { readGlbMeshes } from './glb-mesh.mjs?v=field-1';
 
 export const ROADSIDE_NAMES = ['Sign_Stop', 'Sign_Give_Way', 'Chevron_Left', 'Chevron_Right', 'Junction_Fingerpost', 'Marker_White', 'Marker_Amber', 'Guardrail_8m'];

@@ -9,8 +9,8 @@
 // the signs: each is its own small piece (positions from its foot), so a car
 // can knock it over. The models' reflective faces shine back in the
 // headlights. Guardrails and signs are also obstacles.
-import { CHUNK } from './world.mjs?v=plain-1';
-import { GUARDRAIL_LENGTH } from './roadside-models.mjs?v=field-1';
+import { CHUNK } from './world.mjs?v=bark-1';
+import { GUARDRAIL_LENGTH } from './roadside-models.mjs?v=bark-1';
 
 const TIGHT = 1 / 170, SHARP = 1 / 110; // bend curvature (1/m) for guardrails, and for chevrons too
 

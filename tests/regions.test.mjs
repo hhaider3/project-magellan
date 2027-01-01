@@ -17,8 +17,8 @@ import { sharedWorld } from './worlds.mjs';
 // that take a share of the weather and light (all but the highlands):
 const placed = REGIONS.filter(region => region.place), sharing = REGIONS.filter(region => region.share !== null);
 // The most scenery a region may have round the car, where props are drawn as
-// their real models: 340 m. Today's heaviest, the pine woods, comes to about
-// 725,000 triangles and 810 props, on a computer that has 1-2 ms of a 60 fps
+// their real models: 340 m. Today's heaviest, the rainforest, comes to just
+// under a million triangles, on a computer that has 1-2 ms of a 60 fps
 // frame to spare (docs/performance.md). The forests' trees give way to their
 // far models sooner (swapOf), and what grows under them has none at all: each
 // prop is counted as whichever of its models is drawn.
@@ -81,7 +81,7 @@ for (const region of REGIONS) test(`${region.name}: a link reaches it, and its l
     const drawn = props.reduce((sum, p) => {
       const [from, spread] = swapOf(p.type, p.variant), variant = library.variantFor(p), far = library.variants[p.type][variant].standin;
       if (Math.hypot(p.x - at.x, p.z - at.z) < from + spread) return sum + triangles[p.type][variant];
-      return sum + (far ? far.attributes.position.count / 3 : standing.includes(p) ? STANDIN : 0);
+      return sum + (far ? far.index.count / 3 : standing.includes(p) ? STANDIN : 0);
     }, 0);
     assert.ok(drawn <= MOST_TRIANGLES, `${Math.round(drawn / 1000)},000 triangles of scenery round the car: use fewer props or lighter models`);
     assert.ok(standing.length <= MOST_PROPS, `${standing.length} props round the car with a far stand-in too`);

@@ -14,7 +14,8 @@
 // baking transforms, breaking trees) reads the models as before.
 //
 // 1. Texture coordinates are dropped from a model that has no textures:
-//    nothing reads them.
+//    nothing reads them. The scenery keeps its own: its pictures are shared
+//    by every model, and lie in files of their own (scenery-materials.mjs).
 // 2. Vertex data is rounded to a fixed grid: positions to 1/8192 m (0.12 mm,
 //    so nothing moves more than 0.06 mm), normals, tangents and colours to
 //    1/4096, texture coordinates to 1/16384. That clears the low bits of each
@@ -32,13 +33,15 @@ const fieldProps = (folder, names) => names.split(' ').map(name => `assets/natur
 export const MODELS = [
   'assets/vehicles/atlas-amphibious.glb', 'assets/vehicles/roadster-rocket.glb', 'assets/vehicles/light-cycle-rider.glb',
   'assets/nature/sakura-shoreline/shoreline-cherry.glb',
-  ...fieldProps('nature', 'pine-alpine pine-windswept pine-snow pine-stunted tree-dead cactus-saguaro cactus-forked rock-granite rock-shale boulder-granite boulder-sandstone bush-meadow bush-desert bush-juniper outcrop-granite outcrop-sandstone outcrop-slab scree-field'),
-  // The forests (scripts/build-rainforest.py, build-sequoia.py).
+  ...fieldProps('nature', 'pine-alpine pine-windswept pine-snow pine-stunted tree-dead cactus-saguaro cactus-forked rock-granite rock-shale boulder-granite boulder-sandstone bush-meadow bush-desert bush-juniper outcrop-granite outcrop-sandstone outcrop-slab scree-field pine-alpine-far pine-windswept-far pine-snow-far pine-stunted-far'),
+  // The forests. (scripts/dress-scenery.py writes all of these.)
   ...fieldProps('nature', 'spruce-sitka fir-douglas cedar-red hemlock-western maple-bigleaf snag-mossy maple-vine hemlock-young log-nurse stump-mossy boulder-mossy fern-clump spruce-sitka-far fir-douglas-far cedar-red-far hemlock-western-far maple-bigleaf-far snag-mossy-far'),
   ...fieldProps('nature', 'sequoia-giant sequoia-ancient sequoia-young fir-white pine-sugar log-sequoia log-tunnel stump-sequoia bush-manzanita sequoia-giant-far sequoia-ancient-far sequoia-young-far fir-white-far pine-sugar-far log-sequoia-far log-tunnel-far'),
   ...fieldProps('roadside', 'sign-stop sign-give-way chevron-left chevron-right junction-fingerpost marker-white marker-amber guardrail-8m'),
 ];
 export const EXTENSION = 'EXT_meshopt_compression';
+// Materials the game draws with a picture that isn't in the model's file.
+export const SHARED = new Set(['Scenery', 'Stone']);
 // Grid steps, as powers of two so the rounded values are exact floats.
 export const STEPS = { POSITION: 2 ** -13, NORMAL: 2 ** -12, TANGENT: 2 ** -12, COLOR: 2 ** -12, TEXCOORD: 2 ** -14 };
 const kindOf = semantic => semantic.replace(/_\d+$/, '');
@@ -103,6 +106,7 @@ export async function compress(bytes) {
 
   if (!json.textures?.length) {
     for (const mesh of json.meshes ?? []) for (const primitive of mesh.primitives) for (const set of [primitive.attributes, ...(primitive.targets ?? [])]) {
+      if (SHARED.has(json.materials?.[primitive.material]?.name)) continue;
       for (const key of Object.keys(set)) if (kindOf(key) === 'TEXCOORD') { delete set[key]; report.droppedTexcoords++; }
     }
     prune(json);
