@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { hash, mix } from './noise.mjs?v=crags-1';
 import { FLORA, FLORA_STRIDE, SWIMMER_STRIDE } from './seabed-data.mjs?v=crags-1';
 import { buildFlora, buildSwimmer, hasSimple } from './reef-models.mjs?v=crags-1';
-import { BELOW_GLSL, CAUSTICS_GLSL } from './underwater.mjs?v=crags-1';
+import { BELOW_GLSL, CAUSTICS_GLSL } from './underwater.mjs?v=plain-1';
 
 const CHUNK = 96, GROW_SECONDS = 1.4;
 // view: how far anything is drawn (m); share: how much of what grows there;
@@ -27,17 +27,15 @@ const reachOf = (kind, size, view) => view * (kind === 'kelp' || kind === 'glow'
 
 const TINT_GLSL = `vec3 unpackTint(float c){ return pow(vec3(floor(c/65536.),mod(floor(c/256.),256.),mod(c,256.))/255.,vec3(2.2)); }`;
 // What the seabed's plants and its animals share: the light the waves focus on
-// them, their glow in the dark, and synthwave's neon.
+// them, and their glow in the dark.
 const PAINTED = `
   diffuseColor.rgb=mix(vTint*vPaint.x,vec3(.86,.83,.74),vPaint.y*.8);
   diffuseColor.rgb*=.74+.52*grainy;
   float upward=dot(normalize(vNormal)*(gl_FrontFacing?1.:-1.),viewMatrix[1].xyz);
   float under=uLevel-vAt.y;
-  diffuseColor.rgb*=1.+causticLight(vAt.xz+vAt.y*.35)*(.3+.7*max(upward,0.))*.95*uSunny*exp(-max(under,0.)*.045)*smoothstep(0.,.6,under);
-  if(uSynth>.5)diffuseColor.rgb*=.08;`;
+  diffuseColor.rgb*=1.+causticLight(vAt.xz+vAt.y*.35)*(.3+.7*max(upward,0.))*.95*uSunny*exp(-max(under,0.)*.045)*smoothstep(0.,.6,under);`;
 const GLOWING = `#include <emissivemap_fragment>
-  totalEmissiveRadiance+=vTint*vPaint.z*uGlow*(.75+.25*sin(uTime*1.4+vPhase*40.));
-  if(uSynth>.5)totalEmissiveRadiance+=mix(vec3(1.,.1,.62),vec3(.08,.75,1.),step(.5,fract(vPhase*7.)))*(.05+.5*pow(vPaint.x,3.)+.6*vPaint.y);`;
+  totalEmissiveRadiance+=vTint*vPaint.z*uGlow*(.75+.25*sin(uTime*1.4+vPhase*40.));`;
 
 function lambert(key, uniforms, head, normal, place, extra = {}, body = '') {
   const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, ...extra });
@@ -46,7 +44,7 @@ function lambert(key, uniforms, head, normal, place, extra = {}, body = '') {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = `uniform float uTime, uView; uniform vec3 uSub; attribute vec4 paint; varying vec4 vPaint; varying vec3 vTint, vAt; varying float vPhase;\n${TINT_GLSL}\n${head}\n` + shader.vertexShader
       .replace('#include <beginnormal_vertex>', normal).replace('#include <begin_vertex>', place);
-    shader.fragmentShader = `uniform float uTime,uLevel,uGlow,uSunny,uSynth; uniform vec3 uFill; varying vec4 vPaint; varying vec3 vTint, vAt; varying float vPhase;\n${CAUSTICS_GLSL}\n${BELOW_GLSL}\n` + shader.fragmentShader
+    shader.fragmentShader = `uniform float uTime,uLevel,uGlow,uSunny; uniform vec3 uFill; varying vec4 vPaint; varying vec3 vTint, vAt; varying float vPhase;\n${CAUSTICS_GLSL}\n${BELOW_GLSL}\n` + shader.fragmentShader
       .replace('#include <color_fragment>', body + PAINTED).replace('#include <emissivemap_fragment>', GLOWING).replace('#include <fog_fragment>', '#include <fog_fragment>\ngl_FragColor.rgb=seenBelow(gl_FragColor.rgb,vAt);');
   };
   return material;
@@ -135,7 +133,7 @@ const swimmerMaterial = (uniforms, kind, extra) => lambert(`swimmer-${kind}`, un
 
 // water: what the ground's shader shares with the water's (water.mjs).
 export function createReef(scene, { uCaustics, uBelow, uUnder }) {
-  const uniforms = { uTime: { value: 0 }, uSub: { value: new THREE.Vector3(0, -1e4, 0) }, uLevel: { value: 0 }, uGlow: { value: 0 }, uSunny: { value: 1 }, uSynth: { value: 0 },
+  const uniforms = { uTime: { value: 0 }, uSub: { value: new THREE.Vector3(0, -1e4, 0) }, uLevel: { value: 0 }, uGlow: { value: 0 }, uSunny: { value: 1 },
     uView: { value: 100 }, uDetail: { value: 24 }, uFill: { value: new THREE.Color() }, uCaustics, uBelow, uUnder };
   const group = new THREE.Group(); group.name = 'Reef'; group.visible = false; group.matrixAutoUpdate = false; scene.add(group);
   const geometryOf = data => {
@@ -272,10 +270,10 @@ export function createReef(scene, { uCaustics, uBelow, uUnder }) {
 
   // Each frame. shown: whether any of it can be seen; dt: since the last
   // frame; dark: 0 in daylight to 1 in the deep or at night.
-  function update({ world, camera, level: surface, shown, seconds, dt, sub, sunny, dark, synth }) {
+  function update({ world, camera, level: surface, shown, seconds, dt, sub, sunny, dark }) {
     group.visible = grow(shown ? 1 : 0, camera, dt);
     if (!group.visible) return;
-    uniforms.uTime.value = seconds; uniforms.uLevel.value = surface; uniforms.uSunny.value = sunny; uniforms.uGlow.value = .12 + .85 * dark; uniforms.uSynth.value = synth ? 1 : 0;
+    uniforms.uTime.value = seconds; uniforms.uLevel.value = surface; uniforms.uSunny.value = sunny; uniforms.uGlow.value = .12 + .85 * dark;
     if (sub) uniforms.uSub.value.copy(sub); else uniforms.uSub.value.y = -1e4;
     camera.getWorldDirection(way);
     const v = Math.tan(camera.fov * Math.PI / 360), angle = Math.atan(Math.hypot(v, v * camera.aspect)) + .16;

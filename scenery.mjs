@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { featurePoint, hash } from './world.mjs?v=crags-1';
+import { featurePoint, hash } from './world.mjs?v=plain-1';
 
 // Three.js BufferGeometry.clone() shares userData with its source. Detach it
 // before marking ownership, or the shared template becomes disposable too.

@@ -36,14 +36,11 @@ test('night favours Night Drive, the Roadster Redline, and the day the daytime d
   for (const id in day) assert.ok(day[id] > 0, `${id} still plays now and then by day`);
 });
 
-test('synthwave opens with Synth and mostly comes back to it; other drives play it now and then', () => {
-  const random = seeded(), mood = { night: .6, synthwave: true };
-  assert.equal(pickTrack(null, mood, random).id, 'synth');
-  let again = 0;
-  for (let i = 0; i < 4000; i++) if (pickTrack('redline', mood, random).id === 'synth') again++;
-  assert.ok(again / 4000 > .6, `after another track: ${again / 4000}`);
-  const day = share({ night: 0 });
-  assert.ok(day.synth > 0 && day.synth < .15, `day: ${day.synth}`);
+test('Synth plays now and then, on any drive', () => {
+  for (const mood of [{ night: 0 }, { night: 1 }, { night: 0, roadster: true }]) {
+    const { synth } = share(mood);
+    assert.ok(synth > 0 && synth < .15, `${JSON.stringify(mood)}: ${synth}`);
+  }
 });
 
 test('the volume slider maps to a gain that rises smoothly from silence to full', () => {

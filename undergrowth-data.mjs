@@ -1,5 +1,5 @@
-import { CHUNK, GRID, hash, noise, smoothstep, cellWeights } from './world.mjs?v=crags-1';
-import { TREELINE, presence, regionsOf } from './regions.mjs?v=crags-1';
+import { CHUNK, GRID, hash, noise, smoothstep, cellWeights } from './world.mjs?v=plain-1';
+import { TREELINE, presence, regionsOf } from './regions.mjs?v=plain-1';
 import { gapTo } from './logs.mjs?v=crags-1';
 import { KIND, KINDS } from './undergrowth-models.mjs?v=crags-1';
 

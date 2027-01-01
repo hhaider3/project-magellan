@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createTransformation, poseRoadsterWing, thrusterNozzles } from './vehicle-model.mjs?v=light-1';
+import { createTransformation, poseRoadsterWing, thrusterNozzles } from './vehicle-model.mjs?v=plain-1';
 import { createThrusterPlumes } from './thrusters.mjs?v=roadster-1';
 import { createCycleTrail, TRAIL_LIFE } from './cycle-trail.mjs?v=realism-1';
 
@@ -15,33 +15,25 @@ const SPIN = .28, IDLE = 2.5; // rad/s of auto-turn, resuming this long after a 
 const RIDE = { travel: 6, speed: 30, rate: 2.5, fade: 3, pullBack: .35 }; // the bike's ride: m/s the ribbon slides back, the speed it's written at, how fast that comes on, how much faster it ages once off, and how far the camera backs off
 const RING = { roadster: '#ff3b2f', lightcycle: '#71e6ff' }; // the turntable's ring, where it isn't the studio's
 
-// Colours as written to the screen (the studio shaders aren't tone mapped),
-// for the usual dark green studio and for synthwave's: indigo, with a neon
-// grid on the floor.
-const STUDIO = {
-  plain: { horizon: [.165, .215, .2], top: [.055, .085, .078], pool: [.25, .3, .28], grid: [0, 0, 0], ring: '#e9c98a', sky: '#e4efed', ground: '#3b3a2e', rim: '#a8cad6' },
-  synthwave: { horizon: [.2, .05, .32], top: [.045, .012, .12], pool: [.16, .05, .28], grid: [1, .17, .84], ring: '#ff4fb8', sky: '#d2b8ff', ground: '#2a0d4a', rim: '#5ff0ff' },
-};
+// The dark green studio's colours, as written to the screen (its shaders
+// aren't tone mapped), and its lights'.
+const STUDIO = { horizon: [.165, .215, .2], top: [.055, .085, .078], pool: [.25, .3, .28], ring: '#e9c98a', sky: '#e4efed', ground: '#3b3a2e', rim: '#a8cad6' };
 const studio = {
   vertexShader: `varying vec3 vWorld; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
 };
-const look = { uHorizon: { value: new THREE.Vector3(...STUDIO.plain.horizon) }, uTop: { value: new THREE.Vector3(...STUDIO.plain.top) }, uPoolColor: { value: new THREE.Vector3(...STUDIO.plain.pool) }, uGrid: { value: new THREE.Vector3() } };
+const look = { uHorizon: { value: new THREE.Vector3(...STUDIO.horizon) }, uTop: { value: new THREE.Vector3(...STUDIO.top) }, uPoolColor: { value: new THREE.Vector3(...STUDIO.pool) } };
 const backdropMaterial = new THREE.ShaderMaterial({
   ...studio, side: THREE.BackSide, depthWrite: false, uniforms: look,
   fragmentShader: `uniform vec3 uHorizon, uTop; varying vec3 vWorld;
     void main(){ float up = normalize(vWorld).y;
       gl_FragColor = vec4(mix(uHorizon, uTop, smoothstep(0., .55, up)), 1.); }`,
 });
-// The floor fades from a lit pool under the car into the backdrop's horizon;
-// a grid of 1.5 m squares (black: none) glows on it near the car.
+// The floor fades from a lit pool under the car into the backdrop's horizon.
 const floorMaterial = new THREE.ShaderMaterial({
   ...studio, uniforms: { ...look, uPool: { value: 6 } },
-  fragmentShader: `uniform float uPool; uniform vec3 uHorizon, uPoolColor, uGrid; varying vec3 vWorld;
+  fragmentShader: `uniform float uPool; uniform vec3 uHorizon, uPoolColor; varying vec3 vWorld;
     void main(){ float d = length(vWorld.xz) / uPool;
-      vec3 c = mix(uPoolColor, uHorizon, smoothstep(.15, 1.6, d));
-      vec2 g = vWorld.xz / 1.5, w = fwidth(g), l = 1. - smoothstep(vec2(0.), w * 1.5, abs(fract(g - .5) - .5));
-      c = mix(c, uGrid, max(l.x, l.y) * (1. - smoothstep(.25, .8, max(w.x, w.y))) * (1. - smoothstep(.5, 2.2, d)) * .8 * step(.01, uGrid.r + uGrid.g + uGrid.b));
-      gl_FragColor = vec4(c, 1.); }`,
+      gl_FragColor = vec4(mix(uPoolColor, uHorizon, smoothstep(.15, 1.6, d)), 1.); }`,
 });
 
 // Soft dark patches where the bike's thin, round tyres meet the floor. The key
@@ -59,15 +51,14 @@ export function createShowroom() {
   const floor = new THREE.Mesh(new THREE.CircleGeometry(140, 64).rotateX(-Math.PI / 2), floorMaterial); floor.renderOrder = -1;
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(14, 48).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: .5 }));
   shadow.receiveShadow = true; shadow.position.y = .002;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1, 1.012, 128).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#e9c98a', transparent: true, opacity: .45, depthWrite: false }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1, 1.012, 128).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: STUDIO.ring, transparent: true, opacity: .45, depthWrite: false }));
   ring.position.y = .004;
   const key = new THREE.DirectionalLight('#fff0d2', 2.6); key.position.set(-6, 11, 7); key.castShadow = true;
   Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 40 });
   key.shadow.mapSize.setScalar(2048); key.shadow.bias = -.0002; key.shadow.normalBias = .02; key.shadow.radius = 4;
-  const rim = new THREE.DirectionalLight('#a8cad6', 1.3); rim.position.set(5, 4, -9);
-  const fill = new THREE.HemisphereLight('#e4efed', '#3b3a2e', 1.1);
+  const rim = new THREE.DirectionalLight(STUDIO.rim, 1.3); rim.position.set(5, 4, -9);
+  const fill = new THREE.HemisphereLight(STUDIO.sky, STUDIO.ground, 1.1);
   scene.add(backdrop, floor, shadow, ring, fill, key, rim);
-  let palette = STUDIO.plain;
   const turntable = new THREE.Group(); scene.add(turntable);
 
   const stands = new Map();
@@ -152,7 +143,7 @@ export function createShowroom() {
     if (stand) turntable.remove(stand.model, stand.ride?.trail.mesh);
     stand = stands.get(asset.kind); turntable.add(stand.model);
     if (stand.ride) turntable.add(stand.ride.trail.mesh);
-    ring.material.color.set(RING[asset.kind] ?? palette.ring);
+    ring.material.color.set(RING[asset.kind] ?? STUDIO.ring);
     arrive = 1;
     return stand;
   }
@@ -240,15 +231,8 @@ export function createShowroom() {
     camera.lookAt(target); camera.updateProjectionMatrix();
     draw(scene, camera);
   }
-  // Synthwave's studio in place of the usual one (on or off).
-  function setSynthwave(on) {
-    palette = on ? STUDIO.synthwave : STUDIO.plain;
-    look.uHorizon.value.set(...palette.horizon); look.uTop.value.set(...palette.top); look.uPoolColor.value.set(...palette.pool); look.uGrid.value.set(...palette.grid);
-    fill.color.set(palette.sky); fill.groundColor.set(palette.ground); rim.color.set(palette.rim);
-    ring.material.color.set(RING[stand?.kind] ?? palette.ring);
-  }
   return {
-    show, preview, render, setSynthwave,
+    show, preview, render,
     get kind() { return stand?.kind ?? null; },
     get previewing() { return stand?.preview ?? null; },
     get trail() { return stand?.ride?.trail ?? null; }, // what the tests look at

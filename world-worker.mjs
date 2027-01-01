@@ -1,15 +1,15 @@
-import { createWorld, CHUNK, GRID } from './world.mjs?v=crags-1';
-import { createTerrain, FAR_GRID, ULTRA_GRID } from './terrain.mjs?v=crags-1';
+import { createWorld, CHUNK, GRID } from './world.mjs?v=plain-1';
+import { createTerrain, FAR_GRID, ULTRA_GRID } from './terrain.mjs?v=plain-1';
 import { FAR_TYPES, farShape } from './prop-types.mjs?v=logs-1';
-import { buildGrass } from './grass-data.mjs?v=crags-1';
-import { buildUndergrowth } from './undergrowth-data.mjs?v=crags-1';
+import { buildGrass } from './grass-data.mjs?v=plain-1';
+import { buildUndergrowth } from './undergrowth-data.mjs?v=plain-1';
 import { buildWaterData, buildDistantWater, buildRiverWater } from './water-data.mjs?v=crags-1';
 import { buildSeabed } from './seabed-data.mjs?v=crags-1';
 import { buildBridges } from './bridge-data.mjs?v=classes-2';
-import { buildRoadside } from './roadside-data.mjs?v=crags-1';
+import { buildRoadside } from './roadside-data.mjs?v=plain-1';
 import { loadRoadsideModels } from './roadside-models.mjs?v=field-1';
 import { buildRocks, rockObstacles } from './arches.mjs?v=crags-1';
-import { FAR_SIZE, ULTRA_SIZE } from './streaming-layout.mjs?v=crags-1';
+import { FAR_SIZE, ULTRA_SIZE } from './streaming-layout.mjs?v=plain-1';
 let world, terrain;
 // The roadside's models (roadside-models.mjs), fetched lazily only by the
 // worker lane that builds near chunks (Worker 1 handles far/horizon/water and
@@ -23,7 +23,6 @@ self.onmessage = async ({ data: job }) => {
   try {
     const models = job.kind === 'near' ? await getRoadsideModels() : null;
     if (!world || world.seed !== job.seed) { world = createWorld(job.seed); terrain = createTerrain(world); }
-    world.setSynthwave(Boolean(job.synthwave)); // its palms and open lakes (world.mjs)
     const start = performance.now();
     if (job.kind === 'distant-water') {
       const water = buildDistantWater(world, terrain, job.x, job.z), { ranges, ...arrays } = water;
@@ -58,10 +57,10 @@ self.onmessage = async ({ data: job }) => {
       if (job.kind === 'near') result.rockObstacles = rockObstacles(rocks);
     }
     if (job.kind === 'near') {
-      if (!job.synthwave) result.grass = buildGrass(world, job.cx, job.cz, ground); // synthwave's grid lies bare
+      result.grass = buildGrass(world, job.cx, job.cz, ground);
       // (settle: how far each prop's ground moves as it turns into the far tier's.)
       result.props = world.props(job.cx, job.cz).map(p => ({ ...p, settle: terrain.coarseHeight(p.x, p.z) - world.surface(p.x, p.z) }));
-      if (!job.synthwave) result.undergrowth = buildUndergrowth(world, job.cx, job.cz, ground, result.props); // a forest's floor, or null
+      result.undergrowth = buildUndergrowth(world, job.cx, job.cz, ground, result.props); // a forest's floor, or null
       result.features = world.featuresNear(wx + CHUNK / 2, wz + CHUNK / 2, 100).filter(f => Math.floor(f.x / CHUNK) === job.cx && Math.floor(f.z / CHUNK) === job.cz);
       // Marker posts, guardrails, chevrons and signs (roadside-data.mjs).
       result.roadside = buildRoadside(world, terrain, job.cx, job.cz, models);

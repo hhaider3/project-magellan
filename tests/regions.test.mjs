@@ -115,10 +115,6 @@ test('a link finds a region by its id, its name or a word of it, and no word mea
   for (const region of REGIONS) for (const word of [region.id, region.name, region.id.toUpperCase(), ...region.also]) assert.equal(regionCalled(word), region, word);
   assert.equal(regionCalled('Frostlands').id, 'frost'); assert.equal(regionCalled('the-peaks').id, 'snow'); assert.equal(regionCalled('forest').id, 'woods');
   for (const word of ['', null, 'nowhere', 'the']) assert.equal(regionCalled(word), null);
-  // Snowy regions aren't in synthwave, whichever they are.
-  const world = createWorld(77), { x, z } = world.startIn(regionCalled('frost'));
-  world.setSynthwave(true);
-  for (const region of REGIONS.filter(({ slip }) => slip)) assert.equal(presence(world, region, x, z), 0);
 });
 
 test('every type of prop has its models, sizes and a stand-in the game can draw', () => {

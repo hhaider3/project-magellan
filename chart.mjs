@@ -1,7 +1,7 @@
 // The map you win by reaching lookout towers: which land is on it, its tiles
 // (drawn by map-worker.mjs), and how it is painted, for the minimap and the
 // big map (map-view.mjs) alike.
-import { CHART_RADIUS, MAP_STEP, MAP_TILE, tileAt, tilesRound } from './relief-map.mjs?v=crags-1';
+import { CHART_RADIUS, MAP_STEP, MAP_TILE, tileAt, tilesRound } from './relief-map.mjs?v=plain-1';
 
 const FADE = 140;          // m: how softly the map ends at its edge
 const MOST_TILES = 1200;   // about 25 lookouts' worth, 64 KB each
@@ -11,11 +11,11 @@ const SEARCHES = [900, 1800, 3000]; // m: lookouts to visit are looked for this 
 const STORE = 'endless-drive-map';
 
 // Each kind of road: how wide it really is (m), at least how wide it is drawn
-// (px), and its colour, by day and in synthwave.
+// (px), and its colour.
 const ROADS = {
-  dirt: { metres: 5, least: 1, colour: '#fbe39d', neon: '#a868e0' },
-  other: { metres: 7.5, least: 1.3, colour: '#484a54', neon: '#86ecff' },
-  highway: { metres: 14, least: 2.2, colour: '#17181d', neon: '#28e2ff' },
+  dirt: { metres: 5, least: 1, colour: '#fbe39d' },
+  other: { metres: 7.5, least: 1.3, colour: '#484a54' },
+  highway: { metres: 14, least: 2.2, colour: '#17181d' },
 };
 
 // A view is the point in its middle and its scale, in pixels a metre. North
@@ -25,7 +25,7 @@ export const down = (view, height, z) => height / 2 - (z - view.z) * view.scale;
 
 // roads: an array (it is gone through once for each kind). unit: canvas pixels
 // to a pixel of the page.
-export function strokeRoads(ctx, roads, view, { neon = false, unit = 1 } = {}) {
+export function strokeRoads(ctx, roads, view, { unit = 1 } = {}) {
   const { width, height } = ctx.canvas, halfX = width / 2 / view.scale + 20, halfZ = height / 2 / view.scale + 20;
   const every = Math.max(1, Math.round(2 * unit / (view.scale * 10))); // about a point every two pixels
   ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
@@ -38,7 +38,7 @@ export function strokeRoads(ctx, roads, view, { neon = false, unit = 1 } = {}) {
       for (let k = every; k < last; k += every) ctx.lineTo(across(view, width, points[k * 2]), down(view, height, points[k * 2 + 1]));
       ctx.lineTo(across(view, width, points[last * 2]), down(view, height, points[last * 2 + 1]));
     }
-    ctx.strokeStyle = neon ? look.neon : look.colour; ctx.lineWidth = Math.max(look.least * unit, look.metres * view.scale); ctx.stroke();
+    ctx.strokeStyle = look.colour; ctx.lineWidth = Math.max(look.least * unit, look.metres * view.scale); ctx.stroke();
   }
   ctx.restore();
 }
@@ -53,22 +53,22 @@ const SITES = {
   spire: { path: 'M0-8 4.5 5h-9z' },
 };
 for (const site of Object.values(SITES)) site.path = new Path2D(site.path);
-const siteColour = (site, visited, neon) => site.type === 'lookout' ? visited ? '#f5f1df' : neon ? '#ffe85a' : '#ffc94d'
-  : site.type === 'ramp' ? site.twist ? '#c69bf0' : '#ffb15e' : site.type === 'camp' ? '#d8e4ce' : neon ? '#ff7ad9' : '#f6cfa6';
-export function drawSite(ctx, site, x, y, size, { visited = false, neon = false } = {}) {
+const siteColour = (site, visited) => site.type === 'lookout' ? visited ? '#f5f1df' : '#ffc94d'
+  : site.type === 'ramp' ? site.twist ? '#c69bf0' : '#ffb15e' : site.type === 'camp' ? '#d8e4ce' : '#f6cfa6';
+export function drawSite(ctx, site, x, y, size, { visited = false } = {}) {
   const { path, lines } = SITES[site.type];
   ctx.save(); ctx.translate(x, y); ctx.scale(size, size); ctx.lineJoin = ctx.lineCap = 'round';
   if (site.type === 'ramp') ctx.rotate(-site.heading);
-  ctx.strokeStyle = neon ? '#140726' : '#1c2b25'; ctx.lineWidth = lines ? 4 : 2.6; ctx.stroke(path);
-  ctx.fillStyle = ctx.strokeStyle = siteColour(site, visited, neon); ctx.fill(path);
+  ctx.strokeStyle = '#1c2b25'; ctx.lineWidth = lines ? 4 : 2.6; ctx.stroke(path);
+  ctx.fillStyle = ctx.strokeStyle = siteColour(site, visited); ctx.fill(path);
   if (lines) { ctx.lineWidth = 1.4; ctx.stroke(path); }
   ctx.restore();
 }
 const CAR = new Path2D('M0-11 7 9 0 5-7 9z');
-export function drawCar(ctx, x, y, heading, size, neon = false) {
+export function drawCar(ctx, x, y, heading, size) {
   ctx.save(); ctx.translate(x, y); ctx.scale(size, size); ctx.rotate(-heading); ctx.lineJoin = 'round';
-  ctx.strokeStyle = neon ? '#140726' : '#1c2b25'; ctx.lineWidth = 3; ctx.stroke(CAR);
-  ctx.fillStyle = neon ? '#ffe85a' : '#fff6de'; ctx.fill(CAR); ctx.restore();
+  ctx.strokeStyle = '#1c2b25'; ctx.lineWidth = 3; ctx.stroke(CAR);
+  ctx.fillStyle = '#fff6de'; ctx.fill(CAR); ctx.restore();
 }
 
 // store: where the lookouts visited are kept (null: nowhere). changed: called
@@ -83,16 +83,13 @@ export function createChart({ store = null, changed = () => {} } = {}) {
     worker?.terminate(); worker = null; busy = 0; error = null;
     tiles.clear(); roads.clear(); queue.clear(); found = new Map(); searches = []; searchedAt = null; shown = null;
   }
-  // The world and mode the map is of. Another world starts an empty map (or
-  // the one you left it with); another mode only draws the same land afresh.
-  function use({ seed, synthwave, sixteen }) {
-    if (world && world.seed === seed && world.synthwave === synthwave && world.sixteen === sixteen) return;
-    forget();
-    if (world?.seed !== seed) {
-      lookouts = [];
-      try { const kept = JSON.parse(store?.getItem(STORE) || 'null'); if (kept?.seed === seed) lookouts = kept.lookouts.filter(({ id, x, z }) => typeof id === 'string' && Number.isFinite(x) && Number.isFinite(z)); } catch {}
-    }
-    world = { seed, synthwave, sixteen };
+  // The world the map is of. Another one starts an empty map (or the one you
+  // left it with).
+  function use({ seed }) {
+    if (world?.seed === seed) return;
+    forget(); lookouts = [];
+    try { const kept = JSON.parse(store?.getItem(STORE) || 'null'); if (kept?.seed === seed) lookouts = kept.lookouts.filter(({ id, x, z }) => typeof id === 'string' && Number.isFinite(x) && Number.isFinite(z)); } catch {}
+    world = { seed };
     changed();
   }
 
@@ -104,8 +101,7 @@ export function createChart({ store = null, changed = () => {} } = {}) {
       const d = Math.hypot((tile.tx + .5) * MAP_TILE - focus.x, (tile.tz + .5) * MAP_TILE - focus.z);
       if (d < nearest) { nearest = d; best = tile; }
     }
-    // (16-bit mode's map has a quarter of the pixels, in that machine's 32 shades.)
-    if (best) { queue.delete(best.key); best.sent = true; return { kind: 'tile', tx: best.tx, tz: best.tz, step: world.sixteen ? MAP_STEP * 2 : MAP_STEP, shades: world.sixteen ? 32 : 256 }; }
+    if (best) { queue.delete(best.key); best.sent = true; return { kind: 'tile', tx: best.tx, tz: best.tz }; }
     const radius = searches.shift();
     return radius ? { kind: 'lookouts', ...searchedAt, radius } : null;
   }
@@ -115,13 +111,13 @@ export function createChart({ store = null, changed = () => {} } = {}) {
       const job = nextJob();
       if (!job) return;
       if (!worker) {
-        const mine = worker = new Worker(new URL('./map-worker.mjs?v=crags-1', import.meta.url), { type: 'module' });
+        const mine = worker = new Worker(new URL('./map-worker.mjs?v=plain-1', import.meta.url), { type: 'module' });
         waiting.clear();
         worker.onmessage = ({ data }) => { if (worker === mine) received(data); };
         worker.onerror = event => { if (worker === mine) failed(event.message); };
       }
       if (job.kind === 'tile') waiting.add(`${job.tx},${job.tz}`);
-      busy++; worker.postMessage({ ...job, seed: world.seed, synthwave: world.synthwave });
+      busy++; worker.postMessage({ ...job, seed: world.seed });
     }
   }
   function failed(message) { error = message || 'the map worker stopped'; console.warn('The map could not be drawn:', error); changed(); }
@@ -187,11 +183,11 @@ export function createChart({ store = null, changed = () => {} } = {}) {
     if (!near.length) return false;
     for (const { canvas } of [layer, mask]) if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
     layer.globalCompositeOperation = 'source-over'; layer.clearRect(0, 0, width, height);
-    layer.imageSmoothingEnabled = !world.sixteen; layer.imageSmoothingQuality = 'medium';
+    layer.imageSmoothingEnabled = true; layer.imageSmoothingQuality = 'medium';
     let revealing = false;
     const now = performance.now(), seen = new Set();
     // (A tile's pixels are centred on the points they show: half a pixel over.)
-    const half = (world.sixteen ? MAP_STEP * 2 : MAP_STEP) / 2, left = tx => Math.round(across(view, width, (tx + 1) * MAP_TILE - half)), top = tz => Math.round(down(view, height, (tz + 1) * MAP_TILE - half));
+    const half = MAP_STEP / 2, left = tx => Math.round(across(view, width, (tx + 1) * MAP_TILE - half)), top = tz => Math.round(down(view, height, (tz + 1) * MAP_TILE - half));
     for (const lookout of near) for (const { tx, tz } of tilesRound(lookout, CHART_RADIUS)) {
       const key = `${tx},${tz}`;
       if (seen.has(key) || tx < shown.x0 || tx > shown.x1 + 1 || tz < shown.z0 - 1 || tz > shown.z1 + 1) continue;
@@ -204,7 +200,7 @@ export function createChart({ store = null, changed = () => {} } = {}) {
       const x = left(tx), y = top(tz); layer.drawImage(tile.image, x, y, left(tx - 1) - x, top(tz - 1) - y);
     }
     layer.globalAlpha = 1; work();
-    if (withRoads) strokeRoads(layer, [...roads.values()], view, { neon: world.synthwave, unit });
+    if (withRoads) strokeRoads(layer, [...roads.values()], view, { unit });
     mask.clearRect(0, 0, width, height);
     for (const { x, z } of near) {
       const cx = across(view, width, x), cy = down(view, height, z), r = CHART_RADIUS * view.scale, edge = mask.createRadialGradient(cx, cy, r - FADE * view.scale, cx, cy, r);
@@ -233,7 +229,7 @@ export function createChart({ store = null, changed = () => {} } = {}) {
     covers: (x, z) => depth(x, z) > 0,
     // Whether the map already has everything to show at a point, edge and all.
     shows: (x, z) => depth(x, z) > FADE && tiles.has(`${tileAt(x)},${tileAt(z)}`),
-    get visits() { return lookouts.length; }, get neon() { return Boolean(world?.synthwave); },
+    get visits() { return lookouts.length; },
     get drawing() { return queue.size + waiting.size; }, get searching() { return !searchedAt || searches.length > 0 || busy > waiting.size; }, get error() { return error; },
   };
 }

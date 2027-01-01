@@ -2,8 +2,8 @@
 // Drag to move it, scroll or pinch to zoom. Reaching a lookout, the view from
 // high above it turns into the map (rise.mjs): the dialog then lies clear over
 // the whole view, the map spreads out from its middle, and it settles into its frame.
-import { across, down, drawCar, drawSite } from './chart.mjs?v=crags-1';
-import { CHART_RADIUS } from './relief-map.mjs?v=crags-1';
+import { across, down, drawCar, drawSite } from './chart.mjs?v=plain-1';
+import { CHART_RADIUS } from './relief-map.mjs?v=plain-1';
 import { clamp } from './noise.mjs?v=crags-1';
 
 const CLOSEST = 1, FURTHEST = .035;  // page pixels a metre
@@ -21,9 +21,9 @@ export function createMapView({ chart, car, closed, hurry }) {
   function paint() {
     frame = 0;
     if (!dialog.open || !canvas.width) return;
-    const { width, height } = canvas, neon = chart.neon, at = { x: view.x, z: view.z, scale: view.scale * ratio };
+    const { width, height } = canvas, at = { x: view.x, z: view.z, scale: view.scale * ratio };
     if (spread !== null) { ctx.clearRect(0, 0, width, height); if (spread <= 0) return; }
-    ctx.fillStyle = neon ? '#150a28' : '#1d2f29'; ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#1d2f29'; ctx.fillRect(0, 0, width, height);
     const revealing = chart.paint(ctx, at, { withRoads: true, unit: ratio, reveal: true });
     // From far off only the lookouts and the great rocks are marked. Lookouts go on top.
     const close = view.scale > .09, size = ratio * clamp(.6 + view.scale * 1.6, .7, 1.15), towers = [];
@@ -31,14 +31,14 @@ export function createMapView({ chart, car, closed, hurry }) {
       const x = across(at, width, site.x), y = down(at, height, site.z);
       if (x < -20 || y < -20 || x > width + 20 || y > height + 20) continue;
       if (site.type === 'lookout') towers.push([site, x, y]);
-      else if (close) drawSite(ctx, site, x, y, size * .75, { neon });
+      else if (close) drawSite(ctx, site, x, y, size * .75);
     }
-    for (const [site, x, y] of towers) drawSite(ctx, site, x, y, size * 1.1, { neon, visited: chart.visited(site.id) });
+    for (const [site, x, y] of towers) drawSite(ctx, site, x, y, size * 1.1, { visited: chart.visited(site.id) });
     const { x, z, heading } = car();
-    drawCar(ctx, across(at, width, x), down(at, height, z), heading, ratio * 1.15, neon);
+    drawCar(ctx, across(at, width, x), down(at, height, z), heading, ratio * 1.15);
     if (spread !== null) {
       // Only what the map has reached stays, behind a thin bright front.
-      const r = spread * ratio, soft = Math.min(r, EDGE * ratio), front = ctx.createRadialGradient(width / 2, height / 2, r - soft, width / 2, height / 2, r), tint = neon ? '95,240,255' : '255,246,222';
+      const r = spread * ratio, soft = Math.min(r, EDGE * ratio), front = ctx.createRadialGradient(width / 2, height / 2, r - soft, width / 2, height / 2, r), tint = '255,246,222';
       front.addColorStop(0, `rgba(${tint},0)`); front.addColorStop(.8, `rgba(${tint},.5)`); front.addColorStop(1, `rgba(${tint},0)`);
       ctx.fillStyle = front; ctx.fillRect(0, 0, width, height);
       const kept = ctx.createRadialGradient(width / 2, height / 2, r - soft, width / 2, height / 2, r);
@@ -102,7 +102,7 @@ export function createMapView({ chart, car, closed, hurry }) {
   function drawKey() {
     for (const mark of dialog.querySelectorAll('canvas[data-site]')) {
       const c = mark.getContext('2d'), [type, state] = mark.dataset.site.split(':');
-      c.clearRect(0, 0, mark.width, mark.height); drawSite(c, { type, heading: 0, twist: state === 'twist' }, mark.width / 2, mark.height / 2 + 1, 1.8, { neon: chart.neon, visited: state === 'visited' });
+      c.clearRect(0, 0, mark.width, mark.height); drawSite(c, { type, heading: 0, twist: state === 'twist' }, mark.width / 2, mark.height / 2 + 1, 1.8, { visited: state === 'visited' });
     }
   }
   const pressed = new Set(); // keys pressed since the map opened: one still held from driving doesn't move it

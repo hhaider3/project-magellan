@@ -11,8 +11,8 @@
 // changing to a cheaper shape, ending) is done by the vertex shader before the
 // gathering leaves a plant out or swaps its shape.
 import * as THREE from 'three';
-import { CHUNK, smoothstep } from './world.mjs?v=crags-1';
-import { STRIDE, PATCHES, PATCH } from './undergrowth-data.mjs?v=crags-1';
+import { CHUNK, smoothstep } from './world.mjs?v=plain-1';
+import { STRIDE, PATCHES, PATCH } from './undergrowth-data.mjs?v=plain-1';
 import { KINDS, buildShape } from './undergrowth-models.mjs?v=crags-1';
 
 // How far the car goes before the plants are gathered again (m), and how far
@@ -163,7 +163,7 @@ export function createUndergrowth(center, quality = { density: 1, range: 90, fad
     return object;
   }
   // Each frame, for each chunk: that it is still there. (Each only once: frames
-  // may go by with nothing animated, as in the synthwave world.)
+  // may go by with nothing animated.)
   const here = new Map(); let last = [], asked = false;
   function update(object, cx, cz, x, z) {
     asked = true;

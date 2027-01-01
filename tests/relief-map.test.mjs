@@ -34,13 +34,6 @@ test('a tile has north at its top and west at its left, and water where the wate
   assert.ok(blue > 100); assert.equal(wrong, 0);
 });
 
-test('16-bit mode draws a quarter of the pixels, in 32 shades', () => {
-  const step = MAP_STEP * 2, tile = reliefTile(world, 0, 0, { step, shades: 32 }), shades = new Set();
-  assert.equal(tile.length, (MAP_TILE / step) ** 2 * 4);
-  for (let i = 0; i < tile.length; i += 4) for (let c = 0; c < 3; c++) shades.add(tile[i + c]);
-  assert.ok(shades.size <= 32, `${shades.size} shades`);
-});
-
 test('every kind of road is sent once, and landmarks belong to one tile each', () => {
   const sent = new Set(), roads = [], sites = [];
   for (const { tx, tz } of tilesRound({ x: -981.6, z: -161 }, CHART_RADIUS)) { roads.push(...tileRoads(world, tx, tz, sent)); sites.push(...tileSites(world, tx, tz)); }

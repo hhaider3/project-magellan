@@ -36,8 +36,6 @@ export const MODELS = [
   // The forests (scripts/build-rainforest.py, build-sequoia.py).
   ...fieldProps('nature', 'spruce-sitka fir-douglas cedar-red hemlock-western maple-bigleaf snag-mossy maple-vine hemlock-young log-nurse stump-mossy boulder-mossy fern-clump spruce-sitka-far fir-douglas-far cedar-red-far hemlock-western-far maple-bigleaf-far snag-mossy-far'),
   ...fieldProps('nature', 'sequoia-giant sequoia-ancient sequoia-young fir-white pine-sugar log-sequoia log-tunnel stump-sequoia bush-manzanita sequoia-giant-far sequoia-ancient-far sequoia-young-far fir-white-far pine-sugar-far log-sequoia-far log-tunnel-far'),
-  ...fieldProps('synthwave', 'palm-tall palm-leaning palm-young cactus-synth-saguaro cactus-synth-forked rock-synth-a rock-synth-b boulder-synth-a boulder-synth-b'),
-  ...fieldProps('distant-palms', 'palm-tall-far palm-leaning-far palm-young-far'),
   ...fieldProps('roadside', 'sign-stop sign-give-way chevron-left chevron-right junction-fingerpost marker-white marker-amber guardrail-8m'),
 ];
 export const EXTENSION = 'EXT_meshopt_compression';

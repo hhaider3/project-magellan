@@ -2,9 +2,8 @@
 // (world.mjs, flat ground, full throttle; tests/vehicle-specs.test.mjs checks
 // them); the ratings out of 10 compare the vehicles on those figures.
 export const VEHICLE_ORDER = ['atlas', 'roadster', 'lightcycle'];
-export const SYNTH_VEHICLE_ORDER = ['lightcycle', 'atlas', 'roadster']; // the bike comes first in its home mode
-export const vehicleOrder = synth => synth ? SYNTH_VEHICLE_ORDER : VEHICLE_ORDER;
-export const vehicleForTheme = (kind, synth) => vehicleOrder(synth).includes(kind) ? kind : vehicleOrder(synth)[0];
+// The vehicle asked for (a link, or the one last driven), or the first.
+export const vehicleOr = kind => VEHICLE_ORDER.includes(kind) ? kind : VEHICLE_ORDER[0];
 export const VEHICLE_SPECS = {
   lightcycle: {
     name: 'Light Cycle', model: 'Light Cycle + Grid Rider',

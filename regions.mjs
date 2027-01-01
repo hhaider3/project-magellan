@@ -111,8 +111,8 @@ const defaults = {
   startsBeyond: 0,
   // Tyres off the road sound as on sand above this much of it.
   sandy: null,
-  // How slippery its ground is, of packed snow's slip (snowy regions: synthwave
-  // leaves them out), and how much of it freezes lakes.
+  // How slippery its ground is, of packed snow's slip (snowy regions), and how
+  // much of it freezes lakes.
   slip: 0, freezes: null,
   // Its colour on the minimap: a hue, saturation and lift to blend in, or
   // paint(band) above `from` of it (null: meadow green).
@@ -251,7 +251,7 @@ const table = [
     // Pine woods come and go every few hundred metres (world.woodlandAt),
     // everywhere the regions above leave room, and each thing they change
     // changes at its own density.
-    id: 'woods', name: 'PINE COUNTRY', synthName: 'PALM COUNTRY', also: ['pines', 'forest', 'palms'], field: 'woodlandAt', named: .58,
+    id: 'woods', name: 'PINE COUNTRY', also: ['pines', 'forest'], field: 'woodlandAt', named: .58,
     share: (world, x, z) => smoothstep(.45, .65, world.woodlandAt(x, z)),
     ground: { style: 'tint', color: '#536e48', over: [.3, .8], by: .65, is: { grass: 1 } },
     grass: { over: [.55, .75] }, dirtRoads: .55,
@@ -277,7 +277,7 @@ export function defineRegions(entries) {
     seen.add(entry.id);
     if (!entry.name) wrong('needs a name');
     if (!entry.place && !entry.field && !entry.share) wrong('needs a place on the climate chart');
-    for (const key of Object.keys(entry)) if (!(key in defaults) && !['id', 'name', 'synthName', 'place', 'share', 'here', 'field'].includes(key)) wrong(`“${key}” isn’t something a region has`);
+    for (const key of Object.keys(entry)) if (!(key in defaults) && !['id', 'name', 'place', 'share', 'here', 'field'].includes(key)) wrong(`“${key}” isn’t something a region has`);
     const region = { ...defaults, ...entry, relief: { ...defaults.relief, ...entry.relief } };
     if (region.share !== null && !['rain', 'snow'].includes(region.weather.falls)) wrong(`${region.weather.falls} can’t fall`);
     if (region.weather.storm && !STORMS[region.weather.storm]) wrong(`there is no ${region.weather.storm}`);

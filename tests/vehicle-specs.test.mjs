@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createVehicle, stepVehicle, FIXED_DT } from '../world.mjs';
-import { VEHICLE_ORDER, SYNTH_VEHICLE_ORDER, VEHICLE_SPECS, PREVIEWS } from '../vehicle-specs.mjs';
+import { VEHICLE_ORDER, VEHICLE_SPECS, PREVIEWS } from '../vehicle-specs.mjs';
 import { MAX_AIRSPEED } from '../flight-motion.mjs';
 import { ROADSTER } from '../roadster-motion.mjs';
 import { CYCLE_LAUNCH_SPEED, CYCLE_AIRSPEED, CYCLE_BURNER_AIRSPEED } from '../cycle-flight.mjs';
@@ -26,7 +26,7 @@ function turnRate(kind, extra = {}) {
 const near = (actual, shown, tolerance, what) => assert.ok(Math.abs(actual - shown) <= tolerance, `${what}: simulated ${actual.toFixed(2)}, garage shows ${shown}`);
 
 test('the garage’s figures are the simulation’s', () => {
-  for (const kind of SYNTH_VEHICLE_ORDER) {
+  for (const kind of VEHICLE_ORDER) {
     const f = VEHICLE_SPECS[kind].figures, road = drive(kind, flat);
     near(road.top, f.topSpeed, 3, `${kind} top speed`);
     near(road.to100, f.accel100, .06, `${kind} 0–100 km/h`);
@@ -47,7 +47,7 @@ test('the garage’s figures are the simulation’s', () => {
 });
 
 test('every car has five ratings out of 10 and its previews among its features', () => {
-  for (const kind of SYNTH_VEHICLE_ORDER) {
+  for (const kind of VEHICLE_ORDER) {
     const spec = VEHICLE_SPECS[kind];
     assert.deepEqual(spec.ratings.map(r => r.key), ['speed', 'accel', 'road', 'offroad', 'steering']);
     for (const { score } of spec.ratings) assert.ok(Number.isInteger(score) && score >= 1 && score <= 10);

@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { GRID, smoothstep, clamp, cellWeights, splitsAlongAD } from './world.mjs?v=crags-1';
+import { GRID, smoothstep, clamp, cellWeights, splitsAlongAD } from './world.mjs?v=plain-1';
 // The far and horizon tiers' grids: fine enough that mountains and cliffs keep
 // their shape, and the way the light falls on them, as they come nearer (at
 // 24 m and 48 m whole crags and canyon walls moved by up to 30 m).
@@ -9,7 +9,7 @@ export const FAR_GRID = 8, ULTRA_GRID = 24;
 // land is steep or its cover changes (coversOf).
 const COVER_EVERY = { [FAR_GRID]: 3, [ULTRA_GRID]: 2 };
 import { lakeRadius, offshore } from './lakes.mjs?v=crags-1';
-import { SNOW_LINE, TREELINE, MAKEUP, presence, regionsOf } from './regions.mjs?v=crags-1';
+import { SNOW_LINE, TREELINE, MAKEUP, presence, regionsOf } from './regions.mjs?v=plain-1';
 import { noise } from './noise.mjs?v=crags-1';
 export function createTerrain(world) {
   const seed = world.seed;
@@ -193,8 +193,6 @@ export function createTerrain(world) {
   const emptyCovers = count => ({ color: new Float32Array(count * 3), made: new Float32Array(count * 4), beds: new Float32Array(count), crags: new Float32Array(count) });
   function coversOf({ x0, z0, n, step, heights }) {
     const side = n + 1, covers = emptyCovers(side * side), every = COVER_EVERY[step] ?? 1;
-    // (Synthwave's ground shader paints the land itself, game.mjs: it needs none.)
-    if (world.isSynthwave?.()) return covers;
     const work = (ix, iz) => cover(x0 + ix * step, z0 + iz * step, step, covers, iz * side + ix);
     for (let iz = 0; iz <= n; iz += every) for (let ix = 0; ix <= n; ix += every) work(ix, iz);
     if (every === 1) return covers;

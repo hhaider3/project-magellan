@@ -249,8 +249,8 @@ export function createMotionBlur(renderer) {
       uniforms.uPrevViewProj.value.copy(viewProj); moved = true;
     },
     // Give back the targets' memory (the full-size multisampled scene among
-    // them) while something else draws the frames (16-bit mode): they are
-    // made again at the next render.
+    // them) while nothing is drawn through them: they are made again at the
+    // next render.
     release() {
       for (const each of [target, motion, rows, tiles, neighbours]) each.setSize(1, 1);
       uniforms.uResolution.value.set(0, 0); moved = false;

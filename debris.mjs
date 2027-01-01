@@ -1,18 +1,11 @@
 import * as THREE from 'three';
-import { random, hash } from './world.mjs?v=crags-1';
+import { random, hash } from './world.mjs?v=plain-1';
 import { PROP_TYPES } from './prop-types.mjs?v=logs-1';
 
 // One draw call and a fixed particle pool, even when ploughing through a grove.
 export function createDebris(scene, capacity = 192) {
   const geometry = new THREE.IcosahedronGeometry(1, 0);
   const material = new THREE.MeshStandardMaterial({ roughness: .95 });
-  // Bright pieces glow (synthwave's neon); the everyday colours are all too
-  // dark to. Built with the rest at load, as the pool always has colours.
-  material.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      totalEmissiveRadiance += vColor.rgb * smoothstep(.3, .6, max(vColor.r, max(vColor.g, vColor.b))) * 1.6;`);
-  };
-  material.customProgramCacheKey = () => 'debris-glow-1';
   const mesh = new THREE.InstancedMesh(geometry, material, capacity);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false;
   // Give it instance colours from the start: adding them on the first burst
@@ -20,8 +13,7 @@ export function createDebris(scene, capacity = 192) {
   mesh.setColorAt(0, new THREE.Color('#ffffff'));
   mesh.count = 0; scene.add(mesh);
   const pieces = [], dummy = new THREE.Object3D(), color = new THREE.Color();
-  // synthwave: dark violet pieces, one in three neon pink or cyan.
-  function burst(prop, synthwave = false) {
+  function burst(prop) {
     const rng = random(hash(Math.round(prop.x), Math.round(prop.z), 701) * 4294967296);
     // (A tree breaks into its own sections, tree-breakage.mjs: these are the splinters and leaves around them.)
     const kind = PROP_TYPES[prop.type], { count, color, leaves, splinters: tree = false, tall = 1 } = kind.models[prop.variant]?.debris ?? kind.debris;
@@ -36,7 +28,7 @@ export function createDebris(scene, capacity = 192) {
         vx: prop.vx * (.12 + rng() * .15) + (rng() - .5) * 9, vy: 3 + rng() * 7, vz: prop.vz * (.12 + rng() * .15) + (rng() - .5) * 9,
         rx: rng() * 6, rz: rng() * 6, spin: (rng() - .5) * 12, age: 0, size,
         tall: tree && (!leafy || lying) ? 2.4 : tall,
-        color: synthwave ? i % 3 ? '#1c0d30' : i % 2 ? '#28e2ff' : '#ff2bd6' : leafy ? leaves : color });
+        color: leafy ? leaves : color });
     }
   }
   function update(dt, world) {

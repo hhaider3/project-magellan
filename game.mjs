@@ -1,30 +1,30 @@
 import { createCycleTrail, createWaterSpray } from './cycle-trail.mjs?v=realism-1';
 import { skimWorld, CYCLE_MAX_LEAN } from './cycle-motion.mjs?v=review-1';
-import { createTerrain } from './terrain.mjs?v=crags-1';
-import { createWater } from './water.mjs?v=crags-1';
+import { createTerrain } from './terrain.mjs?v=plain-1';
+import { createWater } from './water.mjs?v=plain-1';
 import { beachStart, offshore, reefStart } from './oceans.mjs?v=crags-1';
-import { BELOW_GLSL, CAUSTICS_GLSL, cameraHaze, cameraImmersion, createDepths, createDiveParticles, underwaterLight, waterBelow } from './underwater.mjs?v=crags-1';
-import { createReef } from './reef.mjs?v=crags-1';
-import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=crags-1';
-import { forgetReflections, loadVehicleModel, poseRoadsterWing, VEHICLE_NAMES } from './vehicle-model.mjs?v=light-1';
-import { createShowroom } from './garage.mjs?v=light-1';
-import { vehicleOrder, vehicleForTheme, VEHICLE_SPECS, PREVIEWS } from './vehicle-specs.mjs?v=dive-1';
+import { BELOW_GLSL, CAUSTICS_GLSL, cameraHaze, cameraImmersion, createDepths, createDiveParticles, underwaterLight, waterBelow } from './underwater.mjs?v=plain-1';
+import { createReef } from './reef.mjs?v=plain-1';
+import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=plain-1';
+import { forgetReflections, loadVehicleModel, poseRoadsterWing, VEHICLE_NAMES } from './vehicle-model.mjs?v=plain-1';
+import { createShowroom } from './garage.mjs?v=plain-1';
+import { VEHICLE_ORDER, vehicleOr, VEHICLE_SPECS, PREVIEWS } from './vehicle-specs.mjs?v=plain-1';
 import { createProfiler } from './profiling.mjs?v=timing-1';
-import { createDebris } from './debris.mjs?v=crags-1';
+import { createDebris } from './debris.mjs?v=plain-1';
 import { createDust } from './dust.mjs?v=review-1';
 import { createThrusterPlumes, createVapour } from './thrusters.mjs?v=roadster-1';
 import { ROADSTER, hoverWorld } from './roadster-motion.mjs?v=crags-1';
 import { createVehiclePresentation } from './vehicle-presentation.mjs?v=dive-1';
 import { followTarget, followValue } from './camera-motion.mjs?v=review-1';
-import { createTreeBreakage } from './tree-breakage.mjs?v=logs-1';
-import { loadNatureLibrary, palmMaterial } from './nature-models.mjs?v=crags-1';
-import { keepCoverage } from './sakura-model.mjs?v=crags-1';
+import { createTreeBreakage } from './tree-breakage.mjs?v=plain-1';
+import { loadNatureLibrary } from './nature-models.mjs?v=plain-1';
+import { keepCoverage } from './sakura-model.mjs?v=plain-1';
 import { createBreakAudio } from './break-audio.mjs?v=review-1';
 import { createVehicleAudio } from './vehicle-audio.mjs?v=dive-1';
-import { createMusic, volumeGain } from './music.mjs?v=review-1';
+import { createMusic, volumeGain } from './music.mjs?v=plain-1';
 import { installSunShadowFade, separateVehicleShadow } from './shadow-fade.mjs?v=headroom-1';
-import { createGrass } from './grass.mjs?v=crags-1';
-import { createUndergrowth } from './undergrowth.mjs?v=crags-1';
+import { createGrass } from './grass.mjs?v=plain-1';
+import { createUndergrowth } from './undergrowth.mjs?v=plain-1';
 import { createPerfMeter, createGpuTimer } from './perf-meter.mjs?v=forest-1';
 import { QUALITY_PRESETS, qualityLevels, presetLevel, autoStartLevel, createAutoQuality } from './quality.mjs?v=forest-1';
 import { controlAxis, steerAxis } from './controls.mjs?v=slider-1';
@@ -32,31 +32,29 @@ import { canDive, DIVE_MIN_DEPTH, toggleSubmarine } from './amphibious-motion.mj
 import { readTilt, tiltAxes } from './tilt.mjs?v=tilt-1';
 import { toggleFlight, flightAxes, TAKEOFF_SPEED, STALL_SPEED } from './flight-motion.mjs?v=crags-1';
 import { toggleCycleFlight, CYCLE_LAUNCH_SPEED, CYCLE_STALL_SPEED } from './cycle-flight.mjs?v=crags-1';
-import { createClouds } from './clouds.mjs?v=crags-1';
-import { weatherAt, regionWeights } from './weather.mjs?v=crags-1';
-import { createSky, installAerialHaze } from './sky.mjs?v=light-1';
+import { createClouds } from './clouds.mjs?v=plain-1';
+import { weatherAt, regionWeights } from './weather.mjs?v=plain-1';
+import { createSky, installAerialHaze } from './sky.mjs?v=plain-1';
 import { cloudAcross, cloudBefore, lightUnder } from './cloud-cover.mjs?v=light-1';
-import { SYNTHWAVE, GRID_CELL, GRID_LINE, SYNTH_GRID_GLSL, synthwaveLight } from './synthwave.mjs?v=synth-1';
 import { daylight, advanceClock, clockLabel, startHour } from './daylight.mjs?v=realism-1';
 import { createWeatherEffects, toneMappedHorizon } from './weather-effects.mjs?v=smooth-1';
 import { createLightning, createThunder } from './storm.mjs?v=review-1';
 import { createPetals, TREES as PETAL_TREES } from './petals.mjs?v=review-1';
 import * as THREE from 'three';
 import { PROP_TYPES, FAR_TYPES, FAR_SHAPES, SWAP_LOW, farShape, swapOf } from './prop-types.mjs?v=logs-1';
-import { CHUNK, GRID, ROAD_HALF, FIXED_DT, FEATURE_SPACING, featurePoint, clamp, mix, smoothstep, hash, createWorld, createVehicle, stepVehicle, recoverVehicle, groundAt, VARIANT, SAKURA_HEIGHT } from './world.mjs?v=crags-1';
-import { REGIONS, presence, regionHere, regionCalled, mapColour as regionMapColour } from './regions.mjs?v=crags-1';
+import { CHUNK, GRID, ROAD_HALF, FIXED_DT, FEATURE_SPACING, featurePoint, clamp, mix, smoothstep, hash, createWorld, createVehicle, stepVehicle, recoverVehicle, groundAt, VARIANT, SAKURA_HEIGHT } from './world.mjs?v=plain-1';
+import { REGIONS, presence, regionHere, regionCalled, mapColour as regionMapColour } from './regions.mjs?v=plain-1';
 import { ROAD_MAP } from './roads.mjs?v=crags-1';
 import { TOWERS } from './arches.mjs?v=crags-1';
 import { HOLLOW, TUNNEL } from './logs.mjs?v=crags-1';
-import { createRise, PACE_SECONDS, RISE_SECONDS } from './rise.mjs?v=crags-1';
-import { across, createChart, down, drawCar, drawSite, strokeRoads } from './chart.mjs?v=crags-1';
-import { createMapView } from './map-view.mjs?v=crags-1';
+import { createRise, PACE_SECONDS, RISE_SECONDS } from './rise.mjs?v=plain-1';
+import { across, createChart, down, drawCar, drawSite, strokeRoads } from './chart.mjs?v=plain-1';
+import { createMapView } from './map-view.mjs?v=plain-1';
 import { STRATA_GLSL, TEXELS, strataTexels } from './strata.mjs?v=crags-1';
 import { CRAG_TEXELS, CRAGS_GLSL, cragTexels } from './crags.mjs?v=rock-1';
 import { landMixes, landParts } from './land-parts.mjs?v=rock-1';
-import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=crags-1';
-import { createMotionBlur } from './motion-blur.mjs?v=blur-5';
-import { BAYER, createSixteenBit, pixelGrid } from './sixteen-bit.mjs?v=16bit-1';
+import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=plain-1';
+import { createMotionBlur } from './motion-blur.mjs?v=plain-1';
 
 const $ = id => document.getElementById(id);
 const coarse = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0;
@@ -72,19 +70,12 @@ if (coarse) document.body.classList.add('touch');
 const seedFromUrl = Number(new URLSearchParams(location.search).get('seed'));
 const freshSeed = () => crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000;
 let seed = Number.isSafeInteger(seedFromUrl) && seedFromUrl > 0 ? seedFromUrl % 2147483647 || 1 : freshSeed();
-// The modes (the menu's mode buttons): the everyday world, synthwave's neon
-// sunset, and the everyday world as a 16-bit console would run it. Synth remembers
-// its own vehicle; the other two share one.
-const THEMES = ['normal', 'synthwave', '16bit'];
+// The vehicle a link asks for, or the one you last drove.
 const vehicleParam = new URLSearchParams(location.search).get('vehicle');
-let startTheme = new URLSearchParams(location.search).get('theme'), savedVehicles = {};
-if (!testMode) try { savedVehicles = JSON.parse(localStorage.getItem('endless-drive-settings') || '{}') || {}; } catch {}
-startTheme ??= savedVehicles.theme;
-if (!THEMES.includes(startTheme)) startTheme = 'normal';
-const startSynth = startTheme === 'synthwave';
-let vehicleKind = vehicleForTheme(vehicleParam ?? (startSynth ? savedVehicles.synthVehicle : savedVehicles.vehicle), startSynth);
+let lastVehicle;
+if (!testMode) try { lastVehicle = JSON.parse(localStorage.getItem('endless-drive-settings') || '{}')?.vehicle; } catch {}
+let vehicleKind = vehicleOr(vehicleParam ?? lastVehicle);
 let world = createWorld(seed);
-world.setSynthwave(startSynth);
 let vehicle = createVehicle(world, 0, 0, world.startHeading, vehicleKind);
 if (['water', 'boat'].includes(new URLSearchParams(location.search).get('test'))) {
   const lake = world.starterLake, afloat = new URLSearchParams(location.search).get('test') === 'boat';
@@ -149,9 +140,8 @@ function startInRegion(word) {
   if (/^oceans?$/i.test(word)) { const at = beachStart(world, world.starterOcean); vehicle = createVehicle(world, at.x, at.z, at.heading, vehicleKind); return ''; }
   const region = regionCalled(word), worlds = seedFromUrl > 0 ? 1 : 4;
   if (!region) return `No region called “${word}” · try ${REGIONS.map(({ id }) => id).join(', ')}`;
-  if (startSynth && region.slip) return 'No snow in synth mode · starting in the usual place';
   for (let tried = 0; tried < worlds; tried++) {
-    if (tried) { seed = freshSeed(); world = createWorld(seed); world.setSynthwave(startSynth); }
+    if (tried) { seed = freshSeed(); world = createWorld(seed); }
     const at = world.startIn(region);
     if (at) { vehicle = createVehicle(world, at.x, at.z, at.heading, vehicleKind); return ''; }
   }
@@ -173,8 +163,7 @@ const input = {}, keyStates = new Set(), touchStates = new Map();
 // unless ?quality= is given, so slow software rendering never changes a level.
 const settings = { quality: 'auto', sensitivity: 1, autoLevel: null, musicVolume: 1, sfxVolume: 1 };
 if (!testMode) try { Object.assign(settings, JSON.parse(localStorage.getItem('endless-drive-settings') || '{}') || {}); } catch {}
-settings.vehicle = vehicleForTheme(startSynth ? settings.vehicle : vehicleKind, false);
-settings.synthVehicle = vehicleForTheme(startSynth ? vehicleKind : settings.synthVehicle, true);
+settings.vehicle = vehicleKind;
 const qualityParam = new URLSearchParams(location.search).get('quality');
 if (QUALITY_PRESETS.includes(qualityParam)) settings.quality = qualityParam;
 else if (testMode) settings.quality = coarse ? 'medium' : 'high';
@@ -267,40 +256,21 @@ scene.background = skyColor;
 // disappears into the sky instead of leaving a darker band on the skyline.
 const FOG_COLOR = new THREE.Color('#c8d1d3');
 scene.fog = new THREE.Fog(FOG_COLOR, 350, 1450);
-const CAMERA_FAR = 6400, SKY_RADIUS = 6000, STORM_CULL = 360, FAR_REACH = 1500; // m (the sky dome's radius is sky.mjs's; the far tier reaches 1.5 km at least)
+const CAMERA_FAR = 6400, SKY_RADIUS = 6000, STORM_CULL = 360; // m (the sky dome's radius is sky.mjs's)
 const camera = new THREE.PerspectiveCamera(57, innerWidth / innerHeight, .1, CAMERA_FAR);
 const motionBlur = createMotionBlur(renderer);
-// 16-bit mode (sixteen-bit.mjs): the drive as a 16-bit console would run it.
-// The canvas itself is about 224 rows of pixels (fitRenderer), and what such
-// a machine never drew is left out, whatever the Graphics setting: no
-// shadows, no grass, one water layer, the fewest rain and snow flakes, edges
-// unsmoothed, trees and rocks as their simple stand-ins from 60–75 m off
-// (swap, of the usual 260–340 m), and the land drawn only out to a fog a few
-// hundred metres off (further from the air). setTheme switches it.
-const sixteenBit = createSixteenBit(renderer);
-const SIXTEEN_BIT = { name: '16-bit', shadow: 0, farShadow: 0, grass: { density: 0, range: 36, fade: 16, blades: 'simple' }, floor: { density: 0, range: 40, fade: 18, simple: true }, swap: .22, swapFade: 24, fogNear: 140, fogFar: 380, fogNearAloft: 700, fogFarAloft: 1700 };
-let theme = 'normal', themeReady = false; // (ready: once everything applyQuality sets exists, at the end of this file)
-// The canvas: the window's size at the graphics level's share of the
-// screen's pixels, or 16-bit mode's few big ones (the last column and row may
-// reach a little past the window's edge, cut off there).
+// The canvas: the window's size, at the graphics level's share of the
+// screen's pixels.
 function fitRenderer() {
-  if (theme === '16bit') {
-    const grid = pixelGrid(Math.round(innerWidth * devicePixelRatio), Math.round(innerHeight * devicePixelRatio)), shown = grid.pixel / devicePixelRatio;
-    renderer.setPixelRatio(1); renderer.setSize(grid.columns, grid.rows, false);
-    Object.assign(renderer.domElement.style, { width: `${grid.columns * shown}px`, height: `${grid.rows * shown}px` });
-    camera.aspect = grid.columns / grid.rows;
-  } else {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, levels[qualityLevel].pixelRatio)); renderer.setSize(innerWidth, innerHeight);
-    camera.aspect = innerWidth / innerHeight;
-  }
-  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(devicePixelRatio, levels[qualityLevel].pixelRatio)); renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 }
 // The blur's target is drawn exactly as the screen is, except that three.js
 // hands over the fog and the clear (sky) colour in linear terms there: give
 // them their on-screen values in it too.
 for (const color of [scene.fog.color, skyColor]) {
   const getRGB = color.getRGB.bind(color);
-  color.getRGB = (target, colorSpace) => getRGB(target, motionBlur.drawing || sixteenBit.drawing ? THREE.SRGBColorSpace : colorSpace);
+  color.getRGB = (target, colorSpace) => getRGB(target, motionBlur.drawing ? THREE.SRGBColorSpace : colorSpace);
 }
 let drawStats = renderer.info.render; // the scene's draw calls and triangles this frame
 const hemisphere = new THREE.HemisphereLight('#b4cbe0', '#787257', 1.5);
@@ -417,7 +387,6 @@ const mist = { here: 0, target: 0 };
 const SAND_GRAIN = new THREE.Color('#b78c5c'), SNOW_DRIFT = new THREE.Color('#e6ecf0'), driftColor = new THREE.Color();
 const weather = { clouds: .38, clock: 0, check: 0, target: { kind: 'clear', strength: 0, region: 'meadow' }, rain: 0, snow: 0, sand: 0, blizzard: 0, haze: 0, across: 0, look: 0, shade: 0, grey: 0, sunlight: 1, gust: new THREE.Vector3(), lastCamera: new THREE.Vector3(), cameraVelocity: new THREE.Vector3() };
 const weatherColor = new THREE.Color(), skyTop = new THREE.Color(), overcast = { top: new THREE.Color(), bottom: new THREE.Color(), cloud: new THREE.Color() }, duststorm = { top: new THREE.Color(), bottom: new THREE.Color() };
-const CLEAR_LIGHT = { shade: 0, grey: 0 }; // (synthwave has no clouds)
 const around = new THREE.Color(), deepRoom = new THREE.Color(); // what the hull reflects, under water (render)
 const dayColor = new THREE.Color(), cloudTint = new THREE.Color(), surfaceLight = new THREE.Color(), skyPalette = { zenith: new THREE.Color(), horizon: new THREE.Color(), cloudLit: new THREE.Color(), cloudShade: new THREE.Color() };
 let dayLight = daylight(clock.hours);
@@ -426,51 +395,9 @@ let dayLight = daylight(clock.hours);
 // roads mirror when wet, and the car's headlights (xyz, on: w; and their
 // aim), which light up road paint and reflectors.
 const roadLook = { uWet: { value: 0 }, uSnowCover: { value: 0 }, uCalm: { value: 0 }, uSkyReflection: { value: new THREE.Color() }, uHeadlight: { value: new THREE.Vector4() }, uHeadlightDir: { value: new THREE.Vector3(0, 0, 1) } };
-// Synthwave (synthwave.mjs): an endless neon sunset in place of the day, the
-// weather and the land's own colours. The menu's Synth mode / Normal mode
-// button switches it (or ?theme=synthwave at load, once the garage exists,
-// below); setSynthwave switches it at any time.
-const synthwave = { on: false };
-const synthLook = { uSynth: { value: 0 }, ...Object.fromEntries(['floor', 'road', 'gridLow', 'gridHigh', 'roadEdge', 'roadCentre'].map(name => [`uSw_${name}`, { value: new THREE.Color(SYNTHWAVE[name]) }])) };
-const SYNTH_FOG = new THREE.Color(SYNTHWAVE.fog), SYNTH_WATER = [new THREE.Color(SYNTHWAVE.shallow), new THREE.Color(SYNTHWAVE.deep)];
 // The far bank as the water mirrors it: woods, desert sand or snow.
 const WATER_BANK = { woods: new THREE.Color('#34432c'), snow: new THREE.Color('#c3ccd2') }, waterBank = new THREE.Color();
 const ownBanks = REGIONS.filter(({ bank }) => bank).map(region => ({ region, color: new THREE.Color(region.bank) })), snowyRegions = REGIONS.filter(({ slip }) => slip);
-function setSynthwave(on) {
-  // Pines and palms are chosen as the land is built: switching once it has
-  // begun to be rebuilds it around the car.
-  const regrow = on !== synthwave.on && workers.length > 0;
-  synthwave.on = on; synthLook.uSynth.value = on ? 1 : 0; world.setSynthwave(on);
-  sky.setSynthwave(on); waterSystem.setColors(...(on ? SYNTH_WATER : []));
-  weather.check = 0;
-  // The menus follow (style.css).
-  document.body.classList.toggle('synthwave', on);
-  showroom.setSynthwave(on); syncTime();
-  // The cars' paint and glass reflect its sky in place of the studio room.
-  for (const loading of vehicleAssets.values()) loading.then(asset => asset.relight(on ? 'synthwave' : 'studio')).catch(() => {});
-  if (regrow) beginWorldLoad(running);
-}
-// The mode: synthwave's world or the everyday one, as it is or as a 16-bit
-// console would run it (its canvas and what it leaves out: applyQuality). The menus follow (style.css), and a phone's status bar with
-// them; the two mode buttons offer the other two modes.
-const THEME_OFFERS = {
-  normal: { label: 'Normal mode', aria: 'Play in normal mode', title: 'Back to the everyday world: day and night, weather, pines' },
-  synthwave: { label: 'Synth mode', aria: 'Play in synth mode', title: 'Drive through an endless neon sunset' },
-  '16bit': { label: '16-bit mode', aria: 'Play in 16-bit mode', title: 'The whole drive as a 16-bit console would draw it' },
-};
-function setTheme(next) {
-  theme = next;
-  setSynthwave(theme === 'synthwave');
-  document.body.classList.toggle('sixteen-bit', theme === '16bit');
-  document.querySelector('meta[name="theme-color"]').content = { normal: '#253d39', synthwave: '#14062a', '16bit': '#1b1b3a' }[theme];
-  THEMES.filter(other => other !== theme).forEach((other, i) => {
-    const button = document.querySelectorAll('.mode-switch')[i], offer = THEME_OFFERS[other];
-    button.dataset.theme = other; button.querySelector('span').textContent = offer.label;
-    button.setAttribute('aria-label', offer.aria); button.title = offer.title;
-  });
-  if (themeReady) { applyQuality(qualityLevel); syncChart(); }
-  motionBlur.reset();
-}
 const roadLinesGlsl = `
       // Markings: edge lines (around a junction's corners), the centre line
       // (dashed, or a solid double line on bends and crests, ending before
@@ -493,7 +420,7 @@ function updateWeather(dt, immersion) {
   const step = running ? dt : 0;
   weather.clock += step;
   if ((weather.check -= step) <= 0 || !started) {
-    weather.check = .5; weather.target = weatherAt(world, vehicle.x, vehicle.z, weather.clock, synthwave.on ? 'clear' : forcedWeather);
+    weather.check = .5; weather.target = weatherAt(world, vehicle.x, vehicle.z, weather.clock, forcedWeather);
     const storm = ['sandstorm', 'snowstorm'].includes(weather.target.kind) && weather.target.kind;
     if (storm && storm !== weather.storming && started && !forcedWeather) toast(`${storm === 'sandstorm' ? 'Sandstorm' : 'Snowstorm'} rolling in — visibility dropping`);
     weather.storming = storm;
@@ -529,13 +456,13 @@ function updateWeather(dt, immersion) {
   const sand = smoothstep(0, .5, weather.sand) * aloft, whiteout = smoothstep(0, .5, weather.blizzard) * aloft;
   const haze = weather.haze = Math.max(sand, whiteout), snowDrift = sand + whiteout > 0 ? whiteout / (sand + whiteout) : 0;
   clock.hours = advanceClock(clock.hours, step); clock.seconds += step;
-  const light = synthwave.on ? synthwaveLight(world.startHeading) : daylight(clock.hours), lift = light.lift ?? 1, dim = (.06 + .94 * light.day) / lift;
+  const light = daylight(clock.hours), lift = light.lift, dim = (.06 + .94 * light.day) / lift;
   // What the clouds drawn in the sky leave of the light (cloud-cover.mjs),
   // eased over a few seconds as they pass: shade is how far they take the
   // direct sun (or moon), grey how far the sky as a whole is an overcast.
   // Rain or snow brings both, but a dry sky can close over just as well.
-  if ((weather.look -= step) <= 0 || !started) { weather.look = .25; weather.across = synthwave.on ? 0 : cloudAcross(weather.clouds, cover, clock.seconds); }
-  const under = synthwave.on ? CLEAR_LIGHT : lightUnder(cloudBefore(light.keyDirection, weather.clouds, cover, clock.seconds), weather.across), passing = started ? 1 - Math.exp(-step / 2.5) : 1;
+  if ((weather.look -= step) <= 0 || !started) { weather.look = .25; weather.across = cloudAcross(weather.clouds, cover, clock.seconds); }
+  const under = lightUnder(cloudBefore(light.keyDirection, weather.clouds, cover, clock.seconds), weather.across), passing = started ? 1 - Math.exp(-step / 2.5) : 1;
   weather.shade += (under.shade - weather.shade) * passing; weather.grey += (under.grey - weather.grey) * passing;
   // (By night a dry one takes half as much: only a storm's night is near black.)
   const dry = 1 - .5 * light.night, shade = Math.max(cover, weather.shade * dry), grey = Math.max(cover, weather.grey * dry);
@@ -568,8 +495,6 @@ function updateWeather(dt, immersion) {
   sky.update(light, skyPalette, veiled, clock.seconds);
   renderer.toneMappingExposure = light.exposure;
   scene.fog.color.copy(toneMappedHorizon(skyColor, renderer.toneMappingExposure, weatherColor));
-  // The synthwave sky isn't tone mapped: the fog is its horizon pink as shown.
-  if (synthwave.on) scene.fog.color.copy(SYNTH_FOG);
   // The cloud banks take the sky clouds' lit colour (scaled so a clear day stays white).
   clouds.setShade(rain); clouds.setLight(dayColor.copy(skyPalette.cloudLit).multiplyScalar(1 / .91));
   // The key light (sun or moon) and the sky's fill.
@@ -596,7 +521,7 @@ function updateWeather(dt, immersion) {
   }
   mist.here += (mist.target - mist.here) * (!started ? 1 : 1 - Math.exp(-dt / 4));
   bounce.color.lerp(bounce.target, !started ? 1 : 1 - Math.exp(-dt / 1.5));
-  hemisphere.groundColor.setRGB(...light.hemiGround); if (!synthwave.on) hemisphere.groundColor.multiply(bounce.color);
+  hemisphere.groundColor.setRGB(...light.hemiGround).multiply(bounce.color);
   surfaceLight.setRGB(...light.surfaceLight).multiplyScalar((1 - .25 * grey) * (1 - .3 * haze));
   // And the land and the rain in it, from the whole sky at once.
   hemisphere.color.lerp(FLASH, flash); hemisphere.intensity += flash * 2.2; surfaceLight.lerp(FLASH, flash * .6);
@@ -607,7 +532,7 @@ function updateWeather(dt, immersion) {
   let snowyBank = roadLook.uSnowCover.value;
   for (const region of snowyRegions) snowyBank = Math.max(snowyBank, presence(world, region, camera.position.x, camera.position.z));
   waterBank.lerp(WATER_BANK.snow, snowyBank * .8);
-  waterSystem.setWeather(sky.uniforms, synthwave.on ? 0 : 1, waterBank, Math.min(1, rain * .8 + smoothstep(3, 14, Math.hypot(weather.gust.x, weather.gust.z))));
+  waterSystem.setWeather(sky.uniforms, waterBank, Math.min(1, rain * .8 + smoothstep(3, 14, Math.hypot(weather.gust.x, weather.gust.z))));
   weatherFx.setLight(surfaceLight); petals.setLight(surfaceLight); dust.setLight(surfaceLight); vapour.setLight(surfaceLight);
   dayLight = light;
   // Rain and snow drift with a little wind, relative to the moving camera.
@@ -620,11 +545,10 @@ function updateWeather(dt, immersion) {
   weather.gust.set(Math.sin(weather.clock * .13) * 1.5 + 1.2, 0, Math.cos(weather.clock * .09) * 1.2 + .6).multiplyScalar((1 + snow) * (1 + gale * (8 + 3 * Math.sin(weather.clock * .7) * Math.sin(weather.clock * .23))));
   // The plane flies in the same air: the wind the clouds drift on (never less
   // than the gale at the ground, capped at a strong one), rough in a storm.
-  // Synthwave's still sky has none.
   const blowing = Math.hypot(weather.gust.x, weather.gust.z), stormy = Math.max(rain, snow, weather.sand, weather.blizzard);
-  const flightWind = synthwave.on || !blowing ? 0 : Math.min(24, Math.max(blowing * 1.3, 5 + 9 * stormy)) / blowing;
+  const flightWind = !blowing ? 0 : Math.min(24, Math.max(blowing * 1.3, 5 + 9 * stormy)) / blowing;
   world.wind.x = weather.gust.x * flightWind; world.wind.z = weather.gust.z * flightWind;
-  world.wind.turbulence = synthwave.on ? 0 : Math.max(rain * .7, snow * .5, weather.sand, weather.blizzard);
+  world.wind.turbulence = Math.max(rain * .7, snow * .5, weather.sand, weather.blizzard);
   // The sandstorm's streaks and billows carry spindrift in a snowstorm.
   weatherFx.setSandColor(driftColor.copy(SAND_GRAIN).lerp(SNOW_DRIFT, snowDrift));
   const below = (rise ? 1 - rise.shot.clear : 1) * (1 - immersion);
@@ -650,36 +574,25 @@ const LOW_SWAP = .6, swapScaleUniform = { value: 1 }, streamUniforms = { uStream
 // itself: something solid stands there throughout, so nothing turns ghostly.
 // Each comes and goes sample by sample (multisample coverage), with a grain
 // finer than one sample's step so that it isn't seen to go in four steps.
-// 16-bit mode has one sample a pixel (uSwapDither): there each pixel, in the
-// fixed pattern its colours are dithered in, goes over from one to the other.
 const SWAP_FADE = 70;
-const swapFadeUniform = { value: SWAP_FADE }, swapDitherUniform = { value: 0 };
-Object.assign(streamUniforms, { uSwapFade: swapFadeUniform, uSwapDither: swapDitherUniform });
 // How far through its swap a prop is at distance d: 0 all stand-in, 1 all model.
-const SWAP_VERTEX = `uniform float uSwapScale, uSwapFade, uSwapDither;
-  float swapProgress(float at, float d) { return clamp((at * uSwapScale - d) / uSwapFade, 0.0, 1.0); }
-  float modelCover(float p) { return uSwapDither > .5 ? p : smoothstep(0.0, .5, p); }
-  float standinCover(float p) { return uSwapDither > .5 ? 1.0 - p : 1.0 - smoothstep(.5, 1.0, p); }
+const SWAP_VERTEX = `uniform float uSwapScale;
+  float swapProgress(float at, float d) { return clamp((at * uSwapScale - d) / ${SWAP_FADE.toFixed(1)}, 0.0, 1.0); }
+  float modelCover(float p) { return smoothstep(0.0, .5, p); }
+  float standinCover(float p) { return 1.0 - smoothstep(.5, 1.0, p); }
   // While both are drawn the model stands a little nearer, along the line of
   // sight (so it looks no different): it shows over its stand-in rather than
   // through it, and surfaces they share don't fight. (Never the stand-in
   // farther off, which would sink a ramp's deck into the ground under it.)
   vec4 beforeStandin(vec4 view, float metres, float p) {
-    float near = uSwapDither > .5 ? 0.0 : metres * smoothstep(0.0, .2, p) * (1.0 - smoothstep(.5, 1.0, p));
+    float near = metres * smoothstep(0.0, .2, p) * (1.0 - smoothstep(.5, 1.0, p));
     return vec4(view.xyz * (1.0 - near / max(length(view.xyz), 2.0 * metres)), 1.0);
   }
 `;
 // The alpha that covers this share of a pixel's samples (0: discard it).
-// other: the pixels a model at the opposite cover leaves, for its stand-in.
-const DISSOLVE_FRAGMENT = `uniform float uSwapDither;
-  const float swapBayer[16] = float[16](${BAYER.map(v => v.toFixed(1)).join(', ')});
-  float dissolve(float cover, bool other) {
+const DISSOLVE_FRAGMENT = `
+  float dissolve(float cover) {
     if (cover >= 1.0 || cover <= 0.0) return cover;
-    if (uSwapDither > .5) {
-      ivec2 at = ivec2(gl_FragCoord.xy) & 3;
-      float grain = (swapBayer[at.y * 4 + at.x] + .5) / 16.0;
-      return (other ? cover >= 1.0 - grain : cover > grain) ? 1.0 : 0.0;
-    }
     float grain = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))));
     return clamp(cover + (grain - .5) * .25, 0.0, 1.0);
   }
@@ -740,7 +653,7 @@ float ultraBlend(){return smoothstep(${ULTRA_BLEND_START.toFixed(1)},${ULTRA_BLE
 const GRAIN_GLSL = `float grain(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
   float smoothGrain(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(grain(i),grain(i+vec2(1,0)),f.x),mix(grain(i+vec2(0,1)),grain(i+vec2(1,1)),f.x),f.y);}`;
 function compileTerrain(shader) {
-  Object.assign(shader.uniforms, streamUniforms, waterSystem.causticUniforms, { uSunlit }, roadLook, synthLook, strataLook, cragLook);
+  Object.assign(shader.uniforms, streamUniforms, waterSystem.causticUniforms, { uSunlit }, roadLook, strataLook, cragLook);
   shader.vertexShader = lodDeclaration + 'varying vec2 vGroundXZ; varying vec3 vGroundWorld;\n' + shader.vertexShader;
   shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=mix(mix(objectNormal,coarseNormal,terrainBlend()),ultraNormal,ultraBlend());');
   shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvColor=mix(mix(vColor,coarseColor,terrainBlend()),ultraColor,ultraBlend());vMade=mix(mix(makeup,coarseMakeup,terrainBlend()),ultraMakeup,ultraBlend());vBeds=mix(mix(beds.x,beds.y,terrainBlend()),beds.z,ultraBlend());vCrags=beds.w;');
@@ -754,9 +667,7 @@ function compileTerrain(shader) {
   // much it is broken into crags (crags.mjs).
   shader.fragmentShader = `varying vec2 vGroundXZ; varying vec3 vGroundWorld; varying vec2 vRoadUV; varying vec4 vMade; varying float vBeds, vCrags;
     uniform float uTime, uSunlit; uniform vec4 uCausticLake; uniform vec2 uDive; uniform float uDapple; uniform sampler2D uRoadMap, uRoadInfo; uniform float uWet, uSnowCover, uCalm; uniform vec3 uSkyReflection;
-    uniform float uSynth; uniform vec3 uSw_floor, uSw_road, uSw_gridLow, uSw_gridHigh, uSw_roadEdge, uSw_roadCentre;
     ${headlightGlsl}
-    ${SYNTH_GRID_GLSL}
     float terrainRough=1.0, terrainMirror=0.0, terrainBump=0.0;
     vec3 terrainCrags=vec3(0.0);
     ${GRAIN_GLSL}
@@ -805,18 +716,6 @@ function compileTerrain(shader) {
     // ground crawls as you move. So each pattern fades to its average there.
     vec2 fp=fwidth(p);float foot=max(fp.x,fp.y), fine=1.0-smoothstep(.04,.12,foot); vec3 worldX=dFdx(vGroundWorld), worldY=dFdy(vGroundWorld); float bedSpan=abs(worldX.y)+abs(worldY.y);
     float shoulder=0.0;
-    // For synthwave: how much is road here, and its edge and centre lines.
-    float synthRoad=0.0, synthEdge=0.0, synthCentre=0.0;
-    if(uSynth>.5){
-      // Only the roads' shape and lines show under its glass.
-      #ifdef LAND_ROAD
-      if(rd<7.6+aa){
-        float asphalt=1.0-smoothstep(4.65-aa-dirt*.15,4.65+aa+dirt*.15,rd);
-        ${roadLinesGlsl}
-        synthRoad=asphalt; synthEdge=edge*asphalt; synthCentre=max(centre,stop)*asphalt*(1.0-dirt);
-      }
-      #endif
-    }else{
     // Rain darkens the ground a little and the roads more; wet asphalt and
     // puddles turn glossy and mirror the sky (terrainMirror, after lighting).
     terrainRough=1.0;
@@ -1022,16 +921,6 @@ function compileTerrain(shader) {
       if(fade>.0)diffuseColor.rgb*=1.0+causticLight(p+vGroundWorld.y*.35)*mix(.45,.72,uDive.y)*uSunlit*fade;
     }
     #endif
-    }
-    // Synthwave: dark glass ruled by a glowing grid, magenta on the low
-    // ground and cyan up the mountains; black, glossy roads with neon lines.
-    if(uSynth>.5){
-      vec2 grid=synthGrid(p/${GRID_CELL.toFixed(1)},${(GRID_LINE / GRID_CELL).toFixed(5)});
-      vec3 neon=mix(uSw_gridLow,uSw_gridHigh,smoothstep(80.0,240.0,vGroundWorld.y));
-      diffuseColor.rgb=mix(uSw_floor,uSw_road,synthRoad);
-      totalEmissiveRadiance=neon*(grid.x*2.4+grid.y*.15)*(1.0-.9*synthRoad)+uSw_roadEdge*synthEdge*1.1+uSw_roadCentre*synthCentre*1.1;
-      terrainRough=mix(1.0,.75,synthRoad); terrainMirror=.25*synthRoad;
-    }
   `).replace('#include <fog_fragment>', '#include <fog_fragment>\ngl_FragColor.rgb=seenBelow(gl_FragColor.rgb,vGroundWorld);');
 }
 let terrain = createTerrain(world);
@@ -1063,9 +952,9 @@ roadsideMaterial.userData.compile = shader => {
 // per far tile, painted alike from the same beds of rock as the cliffs, with
 // dark varnish down their faces and pale dust on their tops.
 const paintRock = shader => {
-  Object.assign(shader.uniforms, roadLook, synthLook, strataLook);
+  Object.assign(shader.uniforms, roadLook, strataLook);
   shader.vertexShader = 'attribute vec2 bed; varying vec2 vBed; varying vec3 vRockAt; varying float vRockUp;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBed=bed;vRockAt=(modelMatrix*vec4(transformed,1.0)).xyz;vRockUp=normal.y;');
-  shader.fragmentShader = `varying vec2 vBed; varying vec3 vRockAt; varying float vRockUp; uniform float uWet, uSynth; uniform vec3 uSw_floor, uSw_gridLow, uSw_gridHigh;
+  shader.fragmentShader = `varying vec2 vBed; varying vec3 vRockAt; varying float vRockUp; uniform float uWet;
     float rockBump=0.0;
     ${GRAIN_GLSL}
     ${STRATA_GLSL}
@@ -1075,10 +964,7 @@ const paintRock = shader => {
     vec3 rock=strata(vBed.y+(blotch-.5)*1.3)*(1.0-.4*varnish(vRockAt.xz,foot)*(1.0-smoothstep(.1,.55,abs(vRockUp))))*(.92+.16*blotch+.09*pits);
     rock=mix(rock,strataSoft(vBed.y)*1.12,.45*top);
     rockBump=dot(rock,vec3(.33))*.5*close+pits*.05;
-    diffuseColor.rgb=rock*vBed.x*(1.0-.18*uWet);
-    // Synthwave: dark glass, ruled by glowing contours.
-    if(uSynth>.5){float line=abs(fract(vBed.y/4.0)-.5)*4.0/max(.2,sqrt(max(0.0,1.0-vRockUp*vRockUp))), w=.09+fwidth(vBed.y);
-      diffuseColor.rgb=uSw_floor;totalEmissiveRadiance=mix(uSw_gridLow,uSw_gridHigh,step(62.0,vBed.y))*((1.0-smoothstep(w*.5,w,line))*min(1.0,.3/w)*1.5+.03);rockBump=0.0;}}
+    diffuseColor.rgb=rock*vBed.x*(1.0-.18*uWet);}
   `).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
     {vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1);det=abs(det)<1e-10?1e-10:det;
     // (Partly faceted, as broken stone is.)
@@ -1096,8 +982,8 @@ function rockGeometry(data) {
   return geometry;
 }
 let nature = null, natureError = null, standinsNeedBake = false;
-// A prop's model: synthwave grows palms in place of the pines (nature-models.mjs).
-const variantOf = p => nature.variantFor(p, synthwave.on);
+// Which of its type's models a prop has (nature-models.mjs).
+const variantOf = p => nature.variantFor(p);
 function bakeStandins(library) {
   if (contextLost) { standinsNeedBake = true; return; }
   standinsNeedBake = false;
@@ -1127,8 +1013,8 @@ function softenScenery(mat, mode = 'fade') {
   const swap = mode !== 'fade', landmark = mode === 'landmark';
   if (fadingMaterials.has(mat)) return;
   fadingMaterials.add(mat);
-  // Each prop its own shade (propTint), except the glowing synthwave ones.
-  const tint = mode === 'swap' && !mat.userData.glow;
+  // Each prop its own shade (propTint).
+  const tint = mode === 'swap';
   // Use stable multisample coverage instead of screen-space noise, which
   // sparkles during motion and on browsers with different pixel ratios.
   // With MSAA they're drawn with the opaque scenery (coverageOnly: no sorting,
@@ -1140,8 +1026,8 @@ function softenScenery(mat, mode = 'fade') {
   mat.depthWrite = multisampled;
   const own = mat.userData.compile; // a material's own additions (roadside reflectors)
   mat.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, streamUniforms, { uStandins: standinUniform }, tint ? { uSynth: synthLook.uSynth } : {});
-    shader.vertexShader = `attribute float groundDelta; ${swap ? `attribute float swapAt; uniform float uStandins; ${SWAP_VERTEX}` : ''} ${landmark ? 'attribute vec2 swapCenter;' : ''} ${tint ? 'uniform float uSynth; varying vec3 vSceneryTint;' : ''} uniform vec2 uStreamCenter; varying vec2 vSceneryXZ; varying float vSceneryCover;\n` + shader.vertexShader;
+    Object.assign(shader.uniforms, streamUniforms, { uStandins: standinUniform });
+    shader.vertexShader = `attribute float groundDelta; ${swap ? `attribute float swapAt; uniform float uStandins; ${SWAP_VERTEX}` : ''} ${landmark ? 'attribute vec2 swapCenter;' : ''} ${tint ? 'varying vec3 vSceneryTint;' : ''} uniform vec2 uStreamCenter; varying vec2 vSceneryXZ; varying float vSceneryCover;\n` + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `
       vec4 sceneryPosition=vec4(transformed,1.0);
       vec4 sceneryOrigin=vec4(0.0,0.0,0.0,1.0);
@@ -1164,13 +1050,13 @@ function softenScenery(mat, mode = 'fade') {
         gl_Position=progress>0.0?projectionMatrix*beforeStandin(mvPosition,${landmark ? '.3' : '.8'},progress):vec4(2.0,2.0,2.0,1.0);
       }
       else vSceneryCover=3.0-smoothstep(220.0,350.0,sceneryDistance);` : ''}
-      ${tint ? `vSceneryTint=swapAt>0.0?mix(${PROP_TINT_GLSL},vec3(1.0),uSynth):vec3(1.0);` : ''}`);
+      ${tint ? `vSceneryTint=swapAt>0.0?${PROP_TINT_GLSL}:vec3(1.0);` : ''}`);
     shader.fragmentShader = `uniform vec2 uStreamCenter; varying vec2 vSceneryXZ; varying float vSceneryCover; ${tint ? 'varying vec3 vSceneryTint;' : ''} ${DISSOLVE_FRAGMENT}` + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>', `
       #include <alphatest_fragment>
       // A per-prop cover arrives as 2 + cover; otherwise fade per pixel.
       float coverage=vSceneryCover>1.5?vSceneryCover-2.0:1.0-smoothstep(220.0,350.0,distance(vSceneryXZ,uStreamCenter));
-      coverage=dissolve(coverage<=.001?0.0:coverage>=.999?1.0:coverage,false);
+      coverage=dissolve(coverage<=.001?0.0:coverage>=.999?1.0:coverage);
       if(coverage<=0.0) discard;
       diffuseColor.a*=coverage;${tint ? ' diffuseColor.rgb*=vSceneryTint;' : ''}`);
     own?.(shader);
@@ -1322,7 +1208,7 @@ function processBreakage() {
     }
     const standin = farTiles.get(`${Math.floor(prop.x / FAR_SIZE)},${Math.floor(prop.z / FAR_SIZE)}`)?.userData.impostors?.ids.get(prop.id);
     if (standin) { standin.mesh.getMatrixAt(standin.index, matrix); matrix.scale(scaleVec.set(0, 0, 0)); standin.mesh.setMatrixAt(standin.index, matrix); standin.mesh.instanceMatrix.needsUpdate = true; }
-    debris.burst(prop, synthwave.on);
+    debris.burst(prop);
     if (prop.type === 'tree' || prop.type === 'log') treeBreakage.burst({ ...prop, variant: variantOf(prop), tint: propTint(Math.fround(swapDistance(prop)), new THREE.Color(1, 1, 1)) });
     if (prop.type === 'tree' && prop.variant === VARIANT.tree.sakura) {
       petals.setTrees(blossomNearby()); petalCheck = .5;
@@ -1360,10 +1246,9 @@ const swapDistance = p => { const [from, spread] = swapOf(p.type, p.variant); re
 // prop since it comes from its swap distance (a seeded hash of its place),
 // which its model's shader (softenScenery), its far stand-in and its broken
 // pieces all have. Smooth in that value, so the shader's 32-bit copy of it
-// and the stand-in's agree. Not in synthwave.
+// and the stand-in's agree.
 const PROP_TINT_GLSL = '(1.0+.09*sin((swapAt-260.0)/80.0*61.0+1.3))*vec3(1.0+.05*sin((swapAt-260.0)/80.0*37.0+4.1),1.0,1.0-.05*sin((swapAt-260.0)/80.0*37.0+4.1))';
 function propTint(swap, color) {
-  if (synthwave.on) return color;
   const h = (swap - 260) / 80, bright = 1 + .09 * Math.sin(h * 61 + 1.3), warm = .05 * Math.sin(h * 37 + 4.1);
   return color.setRGB(color.r * bright * (1 + warm), color.g * bright, color.b * bright * (1 - warm));
 }
@@ -1427,19 +1312,12 @@ const standinShapes = (() => {
     bush: (() => { const g = bushGeo.clone(); g.computeBoundingBox(); const b = g.boundingBox, size = b.getSize(new THREE.Vector3()); return merge([g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2).scale(1 / size.x, 1 / size.y, 1 / size.z)]); })(),
   };
 })();
-// A synthwave stand-in fills its model's whole bounding box, which the model
-// itself (a stone with a smaller one beside it, a cactus and its arms) fills
-// far less of, and seen from afar its thin neon lines light fewer pixels than
-// their share of its surface. So its average colour and glow (glowLook) are
-// scaled to give off the light the real model does from 150 to 340 m, its
-// swapping distance, as measured with the game's renderer settings.
-const FAR_LIGHT = { rock: .46, boulder: .34, cactus: .31 };
 // From the real models once loaded: each variant's bounds and colour (trees:
 // the foliage's), so a stand-in matches the model it replaces.
 function natureLooks(library) {
   const looks = {};
-  for (const type of FAR_TYPES) looks[type] = (library.variants[type] ?? []).map(({ geometry, bounds, standinColor, standinGlow, farColor }) => {
-    if (bounds) return { min: bounds.min.clone(), size: bounds.getSize(new THREE.Vector3()), color: standinColor.clone().multiplyScalar(FAR_LIGHT[type] ?? 1), glow: standinGlow?.clone().multiplyScalar(FAR_LIGHT[type] ?? 1) };
+  for (const type of FAR_TYPES) looks[type] = (library.variants[type] ?? []).map(({ geometry, bounds, standinColor, farColor }) => {
+    if (bounds) return { min: bounds.min.clone(), size: bounds.getSize(new THREE.Vector3()), color: standinColor.clone() }; // (the cherry says its own)
     geometry.computeBoundingBox();
     const box = geometry.boundingBox, colors = geometry.getAttribute('color'), positions = geometry.getAttribute('position'), sum = [0, 0, 0];
     const floor = PROP_TYPES[type].tall ? box.min.y + (box.max.y - box.min.y) * .3 : -Infinity;
@@ -1456,7 +1334,7 @@ const standinMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', rough
 const dissolveStandin = shader => {
   shader.fragmentShader = `varying float vStandinCover; ${DISSOLVE_FRAGMENT}` + shader.fragmentShader.replace('#include <alphatest_fragment>', `
     #include <alphatest_fragment>
-    diffuseColor.a = dissolve(vStandinCover, true);
+    diffuseColor.a = dissolve(vStandinCover);
     if (diffuseColor.a <= 0.0) discard;`);
 };
 const standinShader = shader => {
@@ -1484,29 +1362,11 @@ standinMaterial.onBeforeCompile = shader => {
   shader.vertexShader = 'attribute vec3 standinDark;\n' + shader.vertexShader.replace('#include <color_vertex>', 'vColor = mix(standinDark, instanceColor, color.r);');
 };
 standinMaterial.customProgramCacheKey = () => 'standin-v4';
-// Synthwave's far cacti, rocks and boulders glow as their real models do on
-// average (glowLook, nature-models.mjs), each by its own amount, so their
-// neon doesn't switch on as they come within swapping distance.
-const glowStandinMaterial = coverageOnly(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .94 }));
-glowStandinMaterial.onBeforeCompile = shader => {
-  standinShader(shader);
-  shader.vertexShader = 'attribute vec3 standinGlow; varying vec3 vStandinGlow;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvStandinGlow = standinGlow;');
-  shader.fragmentShader = 'varying vec3 vStandinGlow;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vStandinGlow;');
-};
-glowStandinMaterial.customProgramCacheKey = () => 'standin-glow-v2';
-// Far palms are their own low models (scripts/build-palm.py, about 60
-// triangles), vertex-coloured and glowing as the real ones are, and drawn
-// from both sides (each frond is one blade).
-const palmStandinMaterial = palmMaterial(), palmGlow = palmStandinMaterial.onBeforeCompile;
-palmStandinMaterial.side = THREE.DoubleSide; coverageOnly(palmStandinMaterial);
-palmStandinMaterial.onBeforeCompile = shader => { standinShader(shader); palmGlow(shader); };
-palmStandinMaterial.customProgramCacheKey = () => 'standin-palm-v2';
-// The forests' great trees have low models of their own too (scripts/
+// The forests' great trees have low models of their own (scripts/
 // build-rainforest.py, build-sequoia.py), shaded as the real ones are.
 const ownStandinMaterial = coverageOnly(new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: .94 }));
 ownStandinMaterial.onBeforeCompile = standinShader;
 ownStandinMaterial.customProgramCacheKey = () => 'standin-own-v1';
-const palmLook = { min: new THREE.Vector3(), size: new THREE.Vector3(1, 1, 1), color: new THREE.Color(1, 1, 1) };
 // Far cherries show the real tree: a picture of it, drawn once at load, on
 // crossed cards. (A round stand-in read as a pink bubble.) The picture keeps
 // the crown's own light and shade: drawn side on under midday light, then
@@ -1574,14 +1434,13 @@ function bakeBlossomStandin({ parts, bounds }) {
 // model does (a bush's few leaves fill far less of its bounds than a solid
 // shape). Where a look can't be measured, it keeps the one worked out from
 // the model's vertices.
-// (Synthwave's glowing stand-ins keep theirs: FAR_LIGHT.)
 function fitStandins(library, looks) {
   const CELL = 48, VIEWS = 3, entries = [];
   const plain = side => new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: .94, side });
   const sides = new Map([THREE.FrontSide, THREE.DoubleSide].map(side => [side, plain(side)])), white = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .94, side: THREE.DoubleSide });
   for (const type of FAR_TYPES) (library.variants[type] ?? []).forEach((model, variant) => {
-    // (Not the cherry, which is textured and has its own, below; nor synthwave's, with bounds or a far model of their own.)
-    if (!model.geometry || model.bounds || model.glow) return;
+    // (Not the cherry, which is textured and has its own, below.)
+    if (!model.geometry) return;
     // (One with a far model of its own is only matched in colour.)
     if (model.standin) {
       model.look = { min: new THREE.Vector3(), size: new THREE.Vector3(1, 1, 1), color: new THREE.Color(1, 1, 1) };
@@ -1677,7 +1536,7 @@ function buildImpostors(tile, props) {
   if (!standinLooks) { tile.userData.pendingStandins = props; return; } // built once the models load
   // One mesh for each type and shape (FAR_SHAPES: cherries have their own
   // crown shape, and dead snags theirs, in the trees' looks), and one for each
-  // model with a far one of its own (synthwave's palms, the great trees).
+  // model with a far one of its own (the great trees).
   const groups = new Map(FAR_SHAPES.map(([type, shape]) => [`${type} ${shape}`, { type, shape, list: [] }]));
   props.id.forEach((id, i) => {
     if (world.brokenProps.has(id)) return;
@@ -1689,18 +1548,17 @@ function buildImpostors(tile, props) {
   for (const { type, shape, own, list } of groups.values()) {
     if (!list.length || !standinLooks[type]?.length) continue;
     const geometry = (own ? own.standin : standinShapes[shape]).clone(), groundY = new Float32Array(list.length * 3), swap = new Float32Array(list.length);
-    const looks = list.map(i => own ? own.look ?? palmLook : shape === 'blossom' ? standinLooks.blossom : standinLooks[type][variantOf({ type, x: props.x[i], z: props.z[i], variant: props.variant?.[i] })]);
-    const glow = looks.some(look => look.glow) ? new Float32Array(list.length * 3) : null, dark = new Float32Array(list.length * 3);
-    const mesh = new THREE.InstancedMesh(geometry, own ? own.glow ? palmStandinMaterial : ownStandinMaterial : shape === 'blossom' ? blossomStandinMaterial : glow ? glowStandinMaterial : standinMaterial, list.length);
+    const looks = list.map(i => own ? own.look : shape === 'blossom' ? standinLooks.blossom : standinLooks[type][variantOf({ type, x: props.x[i], z: props.z[i], variant: props.variant?.[i] })]);
+    const dark = new Float32Array(list.length * 3);
+    const mesh = new THREE.InstancedMesh(geometry, own ? ownStandinMaterial : shape === 'blossom' ? blossomStandinMaterial : standinMaterial, list.length);
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, minY = Infinity, maxY = -Infinity;
     list.forEach((i, k) => {
       const p = { type, x: props.x[i], z: props.z[i], variant: props.variant?.[i] }, look = looks[k], size = props.size[i];
-      if (glow && look.glow) glow.set([look.glow.r, look.glow.g, look.glow.b], k * 3);
       pointVec.set(props.x[i] - tile.position.x, look.min.y * size, props.z[i] - tile.position.z); quaternion.setFromAxisAngle(upAxis, props.turn[i]);
       scaleVec.copy(look.size).multiplyScalar(size); matrix.compose(pointVec, quaternion, scaleVec); mesh.setMatrixAt(k, matrix);
       swap[k] = swapDistance(p);
-      mesh.setColorAt(k, own?.glow || look.glow ? look.color : propTint(swap[k], tintColor.copy(look.color)));
-      (own?.glow || look.glow ? tintColor.copy(look.color) : propTint(swap[k], tintColor.copy(look.dark ?? look.color))).toArray(dark, k * 3);
+      mesh.setColorAt(k, propTint(swap[k], tintColor.copy(look.color)));
+      propTint(swap[k], tintColor.copy(look.dark ?? look.color)).toArray(dark, k * 3);
       groundY.set([props.fineY[i] - .08, props.coarseY[i] - .08, props.ultraY[i] - .08], k * 3);
       ids.set(props.id[i], { mesh, index: k });
       minX = Math.min(minX, pointVec.x); maxX = Math.max(maxX, pointVec.x); minZ = Math.min(minZ, pointVec.z); maxZ = Math.max(maxZ, pointVec.z);
@@ -1709,7 +1567,6 @@ function buildImpostors(tile, props) {
     geometry.setAttribute('groundY', new THREE.InstancedBufferAttribute(groundY, 3));
     geometry.setAttribute('swapAt', new THREE.InstancedBufferAttribute(swap, 1));
     geometry.setAttribute('standinDark', new THREE.InstancedBufferAttribute(dark, 3)); // (the plain stand-ins' second tone)
-    if (glow) geometry.setAttribute('standinGlow', new THREE.InstancedBufferAttribute(glow, 3));
     // Bounds include the terrain heights the shader adds, so off-screen tiles are culled.
     const box = new THREE.Box3(new THREE.Vector3(minX - 30, minY - 5, minZ - 30), new THREE.Vector3(maxX + 30, maxY + 40, maxZ + 30));
     mesh.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); mesh.boundingBox = box;
@@ -1847,7 +1704,7 @@ function findWater() {
 // the water builds them with all the others, while it loads.)
 function createUnderwater() {
   reef = createReef(scene, waterSystem.causticUniforms); depths = createDepths(scene); lamps.add(depths.beam); diveParticles = createDiveParticles(scene);
-  reef.setQuality(theme === '16bit' ? 0 : qualityLevel);
+  reef.setQuality(qualityLevel);
 }
 function tendReef() {
   if (reef || !nearWater) return;
@@ -1885,7 +1742,7 @@ function streamWorld(force = false) {
   jobs = queuedDistant ? [queuedDistant] : [];
   function enqueue(kind, x, z, priority) {
     if ({ near: chunks, far: farTiles, ultra: ultraTiles }[kind].has(`${x},${z}`) || existing.has(`${kind}:${x},${z}`)) return;
-    jobs.push({ kind, cx: x, cz: z, seed, synthwave: synthwave.on, generation, id: ++jobId, priority });
+    jobs.push({ kind, cx: x, cz: z, seed, generation, id: ++jobId, priority });
   }
   // Tiles ahead of a fast car or plane load first, in every tier.
   const speed = Math.hypot(vehicle.vx, vehicle.vz), ahead = (dx, dz) => speed > 1 && (dx || dz) ? (dx * vehicle.vx + dz * vehicle.vz) / (Math.hypot(dx, dz) * speed) * Math.min(speed / 40, 1) : 0;
@@ -1898,18 +1755,18 @@ function streamWorld(force = false) {
   for (let dx = -FAR_VIEW; dx <= FAR_VIEW; dx++) for (let dz = -FAR_VIEW; dz <= FAR_VIEW; dz++) enqueue('far', fx + dx, fz + dz, 1 + Math.hypot(dx, dz) * 1.5 - ahead(dx, dz) * 1.5);
   for (let dx = -ULTRA_VIEW; dx <= ULTRA_VIEW; dx++) for (let dz = -ULTRA_VIEW; dz <= ULTRA_VIEW; dz++) enqueue('ultra', ux + dx, uz + dz, .5 + Math.hypot(dx, dz) - ahead(dx, dz));
   for (const lake of waterJobs) if (!existing.has(`water:${lake.id}`)) {
-    jobs.push({ kind: 'water', lake, seed, synthwave: synthwave.on, generation, id: ++jobId,
+    jobs.push({ kind: 'water', lake, seed, generation, id: ++jobId,
       priority: (lake.tile ? .7 : 2) + Math.max(0, Math.hypot(lake.x - vehicle.x, lake.z - vehicle.z) - Math.max(lake.rx, lake.rz)) / CHUNK });
   }
   // The seabed's life, only by the water (and none of it for dry land).
   nearWater = findWater();
   if (!nearWater) reef?.clear();
   else if (reef) for (const { cx, cz, away } of reef.wanted(vehicle.x, vehicle.z)) {
-    if (offshore(nearWater, (cx + .5) * CHUNK, (cz + .5) * CHUNK) < CHUNK && !existing.has(`seabed:${cx},${cz}`)) jobs.push({ kind: 'seabed', cx, cz, seed, synthwave: synthwave.on, generation, id: ++jobId, priority: .3 + away * 1.6 });
+    if (offshore(nearWater, (cx + .5) * CHUNK, (cz + .5) * CHUNK) < CHUNK && !existing.has(`seabed:${cx},${cz}`)) jobs.push({ kind: 'seabed', cx, cz, seed, generation, id: ++jobId, priority: .3 + away * 1.6 });
   }
   if (!queuedDistant && Math.hypot(vehicle.x - distantAt.x, vehicle.z - distantAt.z) > 500 && ![...pending.values()].some(job => job.kind === 'distant-water')) {
     distantAt = { x: vehicle.x, z: vehicle.z };
-    jobs.push({ kind: 'distant-water', x: vehicle.x, z: vehicle.z, seed, synthwave: synthwave.on, generation, id: ++jobId, priority: 3 });
+    jobs.push({ kind: 'distant-water', x: vehicle.x, z: vehicle.z, seed, generation, id: ++jobId, priority: 3 });
   }
   jobs.sort((a, b) => a.priority - b.priority);
   profiler.record('streamSync', performance.now() - syncStarted);
@@ -1986,8 +1843,7 @@ function processStreaming() {
   if (loading) {
     const total = (view * 2 + 1) ** 2 + (FAR_VIEW * 2 + 1) ** 2 + (ULTRA_VIEW * 2 + 1) ** 2;
     const count = [...chunks.values()].filter(chunk => chunk.group.visible).length + farTiles.size + ultraTiles.size;
-    // (The narrowest phones show "Preparing · 74%", beside the mode button.)
-    $('startBtn').firstElementChild.innerHTML = carError ? 'Unable to load the car' : !nature ? 'Preparing scenery' : worldReady() && !carReady ? 'Preparing your car' : `<span>Preparing<span class="long"> the world</span> · ${Math.min(99, Math.floor(count / total * 100))}%</span>`;
+    $('startBtn').firstElementChild.textContent = carError ? 'Unable to load the car' : !nature ? 'Preparing scenery' : worldReady() && !carReady ? 'Preparing your car' : `Preparing the world · ${Math.min(99, Math.floor(count / total * 100))}%`;
     // (and the roads around the start are worked out, so none is built mid-drive)
     if (worldReady() && carReady && roadsReady) {
       loading = false; $('startBtn').disabled = false; $('startBtn').firstElementChild.textContent = started ? 'Keep exploring' : 'Start exploring';
@@ -2018,7 +1874,7 @@ rockWarmup.castShadow = rockWarmup.receiveShadow = true;
 // for may have changed, and never thrown away: a mix met again is never built anew.
 const groundWarmup = new THREE.Group(); groundWarmup.visible = false; scene.add(groundWarmup);
 for (const parts of landMixes) { const mesh = new THREE.Mesh(emptyTriangle, terrainSurface(parts, CHUNK)); mesh.frustumCulled = false; mesh.receiveShadow = true; groundWarmup.add(mesh); }
-// Every scenery model's material (and the far cherry's and palm's), as one zero-size instance each: a world
+// Every scenery model's material (and the far cherry's), as one zero-size instance each: a world
 // with no cherry grove near the start would otherwise set up the textured
 // cherry's shaders in the frame the first grove streams in (about 300 ms).
 function natureWarmup() {
@@ -2042,11 +1898,9 @@ function natureWarmup() {
     const mesh = new THREE.Mesh(emptyTriangle, single); mesh.frustumCulled = false; mesh.castShadow = true; group.add(mesh);
     if (solid[side]) one(...solid[side]);
   }
-  for (const [geometry, material] of [[standinShapes.blossom, blossomStandinMaterial], [nature.variants.tree[nature.palms.first].standin, palmStandinMaterial], [standinShapes.rock, glowStandinMaterial]]) {
-    const standin = new THREE.InstancedMesh(geometry, material, 1);
-    standin.setMatrixAt(0, new THREE.Matrix4().makeScale(0, 0, 0)); standin.setColorAt(0, new THREE.Color(1, 1, 1));
-    standin.frustumCulled = false; group.add(standin);
-  }
+  const standin = new THREE.InstancedMesh(standinShapes.blossom, blossomStandinMaterial, 1);
+  standin.setMatrixAt(0, new THREE.Matrix4().makeScale(0, 0, 0)); standin.setColorAt(0, new THREE.Color(1, 1, 1));
+  standin.frustumCulled = false; group.add(standin);
   return group;
 }
 function precompileShaders() {
@@ -2059,7 +1913,7 @@ function precompileShaders() {
   renderer.compile(scene, camera);
   const warmups = [grass.warmup, undergrowth.warmup, waterSystem.riverWarmup, bridgeWarmup, roadsideWarmup, rockWarmup, rockStandinWarmup];
   for (const warmup of warmups) renderer.compile(warmup, camera, scene);
-  if (theme !== '16bit') motionBlur.compile();
+  motionBlur.compile();
   // Compiling isn't all: each shader finishes setting up on its first real
   // draw, which waits for the GPU (about 50 ms in all). So draw one frame now
   // as driving will: from the chase camera, through the blur if it's on (a
@@ -2092,7 +1946,7 @@ function beginWorldLoad(continueDriving = false) {
   for (const tile of ultraTiles.values()) disposeTile(tile); ultraTiles.clear();
   terrain = createTerrain(world); syncChart();
   waterSystem.clear(); reef?.clear(); distantAt = { x: Infinity, z: Infinity }; distantReady = false;
-  workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=crags-1', import.meta.url), { type: 'module' }));
+  workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=plain-1', import.meta.url), { type: 'module' }));
   const failed = message => { streamError = message; running = false; $('loadError').hidden = false; $('startBtn').firstElementChild.textContent = 'Unable to prepare the world'; };
   const received = ({ data }) => {
     if (data.generation !== generation) return;
@@ -2125,7 +1979,7 @@ let shownAsset = null, plumes = null, trailEmitter = null, airBrake = 0, bikeLea
 // switching back is instant. The Roadster's thruster plumes are made with it.
 const vehicleAssets = new Map(), loadedVehicles = new Set();
 function loadVehicle(kind) {
-  if (!vehicleAssets.has(kind)) vehicleAssets.set(kind, loadVehicleModel(renderer, kind, synthwave.on ? 'synthwave' : 'studio').then(asset => {
+  if (!vehicleAssets.has(kind)) vehicleAssets.set(kind, loadVehicleModel(renderer, kind).then(asset => {
     if (asset.nozzles) asset.plumes = createThrusterPlumes(asset.nozzles);
     asset.model.traverse(o => { o.userData.vehicle = true; }); // into its own shadow map
     loadedVehicles.add(asset);
@@ -2159,7 +2013,7 @@ const bootVehicleKind = vehicleKind;
 loadVehicle(bootVehicleKind).then(asset => {
   if (asset.kind !== vehicleKind) return;
   showVehicle(asset);
-  setTimeout(() => { const order = availableVehicles(); loadVehicle(order[(order.indexOf(vehicleKind) + 1) % order.length]).catch(() => {}); }, 4000); // ready for V
+  setTimeout(() => { loadVehicle(nextVehicle()).catch(() => {}); }, 4000); // ready for V
 }).catch(error => { if (!shownAsset && vehicleKind === bootVehicleKind) vehicleFailed(error); });
 const headlight = new THREE.SpotLight('#ffe4b1', 0, 60, .5, .5, 1.2); headlight.position.set(0, 1.5, 2);
 const lightTarget = new THREE.Object3D(); lightTarget.position.set(0, 0, 25); headlight.target = lightTarget;
@@ -2242,7 +2096,7 @@ function initAudio(start = true) {
     // the music, set to sit under the engine and road at full volume.
     const sfx = context.createGain(); sfx.gain.value = running ? volumeGain(settings.sfxVolume) : 0; sfx.connect(master);
     const sounds = createVehicleAudio(context, sfx);
-    const music = createMusic(context, master, { base: MUSIC_LEVEL, mood: () => ({ night: dayLight.night, roadster: vehicle.kind === 'roadster', synthwave: synthwave.on }) });
+    const music = createMusic(context, master, { base: MUSIC_LEVEL, mood: () => ({ night: dayLight.night, roadster: vehicle.kind === 'roadster' }) });
     music.setVolume(settings.musicVolume); music.setMenu(!running);
     audio = { context, master, sfx, music, vehicle: sounds, breaks: createBreakAudio(context, sfx, 8, sounds.echo), thunder: createThunder(context, sfx) };
   } catch {}
@@ -2396,7 +2250,7 @@ function resetCamera() {
 }
 function newWorld() {
   const continueDriving = running || resumeAfterLoad && loading;
-  saveRecord(); clearInput(); startNote = ''; seed = freshSeed(); world = createWorld(seed); world.setSynthwave(synthwave.on); vehicle = createVehicle(world, 0, 0, world.startHeading, vehicleKind);
+  saveRecord(); clearInput(); startNote = ''; seed = freshSeed(); world = createWorld(seed); vehicle = createVehicle(world, 0, 0, world.startHeading, vehicleKind);
   cycleTrail.clear(); debris.clear(); treeBreakage?.clear(); lightning.clear(); dust.clear(); petals.clear(); fallingSigns.length = 0; fallenSigns.clear(); audio?.breaks.clear(); audio?.vehicle.clear(); audio?.thunder.clear(); vapour.clear(); waterSpray.clear();
   const url = new URL(location.href); url.searchParams.set('seed', seed); url.searchParams.delete('region'); history.replaceState(null, '', url);
   beginWorldLoad(continueDriving); resetCamera(); syncSeed(); updateHUD(); drawMap();
@@ -2406,23 +2260,6 @@ function newWorld() {
 }
 function syncSeed() { $('seedTxt').textContent = String(seed).padStart(6, '0'); }
 $('startBtn').onclick = resume; $('pauseBtn').onclick = pause; $('newWorld').onclick = newWorld;
-// The mode buttons, beside Start: each switches to another mode (remembered).
-// To or from synth mode the land around the car is rebuilt for it, the car
-// is that mode's own and the music moves on, and Start waits for you; 16-bit
-// mode only draws the everyday world another way.
-for (const button of document.querySelectorAll('.mode-switch')) button.onclick = () => {
-  const next = button.dataset.theme, synth = next === 'synthwave', wasSynth = synthwave.on;
-  if (!THEMES.includes(next) || next === theme) return;
-  settings.theme = next; saveSettings();
-  setTheme(next);
-  if (synth !== wasSynth) {
-    cycleTrail.clear();
-    switchVehicle(vehicleForTheme(synth ? settings.synthVehicle : settings.vehicle, synth));
-    if (audio?.music.playing) { audio.music.next(); setTimeout(syncTrack, 50); }
-  }
-  syncSettings();
-  toast({ normal: 'Normal mode · day and night, weather and the wild', synthwave: 'Synth mode · an endless neon sunset', '16bit': '16-bit mode · big pixels, few colours' }[next]);
-};
 function recover() {
   if (profiler.measure('recovery', () => recoverVehicle(vehicle, world))) { reportedFlying = vehicle.flying; streamWorld(); resetTiming(); resetCamera(); updateHUD(); toast('Back on your wheels.'); }
   else toast('No clear ground nearby to recover onto.');
@@ -2470,16 +2307,13 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) $('flyB
 const TIME_PRESETS = [['Sunrise', 6.2], ['Noon', 12], ['Sunset', 17.8], ['Night', 22]];
 let timePreset = -1;
 function setTimeOfDay(index) {
-  // Synthwave's sun never moves: whatever the clock says, it's a good time.
-  if (synthwave.on) { toast("It's a good time · the sun stays put in synth mode"); return; }
   timePreset = index; const [name, hours] = TIME_PRESETS[index];
   clock.hours = hours; weather.check = 0;
   $('timeBtn').textContent = `${name} · ${clockLabel(hours)}`;
   toast(`${name} · ${clockLabel(hours)}`);
 }
-// The menu's time chip shows the clock where the drive stands (in synth
-// mode, where the sun stays put, that it's a good time).
-function syncTime() { $('timeBtn').textContent = synthwave.on ? "It's a good time" : clockLabel(clock.hours); }
+// The menu's time chip shows the clock where the drive stands.
+function syncTime() { $('timeBtn').textContent = clockLabel(clock.hours); }
 $('timeBtn').onclick = () => setTimeOfDay((timePreset + 1) % TIME_PRESETS.length);
 // T switches between full three-axis flight and the simple arcade controls
 // (bank to turn, climb/dive, levels itself when released) for this visit.
@@ -2490,23 +2324,22 @@ function toggleFlightControls() {
   updateHUD();
 }
 $('simpleBtn').addEventListener('pointerdown', e => { e.preventDefault(); if (running) toggleFlightControls(); });
-// Settings → Vehicle swaps among the current mode's vehicles where you are.
+// Settings → Vehicle swaps among the vehicles where you are.
 // Trip records carry over; from the air (or mid-transformation) the new car
 // is set down on nearby clear ground.
-const availableVehicles = () => vehicleOrder(synthwave.on);
+const nextVehicle = () => VEHICLE_ORDER[(VEHICLE_ORDER.indexOf(vehicleKind) + 1) % VEHICLE_ORDER.length];
 let vehicleRequest = 0;
 function switchVehicle(requested = null) {
-  const order = availableVehicles();
-  const kind = requested ?? order[(order.indexOf(vehicleKind) + 1) % order.length];
-  if (!order.includes(kind) || kind === vehicleKind && carReady) return;
+  const kind = requested ?? nextVehicle();
+  if (!VEHICLE_ORDER.includes(kind) || kind === vehicleKind && carReady) return;
   const request = ++vehicleRequest;
   vehicleKind = kind;
   syncSettings();
   carReady = false;
   if (!loading) { $('startBtn').disabled = true; $('startBtn').firstElementChild.textContent = 'Preparing your car'; }
   loadVehicle(kind).then(asset => {
-    if (request !== vehicleRequest || vehicleKind !== kind || !availableVehicles().includes(kind)) return;
-    settings[synthwave.on ? 'synthVehicle' : 'vehicle'] = kind; saveSettings();
+    if (request !== vehicleRequest || vehicleKind !== kind) return;
+    settings.vehicle = kind; saveSettings();
     showVehicle(asset);
     const was = vehicle, settled = (was.grounded || was.floating) && !was.flying && !(was.transform > 0 && was.transform < 1);
     vehicle = createVehicle(world, was.x, was.z, was.heading, kind);
@@ -2533,7 +2366,6 @@ function switchVehicle(requested = null) {
 // game's canvas in place of the world while it's open, beside its ratings,
 // figures and special features. Some features can be shown on the model.
 const showroom = createShowroom(), garage = { open: false, index: 0, last: 0, pointer: null, x: 0, at: 0 };
-setTheme(startTheme);
 const FEATURE_ICONS = {
   wheelie: 'M4 21a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0ZM7.5 17.5 16 6M19 2.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7ZM3 21h19',
   lean: 'M3 21h18M16 19 9 5M6 8c2-2.5 5-3.5 8-3M18 8c-1-1.8-2.3-3-4-3',
@@ -2548,14 +2380,12 @@ const FEATURE_ICONS = {
   fans: 'M12 12m-2 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0M12 10c0-4 1-7 4-7 2 0 2 3-1 5M14 12c4 0 7 1 7 4 0 2-3 2-5-1M12 14c0 4-1 7-4 7-2 0-2-3 1-5M10 12c-4 0-7-1-7-4 0-2 3-2 5 1',
   wing: 'M3 16h18M5 16l1-6h12l1 6M4 10h16l-1-3H5l-1 3Z',
 };
-const garageKind = () => availableVehicles()[garage.index];
-// A scene to the screen. In 16-bit mode: through its own small target
-// (never blurred). Otherwise through the motion blur where asked for
-// (blur; car is kept sharp, floorLift: see motion-blur.mjs); on computers
-// through its target either way.
+const garageKind = () => VEHICLE_ORDER[garage.index];
+// A scene to the screen: through the motion blur where asked for (blur; car is
+// kept sharp, floorLift: see motion-blur.mjs); on computers through its target
+// either way.
 function present(target, view, car = null, blur = false, floorLift = 0) {
-  if (theme === '16bit') { sixteenBit.render(target, view); motionBlur.reset(); drawStats = sixteenBit.stats; }
-  else if (blur || !screenMultisampled) { motionBlur.render(target, view, car, blur, floorLift); drawStats = motionBlur.stats; }
+  if (blur || !screenMultisampled) { motionBlur.render(target, view, car, blur, floorLift); drawStats = motionBlur.stats; }
   else { renderer.render(target, view); opaqueCanvas(); motionBlur.reset(); drawStats = renderer.info.render; }
 }
 // Drawn straight to the canvas, the alpha that props' coverage left in
@@ -2585,7 +2415,7 @@ function syncGaragePreview() {
 function showGarageCar() {
   const kind = garageKind(), spec = VEHICLE_SPECS[kind];
   $('garage').dataset.car = kind; garageScroll.scrollTop = 0; garageScroll.classList.remove('scrolled');
-  $('garageCount').textContent = `${garage.index + 1} / ${availableVehicles().length}`;
+  $('garageCount').textContent = `${garage.index + 1} / ${VEHICLE_ORDER.length}`;
   $('garageName').textContent = spec.name; $('garageModel').textContent = spec.model; $('garageTagline').textContent = spec.tagline;
   $('garageRatings').innerHTML = spec.ratings.map(r => `<div><dt>${r.label}</dt><dd><span class="meter" role="meter" aria-valuemin="0" aria-valuemax="10" aria-valuenow="${r.score}" aria-label="${r.label}: ${r.score} out of 10">${Array.from({ length: 10 }, (_, i) => `<i${i < r.score ? ' class="on"' : ''} style="--n:${i}"></i>`).join('')}</span><b>${r.score}<small>/10</small></b><small>${r.detail}</small></dd></div>`).join('');
   $('garageFeatures').innerHTML = spec.features.map(f => {
@@ -2604,7 +2434,7 @@ function showGarageCar() {
 function openGarage() {
   if (garage.open || running) return;
   openSettings(false);
-  garage.open = true; garage.index = Math.max(0, availableVehicles().indexOf(vehicleKind)); garage.last = performance.now();
+  garage.open = true; garage.index = Math.max(0, VEHICLE_ORDER.indexOf(vehicleKind)); garage.last = performance.now();
   $('garage').hidden = false; document.body.classList.add('garage'); $('menu').inert = true;
   showGarageCar(); $('garageBack').focus({ preventScroll: true });
 }
@@ -2614,7 +2444,7 @@ function closeGarage() {
   $('garage').hidden = true; document.body.classList.remove('garage'); $('menu').inert = false;
   render(0); $('garageBtn').focus({ preventScroll: true });
 }
-function stepGarage(by) { garage.index = (garage.index + by + availableVehicles().length) % availableVehicles().length; showGarageCar(); }
+function stepGarage(by) { garage.index = (garage.index + by + VEHICLE_ORDER.length) % VEHICLE_ORDER.length; showGarageCar(); }
 const garageScroll = $('garage').querySelector('.garage-scroll');
 garageScroll.addEventListener('scroll', () => garageScroll.classList.toggle('scrolled', garageScroll.scrollTop > 2), { passive: true });
 $('garageBtn').onclick = openGarage; $('garageBack').onclick = closeGarage;
@@ -2724,16 +2554,12 @@ for (const dialog of [$('menu'), $('garage')]) dialog.addEventListener('keydown'
   if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
 });
 
-// The graphics level (levels[index]), or 16-bit mode's own in place of it.
+// Sets the graphics level (levels[index]).
 function applyQuality(index) {
   qualityLevel = index;
-  const sixteen = theme === '16bit', level = sixteen ? SIXTEEN_BIT : levels[index];
+  const level = levels[index];
   fitRenderer();
-  sun.castShadow = level.shadow > 0;
-  // 16-bit mode gives back what it doesn't draw with: the shadow maps and
-  // the motion blur's full-size targets (each is made again when next used).
-  if (sixteen) { for (const light of [sun, farSun, vehicleSun]) { light.shadow.map?.dispose(); light.shadow.map = null; } motionBlur.release(); }
-  if (level.shadow && sun.shadow.mapSize.x !== level.shadow) {
+  if (sun.shadow.mapSize.x !== level.shadow) {
     sun.shadow.mapSize.setScalar(level.shadow);
     // Three.js only allocates the shadow target once; release it to resize.
     sun.shadow.map?.dispose(); sun.shadow.map = null;
@@ -2741,13 +2567,12 @@ function applyQuality(index) {
   setFarShadow(level.farShadow); groundWarmup.visible = true;
   grass.setQuality(level.grass); undergrowth.setQuality(level.floor);
   // Distant stand-ins are skipped on Low (real props fade out instead).
-  impostorsEnabled = index > 0 || sixteen; standinUniform.value = impostorsEnabled ? 1 : 0; swapScaleUniform.value = sixteen ? SIXTEEN_BIT.swap : index > 0 ? 1 : LOW_SWAP;
-  swapFadeUniform.value = sixteen ? SIXTEEN_BIT.swapFade : SWAP_FADE; swapDitherUniform.value = sixteen ? 1 : 0;
-  weatherFx.setDensity(sixteen ? .35 : [.35, .6, .8, 1][index]); petals.setDensity(sixteen ? .35 : [.35, .6, .8, 1][index]);
+  impostorsEnabled = index > 0; standinUniform.value = impostorsEnabled ? 1 : 0; swapScaleUniform.value = index > 0 ? 1 : LOW_SWAP;
+  weatherFx.setDensity([.35, .6, .8, 1][index]); petals.setDensity([.35, .6, .8, 1][index]);
   for (const tile of farTiles.values()) for (const mesh of tile.userData.impostors?.meshes ?? []) mesh.visible = impostorsEnabled || Boolean(mesh.userData.always);
   // Low draws one wave layer with no reflected clouds, sparkle or caustics.
-  waterSystem.setDetail(index > 0 && !sixteen);
-  reef?.setQuality(sixteen ? 0 : index);
+  waterSystem.setDetail(index > 0);
+  reef?.setQuality(index);
   syncSettings();
 }
 const qualityNames = { auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High' };
@@ -2755,7 +2580,7 @@ const qualityNames = { auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High' 
 const settingValue = (id, text) => { $(id).querySelector('b').textContent = text; };
 function syncSettings() {
   const level = levels[qualityLevel].name;
-  settingValue('qualityBtn', theme === '16bit' ? '16-bit' : `${qualityNames[settings.quality]}${auto ? ` · ${level === 'medium+' ? 'Medium+' : qualityNames[level]}` : ''}`);
+  settingValue('qualityBtn', `${qualityNames[settings.quality]}${auto ? ` · ${level === 'medium+' ? 'Medium+' : qualityNames[level]}` : ''}`);
   $('sensitivity').value = Math.round(settings.sensitivity * 100);
   $('sensitivityValue').textContent = `${Math.round(settings.sensitivity * 100)}%`;
   settingValue('tiltBtn', settings.tilt ? 'On' : 'Off'); $('tiltBtn').setAttribute('aria-pressed', String(settings.tilt));
@@ -2772,11 +2597,9 @@ function syncSettings() {
     : coarse ? 'Drive into a lake to sail.<br>Tap DIVE to submerge or FLY to take off.' : 'Drive into a lake to sail.<br>Press G to dive or F to fly.';
   $('menuFly').innerHTML = roadster ? '<kbd>F</kbd> HOVER' : cycle ? '<kbd>G</kbd> FLY' : '<kbd>F</kbd> FLY';
   settingValue('perfBtn', settings.perfMeter ? 'On' : 'Off'); $('perfBtn').setAttribute('aria-pressed', String(Boolean(settings.perfMeter)));
-  const blurs = settings.motionBlur && !blurShed && theme !== '16bit'; // (16-bit mode never blurs)
-  settingValue('blurBtn', blurs ? 'On' : settings.motionBlur && blurShed ? 'Off (Auto)' : 'Off'); $('blurBtn').setAttribute('aria-pressed', String(blurs));
+  settingValue('blurBtn', !settings.motionBlur ? 'Off' : blurShed ? 'Off (Auto)' : 'On'); $('blurBtn').setAttribute('aria-pressed', String(settings.motionBlur && !blurShed));
 }
 $('qualityBtn').onclick = () => {
-  if (theme === '16bit') { toast('16-bit mode has its own graphics · leave it to choose'); return; }
   settings.quality = QUALITY_PRESETS[(QUALITY_PRESETS.indexOf(settings.quality) + 1) % QUALITY_PRESETS.length];
   applyQuality(startQuality()); saveSettings();
   toast(settings.quality === 'auto' ? 'Auto graphics adjust to your device' : `${qualityNames[settings.quality]} graphics`);
@@ -2813,7 +2636,6 @@ addEventListener('pointerdown', e => { if (!$('settingsSheet').hidden && !e.targ
 // V or the header's ⇄ button switches cars mid-drive.
 $('switchBtn').onclick = () => { if (running) { switchVehicle(); renderer.domElement.focus({ preventScroll: true }); } };
 $('blurBtn').onclick = () => {
-  if (theme === '16bit') { toast('16-bit mode never blurs'); return; }
   // Pressed while Auto has it off, it comes back on (and Auto leaves it).
   settings.motionBlur = blurShed || !settings.motionBlur; blurShed = false; settings.motionBlurChosen = true; saveSettings(); syncSettings();
   // Its first frame sets up its target and shaders (about 65 ms): here in the menu, not as the drive resumes.
@@ -2928,7 +2750,7 @@ const mapView = createMapView({ chart, car: () => vehicle, hurry: () => { if (ri
   drivingBehindMap = false; resume();
   if (!running) { running = true; pause(); } // it can't carry on just now (a phone turned upright): to the menu
 } });
-function syncChart() { chart.use({ seed, synthwave: synthwave.on, sixteen: theme === '16bit' }); }
+function syncChart() { chart.use({ seed }); }
 function openMap() {
   if (!started || loading || garage.open || mapView.open || !$('settingsSheet').hidden) return;
   drivingBehindMap = running;
@@ -2960,8 +2782,7 @@ function startRise(site) {
   drivingBehindMap = true;
   riseAim.setFromQuaternion(camera.quaternion, 'YXZ');
   const from = { x: camera.position.x, y: camera.position.y, z: camera.position.z, heading: riseAim.y - Math.PI, pitch: -riseAim.x, roll: riseAim.z, fov: camera.fov };
-  // (16-bit mode draws the land only so far off, so its map comes in lower down.)
-  const path = createRise({ from, tower: { x: site.x, y: world.surface(site.x, site.z), z: site.z }, height: renderer.domElement.clientHeight, scale: mapView.rise(site), ...(theme === '16bit' ? { wipe: [330, 1250], lens: 57 } : {}) });
+  const path = createRise({ from, tower: { x: site.x, y: world.surface(site.x, site.z), z: site.z }, height: renderer.domElement.clientHeight, scale: mapView.rise(site) });
   rise = { path, site, fov: camera.fov, elapsed: 0, rate: 1, spread: 0, covered: false, shot: path.at(0) };
   document.body.classList.add('rising');
 }
@@ -3003,14 +2824,13 @@ const mapContext = $('minimap').getContext('2d');
 let mapLand = { squares: new Map() };
 function mapColour(x, z) {
   // (Always a 4 m grid point, whose height is cached.)
-  const neon = mapLand.neon, elev = world.height(x, z);
+  const elev = world.height(x, z);
   // (Water darkens with its depth: shallows and reefs, then the drop-off.)
   const water = world.waterAt(x, z);
-  if (water) return neon ? '#b02a74' : water.depth < 9 ? '#6aa5a8' : water.depth < 34 ? '#548c99' : water.depth < 80 ? '#3f7285' : '#315a70';
-  if (world.iceAt(x, z)) return neon ? '#e07ab4' : '#a8cad6';
+  if (water) return water.depth < 9 ? '#6aa5a8' : water.depth < 34 ? '#548c99' : water.depth < 80 ? '#3f7285' : '#315a70';
+  if (world.iceAt(x, z)) return '#a8cad6';
   // Lighter with height; the square root keeps plains varied and peaks below white.
   const band = Math.floor(Math.sqrt(Math.max(0, elev)) * 1.2);
-  if (neon) return `hsl(${mix(272, 195, smoothstep(8, 22, band))} 55% ${8 + band * 1.1}%)`;
   return regionMapColour(world, x, z, elev, band);
 }
 function drawMap() {
@@ -3021,10 +2841,8 @@ function drawMap() {
   const charted = chart.covers(vehicle.x, vehicle.z);
   const ctx = mapContext, w = 288, h = 240, range = (charted ? 460 : 155) * (1 + Math.min(1.6, altitude / 120)), scale = w / (2 * range), view = { x: vehicle.x, z: vehicle.z, scale };
   $('mapPanel').classList.toggle('charted', charted);
-  // Synthwave draws it in neon: dark violet land, teal on the heights, pink water and cyan roads.
-  const neon = synthwave.on, water = neon ? '#b02a74' : '#548c99';
   const size = Math.round(12 / scale / GRID) * GRID, side = Math.ceil(size * scale) + 1;
-  if (mapLand.world !== world || mapLand.neon !== neon || mapLand.size !== size) mapLand = { world, neon, size, squares: new Map() };
+  if (mapLand.world !== world || mapLand.size !== size) mapLand = { world, size, squares: new Map() };
   const kept = new Map(), halfX = w / 2 / scale, halfZ = h / 2 / scale;
   for (let j = Math.round((vehicle.z - halfZ) / size); j <= Math.round((vehicle.z + halfZ) / size); j++) for (let i = Math.round((vehicle.x - halfX) / size); i <= Math.round((vehicle.x + halfX) / size); i++) {
     if (chart.shows(i * size, j * size)) continue; // the relief covers it
@@ -3035,7 +2853,7 @@ function drawMap() {
   mapLand.squares = kept;
   const toMap = (x, z) => [across(view, w, x), down(view, h, z)];
   // Rivers beneath the roads, as wide as they are (at least a line).
-  ctx.strokeStyle = water; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#548c99'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const river of world.riversNear(vehicle.x, vehicle.z, range * 1.5 + 40)) {
     ctx.lineWidth = Math.max(1.6, river.width[river.count - 1] * scale);
     ctx.beginPath();
@@ -3044,10 +2862,10 @@ function drawMap() {
   }
   chart.paint(ctx, view);
   const roads = world.roadsNear(vehicle.x, vehicle.z, range * 1.5 + 40);
-  if (charted) strokeRoads(ctx, roads, view, { neon, unit: 1.6 });
+  if (charted) strokeRoads(ctx, roads, view, { unit: 1.6 });
   else for (const road of roads) {
     // Highways bold, dirt tracks thin and dashed.
-    ctx.strokeStyle = neon ? road.kind === 'highway' ? '#28e2ff' : road.kind === 'dirt' ? '#a868e0' : '#86ecff' : road.kind === 'highway' ? '#f0e2b0' : road.kind === 'dirt' ? '#b8a27a' : '#d6c99c';
+    ctx.strokeStyle = road.kind === 'highway' ? '#f0e2b0' : road.kind === 'dirt' ? '#b8a27a' : '#d6c99c';
     ctx.lineWidth = road.kind === 'highway' ? 3.6 : road.kind === 'dirt' ? 1.6 : 2.4; ctx.setLineDash(road.kind === 'dirt' ? [4, 3] : []);
     // About one point per two map pixels, however far the map has zoomed out.
     const every = Math.max(1, Math.round(2 / (scale * 10)));
@@ -3058,7 +2876,7 @@ function drawMap() {
   }
   ctx.setLineDash([]);
   if (!charted) {
-    ctx.strokeStyle = neon ? '#ff2bd650' : '#eee7cc18'; ctx.lineWidth = 1;
+    ctx.strokeStyle = '#eee7cc18'; ctx.lineWidth = 1;
     for (let i = 24; i < w; i += 48) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, h); ctx.stroke(); }
     for (let i = 24; i < h; i += 48) { ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(w, i); ctx.stroke(); }
   }
@@ -3067,9 +2885,9 @@ function drawMap() {
   for (const tile of farTiles.values()) for (const rock of tile.userData.rocksAt ?? []) if (Math.hypot(rock.x - vehicle.x, rock.z - vehicle.z) < range * 1.4) sites.push({ ...rock, type: TOWERS.includes(rock.form) ? 'spire' : 'arch' });
   for (const site of sites.sort((a, b) => (a.type === 'lookout') - (b.type === 'lookout'))) {
     const [mx, my] = toMap(site.x, site.z), lookout = site.type === 'lookout';
-    drawSite(ctx, site, mx, my, lookout ? 1.25 : charted ? .8 : 1, { neon, visited: lookout && chart.visited(site.id) });
+    drawSite(ctx, site, mx, my, lookout ? 1.25 : charted ? .8 : 1, { visited: lookout && chart.visited(site.id) });
   }
-  drawCar(ctx, w / 2, h / 2, vehicle.heading, 1.1, neon);
+  drawCar(ctx, w / 2, h / 2, vehicle.heading, 1.1);
   profiler.record('minimap', performance.now() - mapStarted);
 }
 // The Roadster's telemetry: thruster pressure (the tank's 10,000 psi when
@@ -3109,10 +2927,9 @@ function updateCycleTelemetry() {
   $('ctLift').textContent = `${Math.round(lift * 100)}%`; $('ctLiftBar').style.width = lift * 100 + '%';
   $('ctBoost').textContent = v.neonBoost ? v.neonForced ? 'WATER FIRED' : 'ACTIVE' : charge === 100 ? 'READY' : v.neonCharge >= .25 ? `READY ${charge}%` : 'CHARGING';
   $('ctTrail').textContent = `${Math.round(cycleTrail.length)} M`;
-  $('ctSurface').textContent = v.flying ? 'AIR' : v.overWater ? 'WATER' : v.onIce ? 'ICE' : v.onDirt ? 'DIRT' : v.onRoad ? 'ROAD' : synthwave.on ? 'GRID' : 'WILD';
+  $('ctSurface').textContent = v.flying ? 'AIR' : v.overWater ? 'WATER' : v.onIce ? 'ICE' : v.onDirt ? 'DIRT' : v.onRoad ? 'ROAD' : 'WILD';
 }
 let flyArmed = false; // the Light Cycle's FLY button is lit while its flight is armed
-const regionName = region => synthwave.on && region.synthName || region.name;
 function updateHUD() {
   const hudStarted = performance.now();
   if (!$('soundPanel').hidden) syncTrack(); // the track can change while it is open
@@ -3205,7 +3022,7 @@ function updateHUD() {
   const headings = ['N', 'NW', 'W', 'SW', 'S', 'SE', 'E', 'NE'];
   $('headingTxt').textContent = headings[((Math.round(vehicle.heading / (Math.PI / 4)) % 8) + 8) % 8];
   const ice = world.iceAt(vehicle.x, vehicle.z);
-  $('biomeTxt').textContent = vehicle.waterDepth > 0 ? world.waterAt(vehicle.x, vehicle.z)?.lake.name ?? 'THE LAKES' : ice ? `${ice.lake.name} · ICE` : regionName(regionHere(world, vehicle.x, vehicle.z));
+  $('biomeTxt').textContent = vehicle.waterDepth > 0 ? world.waterAt(vehicle.x, vehicle.z)?.lake.name ?? 'THE LAKES' : ice ? `${ice.lake.name} · ICE` : regionHere(world, vehicle.x, vehicle.z).name;
   if (weather.sand > .3) $('biomeTxt').textContent += ' · SANDSTORM';
   else if (weather.blizzard > .3) $('biomeTxt').textContent += ' · SNOWSTORM';
   else if (weather.rain > .3 || weather.snow > .3) $('biomeTxt').textContent += weather.snow > weather.rain ? ' · SNOW' : ' · RAIN';
@@ -3333,7 +3150,6 @@ function castsInto(light, mesh) {
   casterAt.copy(center).applyMatrix4(mesh.matrixWorld).sub(light.target.position);
   return Math.abs(casterAt.dot(lightRight)) < half && Math.abs(casterAt.dot(lightUp)) < half;
 }
-const viewAhead = new THREE.Vector3();
 let cameraBank = 0; // radians the view is rolled with the plane
 function render(dt) {
   if (garage.open) { renderGarage(); return; } // the showroom, in place of the world
@@ -3343,7 +3159,7 @@ function render(dt) {
   // Grass sways with the weather's wind (harder in a storm) and parts for the car.
   const breeze = Math.hypot(weather.gust.x, weather.gust.z) || 1, storm = 1 + .7 * Math.max(weather.rain, weather.snow, weather.sand, weather.blizzard);
   // The simulation clock, so pausing freezes the grass like everything else.
-  if (!synthwave.on) for (const plants of [grass, undergrowth]) plants.animate(pose.time, pose.x, pose.y, pose.z, weather.gust.x / breeze * storm, weather.gust.z / breeze * storm, Math.abs(pose.speed));
+  for (const plants of [grass, undergrowth]) plants.animate(pose.time, pose.x, pose.y, pose.z, weather.gust.x / breeze * storm, weather.gust.z / breeze * storm, Math.abs(pose.speed));
   roadLook.uCalm.value = smoothstep(11, 33, Math.abs(pose.speed)); // the road's fine detail softens at speed, like the grass
   if (pose.useAttitude) car.quaternion.set(pose.qx, pose.qy, pose.qz, pose.qw);
   else {
@@ -3404,7 +3220,7 @@ function render(dt) {
     // The wall of light is the bike's: it ends where the bike leaves the ground
     // and starts again where it lands. (A speed of 0 is how the trail is told to
     // stop: what is already written fades out as it would behind a parked bike.)
-    cycleTrail.update(running ? dt : 0, { top: trailTop, base: trailBase, heading: pose.heading, speed: vehicle.flying ? 0 : pose.speed, boost: vehicle.neonBoost, pixels: renderer.domElement.height, groundAt: trailGround, daylight: synthwave.on ? 0 : dayLight.day });
+    cycleTrail.update(running ? dt : 0, { top: trailTop, base: trailBase, heading: pose.heading, speed: vehicle.flying ? 0 : pose.speed, boost: vehicle.neonBoost, pixels: renderer.domElement.height, groundAt: trailGround, daylight: dayLight.day });
   } else cycleTrail.clear();
   wheelSpinners.forEach((w, i) => w.rotation.x = pose.wheelAngle * (vehicle.kind === 'lightcycle' ? .604 / (i === 0 ? .594 : .614) : 1));
   wheelPivots.forEach(p => { if (p.name.startsWith('Wheel_F')) p.rotation.y = pose.steer * .4 * (1 - pose.transform) * (1 - pose.flight); });
@@ -3448,11 +3264,9 @@ function render(dt) {
     if (Math.abs(camera.fov - nextFov) > 1e-6) { camera.fov = nextFov; camera.updateProjectionMatrix(); }
   }
   sky.mesh.position.copy(camera.position);
-  sky.shootingStars(dt, camera.getWorldDirection(viewAhead));
   // Cloud banks drift with the weather's wind, faster aloft and in storms.
   const aloftWind = Math.hypot(weather.gust.x, weather.gust.z) || 1, windSpeed = 7 + 9 * Math.max(weather.rain, weather.snow, weather.sand, weather.blizzard);
-  // (Synthwave has none: hidden, and not worked out either.)
-  if (!synthwave.on) clouds.update(camera, running ? dt : 0, weather.gust.x / aloftWind * windSpeed, weather.gust.z / aloftWind * windSpeed, weather.clouds * (shot ? 1 - .85 * shot.clear : 1)); // (over a lookout they part)
+  clouds.update(camera, running ? dt : 0, weather.gust.x / aloftWind * windSpeed, weather.gust.z / aloftWind * windSpeed, weather.clouds * (shot ? 1 - .85 * shot.clear : 1)); // (over a lookout they part)
   // From the air, see further: fog recedes onto the horizon terrain tier as
   // the camera climbs, and the near plane moves out to keep depth precision.
   const aloft = smoothstep(40, 320, camera.position.y - world.top(camera.position.x, camera.position.z));
@@ -3464,34 +3278,31 @@ function render(dt) {
   // The mist of a wet forest hangs among its trees: it is left behind on the
   // way up (and thinner in rain, which closes the view in itself).
   const misty = mist.here * (1 - smoothstep(25, 160, camera.position.y - world.top(camera.position.x, camera.position.z))) * (1 - .4 * cover);
-  // Synthwave keeps the far mountains in view, fading into pink only at the horizon.
-  const clearNear = synthwave.on ? 500 + aloft * 900 : (350 + aloft * 900) * murk * (1 - .88 * misty), clearFar = synthwave.on ? 4200 + aloft * 300 : (1450 + aloft * 2900) * (1 - .35 * cover) * (1 - .74 * misty);
-  // (Negative: with the aerial haze and the low sun's warmth in it, see sky.mjs; not in synthwave.)
-  // 16-bit mode draws the land only out to a fog of its own, a few hundred
-  // metres off (further from the air), where the weather's isn't closer.
-  const short = theme === '16bit', up = shot ? shot.distance * shot.clear : 0, weatherNear = Math.max(clearNear * (1.5 / clearNear) ** haze, up * 1.8), weatherFar = Math.max(clearFar * (stormFar / clearFar) ** haze, up * 5); // (up: the climb over a lookout leaves the murk behind)
-  scene.fog.near = fogUniforms.uFogNear.value = (synthwave.on ? 1 : -1) * (short ? Math.min(weatherNear, SIXTEEN_BIT.fogNear + aloft * SIXTEEN_BIT.fogNearAloft) : weatherNear);
-  scene.fog.far = fogUniforms.uFogFar.value = short ? Math.min(weatherFar, SIXTEEN_BIT.fogFar + aloft * SIXTEEN_BIT.fogFarAloft) : weatherFar;
-  const clarity = short ? .56 : [.56, .78, .94, 1][qualityLevel];
-  const seeBelow = pose.dive ? waterBelow(world.lakeAt(vehicle.x, vehicle.z), synthwave.on, dayLight.day, clarity, belowColor) : 0;
+  const clearNear = (350 + aloft * 900) * murk * (1 - .88 * misty), clearFar = (1450 + aloft * 2900) * (1 - .35 * cover) * (1 - .74 * misty);
+  const up = shot ? shot.distance * shot.clear : 0; // (the climb over a lookout leaves the murk behind)
+  // (The near one negative: with the aerial haze and the low sun's warmth in it, see sky.mjs.)
+  const weatherFar = Math.max(clearFar * (stormFar / clearFar) ** haze, up * 5);
+  scene.fog.near = fogUniforms.uFogNear.value = -Math.max(clearNear * (1.5 / clearNear) ** haze, up * 1.8);
+  scene.fog.far = fogUniforms.uFogFar.value = weatherFar;
+  const clarity = [.56, .78, .94, 1][qualityLevel];
+  const seeBelow = pose.dive ? waterBelow(world.lakeAt(vehicle.x, vehicle.z), dayLight.day, clarity, belowColor) : 0;
   const lensHaze = cameraHaze(pose, vehicle.waterLevel, camera);
   let waterColor = scene.fog.color;
   if (immersion) {
-    waterColor = underwaterLight(scene, sun, hemisphere, immersion, lensHaze, vehicle.waterLevel - camera.position.y, dayLight.day, synthwave.on, world.lakeAt(vehicle.x, vehicle.z), clarity);
+    waterColor = underwaterLight(scene, sun, hemisphere, immersion, lensHaze, vehicle.waterLevel - camera.position.y, dayLight.day, world.lakeAt(vehicle.x, vehicle.z), clarity);
     fogUniforms.uFogNear.value = scene.fog.near; fogUniforms.uFogFar.value = scene.fog.far;
   }
   const surface = vehicle.waterLevel ?? nearWater?.level ?? 0;
   waterSystem.setDive(pose, immersion, waterColor, { level: surface, above: camera.position.y - surface, color: belowColor, see: seeBelow, hazed: lensHaze > 0 });
   // The room the paint and glass reflect is lit as a showroom is: out here
   // it dims with the daylight (to a floor at night, so the paint isn't dead)
-  // and as cloud, rain, snow or blowing sand dim the sun. Synthwave's own sky
-  // reflects in full. Under water what surrounds the hull is the water, its
-  // colour and as dark (to a floor again), and the sun's glint on it goes as
-  // the shafts of sunlight do (underwater.mjs), scattered on the way down.
-  // (Synthwave's room is its sky, far dimmer than a showroom.)
-  const room = synthwave.on ? 1 : mix(.2, 1, dayLight.day) * mix(.55, 1, weather.sunlight);
-  around.setRGB(1, 1, 1); if (immersion) around.lerp(deepRoom.copy(waterColor).multiplyScalar(synthwave.on ? 6 : 1.5).addScalar(.035), immersion);
-  shownAsset?.reflect(mix(room, 1, immersion) / (dayLight.lift ?? 1), around, 1 - immersion * smoothstep(6, 46, surface - camera.position.y)); // (not the sunset's exposure lift)
+  // and as cloud, rain, snow or blowing sand dim the sun. Under water what
+  // surrounds the hull is the water, its colour and as dark (to a floor again),
+  // and the sun's glint on it goes as the shafts of sunlight do
+  // (underwater.mjs), scattered on the way down.
+  const room = mix(.2, 1, dayLight.day) * mix(.55, 1, weather.sunlight);
+  around.setRGB(1, 1, 1); if (immersion) around.lerp(deepRoom.copy(waterColor).multiplyScalar(1.5).addScalar(.035), immersion);
+  shownAsset?.reflect(mix(room, 1, immersion) / dayLight.lift, around, 1 - immersion * smoothstep(6, 46, surface - camera.position.y)); // (not the sunset's exposure lift)
   tendReef();
   uSunlit.value = (1 - .85 * Math.max(cover, weather.shade)) * (.25 + .75 * dayLight.day);
   // Under water the headlights are dive lights: aimed lower, and stronger the
@@ -3502,9 +3313,9 @@ function render(dt) {
   if (reef) {
     depths.beam.position.set(0, 1.25, 2.9); depths.beam.quaternion.setFromUnitVectors(FORWARD, beamAim.copy(lightTarget.position).sub(headlight.position).normalize());
     diveParticles(pose, car, camera, vehicle.waterLevel, immersion, renderer.domElement.height, running ? dt : 0, dark);
-    depths.update({ camera, color: waterColor, immersion, level: vehicle.waterLevel, seconds: pose.time, sunDirection, sunny: synthwave.on ? 0 : uSunlit.value * dayLight.day, beams: short ? 0 : [0, .5, .8, 1][qualityLevel], lit: lightsOn && !short ? dark : 0 });
+    depths.update({ camera, color: waterColor, immersion, level: vehicle.waterLevel, seconds: pose.time, sunDirection, sunny: uSunlit.value * dayLight.day, beams: [0, .5, .8, 1][qualityLevel], lit: lightsOn ? dark : 0 });
     // (It shows through the surface too, but on the lightest settings only to a diving sub.)
-    reef.update({ world, camera, level: surface, shown: Boolean(nearWater) && reefReady && (immersion > 0 || pose.dive > .3 || !short && qualityLevel > 0 && lens > -30), seconds: pose.time, dt, sub: { x: pose.x, y: pose.y + 1.36, z: pose.z }, sunny: uSunlit.value, dark, synth: synthwave.on });
+    reef.update({ world, camera, level: surface, shown: Boolean(nearWater) && reefReady && (immersion > 0 || pose.dive > .3 || qualityLevel > 0 && lens > -30), seconds: pose.time, dt, sub: { x: pose.x, y: pose.y + 1.36, z: pose.z }, sunny: uSunlit.value, dark });
   }
   sky.mesh.visible = immersion < 1;
   scene.background = sky.mesh.visible ? skyColor : scene.fog.color;
@@ -3516,16 +3327,12 @@ function render(dt) {
   // in with it, and the far and horizon tiers (with their stand-ins), distant
   // water and cloud banks are skipped. Near chunks past the fog are culled by
   // the shorter range.
-  // (16-bit mode's own fog shortens the camera's range the same way, and
-  // while it is within the far tier's reach the horizon tier, distant water
-  // and cloud banks are skipped too; its sky stays.)
   sky.setDust(1 - smoothstep(STORM_CULL, STORM_CULL * 2, weatherFar));
-  const stormCulled = weatherFar < STORM_CULL || immersion === 1, closeIn = stormCulled || short && scene.fog.far <= FAR_REACH, far = stormCulled || short ? Math.ceil((scene.fog.far + 40) / 10) * 10 : CAMERA_FAR;
+  const stormCulled = weatherFar < STORM_CULL || immersion === 1, far = stormCulled ? Math.ceil((scene.fog.far + 40) / 10) * 10 : CAMERA_FAR;
   if (Math.abs(camera.near - near) > .02 || camera.far !== far) { camera.near = near; camera.far = far; camera.updateProjectionMatrix(); }
   sky.mesh.scale.setScalar(Math.min(1, far * .9 / SKY_RADIUS));
-  for (const tile of farTiles.values()) tile.visible = !stormCulled;
-  for (const tile of ultraTiles.values()) tile.visible = !closeIn;
-  distantWater.visible = !closeIn; cloudBanks.visible = !closeIn && !synthwave.on;
+  for (const tiles of [farTiles, ultraTiles]) for (const tile of tiles.values()) tile.visible = !stormCulled;
+  distantWater.visible = cloudBanks.visible = !stormCulled;
   // The 96 m shadow map sits 18 m ahead of the car along the view, where the
   // ground is actually seen, so shadows fade in well ahead even at speed.
   camera.getWorldDirection(shadowAhead).setY(0);
@@ -3574,7 +3381,7 @@ function frame(now) {
   if (document.hidden || contextLost || renderer.getContext().isContextLost()) return;
   if (running) profiler.record('frame', (now - (frame.lastNow || now)));
   // Auto quality reacts to sustained frame intervals while actually driving.
-  if (auto && theme !== '16bit' && running && !loading && drivable() && frame.lastNow) {
+  if (auto && running && !loading && drivable() && frame.lastNow) {
     const next = auto.sample(now - frame.lastNow, now);
     if (next !== null) { applyQuality(next); settings.autoLevel = next; saveSettings(); }
   }
@@ -3646,7 +3453,7 @@ function frame(now) {
   render(rise && !rise.covered ? real : running ? dt : 0);
   const frameCPU = performance.now() - frameStarted;
   if (running) profiler.record('frameCPU', frameCPU);
-  if (perfMeter.visible) perfMeter.frame(frameCPU, now, { draws: drawStats.calls, triangles: drawStats.triangles, level: theme === '16bit' ? '16-bit' : qualityNames[levels[qualityLevel].name] ?? 'Medium+', pixelRatio: renderer.domElement.height / (innerHeight || 1), paused: !running }, gpuTimer ? gpuTimer.drain() : null);
+  if (perfMeter.visible) perfMeter.frame(frameCPU, now, { draws: drawStats.calls, triangles: drawStats.triangles, level: qualityNames[levels[qualityLevel].name] ?? 'Medium+', pixelRatio: renderer.getPixelRatio(), paused: !running }, gpuTimer ? gpuTimer.drain() : null);
 }
 addEventListener('resize', fitRenderer); // (moving between displays can change devicePixelRatio too)
 // Phones drop the graphics context when you switch apps. Three.js rebuilds its
@@ -3665,7 +3472,6 @@ renderer.domElement.addEventListener('webglcontextrestored', () => {
   toast('Graphics restored · pick up where you left off');
 });
 
-themeReady = true; if (theme === '16bit') applyQuality(qualityLevel);
 syncSeed(); syncSound(); syncSettings(); syncTime(); beginWorldLoad(); resetCamera(); updateHUD(); drawMap(); render(0);
 requestAnimationFrame(frame);
 

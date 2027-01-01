@@ -58,8 +58,8 @@ function splitGeometry(source) {
 const GREAT = 1.5;
 const WHITE = new THREE.Color(1, 1, 1);
 export function createTreeBreakage(scene, sources, capacity = 8) {
-  const fragments = sources.flatMap(({ geometry, color, fragments: authored, vertexColors = false, type = 'tree', variant, material: sourceMaterial }) => {
-    const material = sourceMaterial || (authored?.every(part => part.material) ? null : new THREE.MeshStandardMaterial({ color, vertexColors, roughness: .94 }));
+  const fragments = sources.flatMap(({ geometry, color, fragments: authored, vertexColors = false, type = 'tree', variant }) => {
+    const material = authored?.every(part => part.material) ? null : new THREE.MeshStandardMaterial({ color, vertexColors, roughness: .94 });
     // Imported Blender trees supply closed sections made from the exact tree
     // geometry. This preserves branch gaps, silhouette and vertex colors.
     return (authored || splitGeometry(geometry)).map(part => {

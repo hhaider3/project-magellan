@@ -61,7 +61,6 @@ const steps = list => list.map(([depth, color, see]) => ({ depth, color: new THR
 const WATERS = {
   sea: steps([[0, '#3dbcc6', 132], [9, '#249fc0', 138], [24, '#1173a6', 126], [50, '#084777', 106], [90, '#042347', 86], [150, '#020c1f', 70]]),
   pond: steps([[0, '#5fb39a', 72], [6, '#3f9180', 74], [14, '#256a64', 68], [27, '#134249', 58]]),
-  neon: steps([[0, '#6a35a8', 96], [14, '#432079', 92], [50, '#22104a', 78], [150, '#0a0420', 60]]),
 };
 const between = (list, depth, into) => {
   let i = 0;
@@ -69,14 +68,14 @@ const between = (list, depth, into) => {
   const a = list[i], b = list[i + 1], t = THREE.MathUtils.clamp((depth - a.depth) / (b.depth - a.depth), 0, 1);
   into.copy(a.color).lerp(b.color, t); return a.see + (b.see - a.see) * t;
 };
-const watersOf = (body, synthwave) => synthwave ? WATERS.neon : body && !body.sea ? WATERS.pond : WATERS.sea;
+const watersOf = body => body && !body.sea ? WATERS.pond : WATERS.sea;
 // (By night it is dark from the surface down.)
-const brightness = (day, synthwave) => synthwave ? 1 : .1 + .9 * day;
+const brightness = day => .1 + .9 * day;
 // The water just under the surface, as underwaterLight will show it, for
 // looking down into it: sets its colour, gives how far one sees (m).
-export function waterBelow(body, synthwave, day, reach, color) {
-  const see = between(watersOf(body, synthwave), 0, color) * reach;
-  color.multiplyScalar(brightness(day, synthwave)); return see;
+export function waterBelow(body, day, reach, color) {
+  const see = between(watersOf(body), 0, color) * reach;
+  color.multiplyScalar(brightness(day)); return see;
 }
 // Water is brighter toward the surface and black below (the same shades as
 // sky.mjs's underwater fog).
@@ -100,9 +99,9 @@ const water = new THREE.Color(), tint = new THREE.Color(), white = new THREE.Col
 // fog.near is then how far under the lens is, 0 to 1, and fog.far how far it
 // sees. reach (0-1) shortens that on the lower graphics settings; haze is
 // how much of the fog there is, immersion of the rest. Gives the water's colour.
-export function underwaterLight(scene, sun, hemisphere, immersion, haze, depth, day, synthwave, body, reach = 1) {
-  const fog = scene.fog, clear = between(watersOf(body, synthwave), Math.max(0, depth), water) * reach;
-  water.multiplyScalar(brightness(day, synthwave));
+export function underwaterLight(scene, sun, hemisphere, immersion, haze, depth, day, body, reach = 1) {
+  const fog = scene.fog, clear = between(watersOf(body), Math.max(0, depth), water) * reach;
+  water.multiplyScalar(brightness(day));
   if (haze) {
     fog.color.lerp(water, haze);
     fog.near = Math.max(.001, haze);

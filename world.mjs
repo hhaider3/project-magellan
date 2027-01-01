@@ -10,12 +10,12 @@ import { stepFlight, wingStrikes } from './flight-motion.mjs?v=crags-1';
 import { stepCycleFlight, CYCLE_FRAME } from './cycle-flight.mjs?v=crags-1';
 import { ROADSTER, SUCTION, hoverWorld, overWater, roadsterAcceleration, roadsterDrag, fireThrusters, roadsterState } from './roadster-motion.mjs?v=crags-1';
 import { clamp, mix, smoothstep, hash, random, noise } from './noise.mjs?v=crags-1';
-import { createLandforms, TREELINE } from './landforms.mjs?v=crags-1';
-import { REGIONS, TRIES, presence, regionsOf, regionHere } from './regions.mjs?v=crags-1';
+import { createLandforms, TREELINE } from './landforms.mjs?v=plain-1';
+import { REGIONS, TRIES, presence, regionsOf, regionHere } from './regions.mjs?v=plain-1';
 import { PROP_TYPES, VARIANT, SAKURA_HEIGHT, breaksAt, propSize } from './prop-types.mjs?v=logs-1';
 import { ARCHES, createRocks, reachOf } from './arches.mjs?v=crags-1';
 import { createTunnelLogs, gapTo, hollowSolids, lengthOf, segmentGap } from './logs.mjs?v=crags-1';
-import { createPlanting } from './planting.mjs?v=crags-1';
+import { createPlanting } from './planting.mjs?v=plain-1';
 export { clamp, mix, smoothstep, hash, random, noise, VARIANT, SAKURA_HEIGHT };
 export const CHUNK = 96;
 export const GRID = 4;
@@ -42,8 +42,6 @@ export const splitsAlongAD = (a, b, c, d) => Math.abs(a - d) < Math.abs(b - c);
 // regions: the table to build it from (regions.mjs), for tests to add to.
 export function createWorld(seed, { regions = REGIONS } = {}) {
   const land = createLandforms(seed, regions), regionById = new Map(regions.map(region => [region.id, region]));
-  // Synthwave (setSynthwave): palms for pines (props) and no frozen lakes.
-  let synthwave = false;
   // The land with its oceans (oceans.mjs): their beds and coasts are part of it.
   const oceans = createOceans(seed), lie = (x, z, offroad = 1) => oceans.shape(x, z, () => land.sample(x, z, offroad));
   // The natural land, before roads and ramps shape it: lakes sit in it and
@@ -277,12 +275,11 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
     return h;
   }
   // Ponds, lakes and seas in the Frostlands (or any region that freezes them:
-  // regions.mjs) are frozen over, judged at the
-  // middle so a lake is all ice or none of it. Rivers keep running, and in
-  // synthwave (setSynthwave) every lake is open water. Oceans never freeze.
+  // regions.mjs) are frozen over, judged at the middle so a lake is all ice or
+  // none of it. Rivers keep running, and oceans never freeze.
   const frozenLakes = new WeakMap();
   const frozen = lake => {
-    if (synthwave || lake.ocean) return false;
+    if (lake.ocean) return false;
     let isFrozen = frozenLakes.get(lake);
     if (isFrozen === undefined) { isFrozen = regions.some(region => region.freezes !== null && presence(world, region, lake.x, lake.z) > region.freezes); frozenLakes.set(lake, isFrozen); }
     return isFrozen;
@@ -391,13 +388,10 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
     return river && river.d < river.width / 2 + 40 ? null : lake.level;
   }
   // How much of a point is a region placed by its climate, 0–1 (regions.mjs).
-  // Synthwave has no snowy ones: nothing to slip on, and every road is its neon
-  // glass.
   // Lowland ones are never in the mountains, and elevation keeps them off high
   // ground.
   function regionAt(id, x, z, elevation) {
     const region = regionById.get(id);
-    if (synthwave && region?.slip) return 0;
     const share = land.regionMask(id, x, z), lowland = region?.lowland;
     if (!share || !lowland) return share;
     return share * (1 - mountainAt(x, z)) * (1 - smoothstep(lowland[0], lowland[1], elevation ?? height(x, z)));
@@ -420,30 +414,6 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
       if (p.y - (surface(p.x + dx, p.z + dz) + surface(p.x - dx, p.z - dz)) / 2 > bulge) return false;
     }
     return true;
-  }
-  // Synthwave (setSynthwave) grows palms where the pines would be
-  // (nature-models.mjs): fewer of them, sparsest on open land, and evenly
-  // along the paved roads, a pair every PALM_SPACING metres.
-  const PALM_SPACING = 48, PALM_SETBACK = 4.5; // m; the setback is past the asphalt
-  function roadPalms(cx, cz) {
-    const list = [];
-    for (const e of roads.roadsNear(cx * CHUNK + CHUNK / 2, cz * CHUNK + CHUNK / 2, CHUNK, true)) {
-      if (e.kind !== 'highway' && e.kind !== 'road') continue;
-      const offset = ROAD_HALF + e.extra + PALM_SETBACK;
-      for (let j = 0, s = 12; s < e.length; j++, s += PALM_SPACING) for (const side of [-1, 1]) {
-        const { x, z } = roads.along(e, s, side * offset);
-        if (Math.floor(x / CHUNK) !== cx || Math.floor(z / CHUNK) !== cz || Math.hypot(x, z) < 24) continue;
-        // Not where another road comes near (junctions, side roads, the
-        // inside of a tight bend), on a bridge or its approach, in water,
-        // on a ramp's run-up or by a camp, or on a steep bank.
-        const road = roadAt(x, z), g = gradient(x, z);
-        if (road.d < ROAD_HALF + PALM_SETBACK - 1.5 || road.bridge || road.approach || waterAt(x, z) || iceAt(x, z) || reserved(x, z) || Math.hypot(g.x, g.z) > .7) continue;
-        const roll = hash(Math.round(x * 4), Math.round(z * 4), seed + 131), size = 1 + roll * .15;
-        // All the tall palm, turned every which way.
-        list.push({ id: `palm:${e.id}:${j}:${side}`, type: 'tree', variant: 0, x, z, y: surface(x, z), size, turn: roll * 97 % (Math.PI * 2), r: .24 * size, h: 6.8 * size });
-      }
-    }
-    return list;
   }
   // A fallen trunk comes to rest along the slope, on ground that carries its
   // whole length, clear of what stands there. It keeps within its chunk.
@@ -492,25 +462,17 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
         if (slope > .06) p.turn = Math.atan2(-g.z, g.x) + (p.turn > Math.PI ? Math.PI : 0);
         p.solids = hollowSolids(p);
       }
-      // (Synthwave's own stones are chosen by place, in nature-models.mjs.)
-      if (type === 'rock' || type === 'boulder') p.variant = synthwave ? undefined : planting.stoneAt(type, x, z);
-      if (type === 'tree') {
-        // Synthwave's palms in the pines' places: a fifth of them on open
-        // land, three quarters in the woods. An empty spot keeps its room,
-        // so nothing else moves into it.
-        if (synthwave && p.variant !== VARIANT.tree.sakura && p.variant !== VARIANT.tree.dead && hash(Math.round(x * 4), Math.round(z * 4), seed + 121) > mix(.2, .75, smoothstep(.3, .75, woodlandAt(x, z)))) p.empty = true;
-        // A cherry keeps its water's level and the slope it stands on, where its petals land.
-        if (water !== undefined) Object.assign(p, { water, gx: g.x, gz: g.z });
-      }
+      if (type === 'rock' || type === 'boulder') p.variant = planting.stoneAt(type, x, z);
+      // A cherry keeps its water's level and the slope it stands on, where its petals land.
+      if (type === 'tree' && water !== undefined) Object.assign(p, { water, gx: g.x, gz: g.z });
       list.push(p);
     }
     for (const log of fallen) if (Math.floor(log.x / CHUNK) === cx && Math.floor(log.z / CHUNK) === cz) list.push(log);
-    if (synthwave) list.push(...roadPalms(cx, cz));
     for (const f of featuresNear(cx * CHUNK + CHUNK / 2, cz * CHUNK + CHUNK / 2, 100)) {
       if (Math.floor(f.x / CHUNK) !== cx || Math.floor(f.z / CHUNK) !== cz || f.type === 'ramp') continue;
       list.push({ ...f, y: surface(f.x, f.z), size: 1, turn: f.heading, r: f.type === 'camp' ? 3.6 : 2.1, h: f.type === 'camp' ? 5 : 11 });
     }
-    return list.filter(p => !p.empty && !brokenProps.has(p.id));
+    return list.filter(p => !brokenProps.has(p.id));
   }
   // The natural arches and towers of rock whose middles are in a rectangle
   // (arches.mjs), in the regions that have them.
@@ -576,7 +538,7 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
   // The top of the land or, where there is any, of the water on it: what lies
   // below something in the air.
   const top = (x, z) => waterAt(x, z)?.level ?? surface(x, z);
-  const world = { seed, regions, regionAt, startIn, rocksIn, tunnelLogsIn: (x0, z0, x1, z1, margin = 0) => tunnelLogs?.inside(x0, z0, x1, z1, margin) ?? [], height, surface, groundSurface, gradient, hollow, footOfSlope, mountainAt, woodlandAt, blossomAt, shoreAt, desertAt, frostAt, roadAt, roadsNear: roads.roadsNear, prepareRoads, prepareAt, riversNear: rivers.riversNear, riverAt: rivers.riverAt, roadMap: roads.roadMap, alongRoad: roads.along, junctionAt: roads.junctionAt, roadEnds: roads.endsOf, startHeading: starterRoad ? roads.along(starterRoad, 0).heading : 0, props, featuresNear, rampLift, rampAt, reserved, starterRamp, twistRamp, waterAt, iceAt, frozen, lakeAt: lakes.lakeAt, lakesNear: lakes.near, seasNear: lakes.seasNear, starterLake: lakes.starter, starterSea: lakes.starterSea, starterOcean: lakes.starterOcean, top, oceanDepth: oceans.oceanDepth, reefAt: oceans.reefAt, meadowAt: oceans.meadowAt, kelpAt: oceans.kelpAt, brokenProps, breakProp, drainBreakEvents: () => breakEvents.splice(0), wind: { x: 0, z: 0, turbulence: 0 }, setSynthwave: on => { synthwave = on; }, isSynthwave: () => synthwave };
+  const world = { seed, regions, regionAt, startIn, rocksIn, tunnelLogsIn: (x0, z0, x1, z1, margin = 0) => tunnelLogs?.inside(x0, z0, x1, z1, margin) ?? [], height, surface, groundSurface, gradient, hollow, footOfSlope, mountainAt, woodlandAt, blossomAt, shoreAt, desertAt, frostAt, roadAt, roadsNear: roads.roadsNear, prepareRoads, prepareAt, riversNear: rivers.riversNear, riverAt: rivers.riverAt, roadMap: roads.roadMap, alongRoad: roads.along, junctionAt: roads.junctionAt, roadEnds: roads.endsOf, startHeading: starterRoad ? roads.along(starterRoad, 0).heading : 0, props, featuresNear, rampLift, rampAt, reserved, starterRamp, twistRamp, waterAt, iceAt, frozen, lakeAt: lakes.lakeAt, lakesNear: lakes.near, seasNear: lakes.seasNear, starterLake: lakes.starter, starterSea: lakes.starterSea, starterOcean: lakes.starterOcean, top, oceanDepth: oceans.oceanDepth, reefAt: oceans.reefAt, meadowAt: oceans.meadowAt, kelpAt: oceans.kelpAt, brokenProps, breakProp, drainBreakEvents: () => breakEvents.splice(0), wind: { x: 0, z: 0, turbulence: 0 } };
   const planting = createPlanting(world, seed);
   return world;
 }

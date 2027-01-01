@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/libs/meshopt_decoder.module.js';
-import { assembleSakura, SAKURA_URL } from './sakura-model.mjs?v=crags-1';
+import { assembleSakura, SAKURA_URL } from './sakura-model.mjs?v=plain-1';
 import { PROP_TYPES, farModelName, farShape } from './prop-types.mjs?v=logs-1';
 import { FIELD_TAG, fieldPropPath } from './field-props.mjs?v=field-1';
 
@@ -273,8 +273,6 @@ function assembleRoot(scene, name, kind, shade = false, cut = null) {
   if (color) recolour(parts, new THREE.Color(color));
   const farColor = shade ? bakeShade(parts, kind) : null;
   const geometry = mergeParts(parts);
-  // Which of its points are leaves, for synthwave's copies (addNeonForest).
-  const leafy = Uint8Array.from(parts.flatMap(part => Array(part.getAttribute('position').count).fill(part.userData.part === 'Foliage' ? 1 : 0)));
   const sections = kind === 'tree' ? parts : cut ? logSections(geometry, cut) : null;
   const fragments = sections?.map(part => {
     const geometry = mergeParts([part]); geometry.computeBoundingBox();
@@ -286,7 +284,7 @@ function assembleRoot(scene, name, kind, shade = false, cut = null) {
     return { geometry, center, half };
   }) ?? null;
   for (const part of parts) part.dispose();
-  return { geometry, fragments, sections: fragments?.length ?? 0, farColor, twoSided, leafy };
+  return { geometry, fragments, sections: fragments?.length ?? 0, farColor, twoSided };
 }
 const disposeScene = scene => scene.traverse(node => {
   if (!node.isMesh) return;
@@ -309,20 +307,18 @@ export function assembleNatureLibrary(scene, treeOverrides = new Map()) {
         stats.push({ name: replacement.name, kind, triangles: replacement.triangles, fragments: replacement.treeSource.fragments.length });
         return replacement;
       }
-      const { geometry, fragments, sections, farColor, twoSided, leafy } = assembleRoot(scene, name, kind, true, kind === 'log' ? { ...PROP_TYPES.log, ...PROP_TYPES.log.models[variant] } : null);
+      const { geometry, fragments, sections, farColor, twoSided } = assembleRoot(scene, name, kind, true, kind === 'log' ? { ...PROP_TYPES.log, ...PROP_TYPES.log.models[variant] } : null);
       if (fragments) treeSources.push({ fragments, color: '#ffffff', vertexColors: true, type: kind, variant });
       stats.push({ name, kind, triangles: geometry.attributes.position.count / 3, fragments: sections });
       const far = farShape(kind, variant) === 'own' ? assembleRoot(scene, farModelName(name), kind, true) : null;
-      return { name, geometry, material: twoSided && kind !== 'tree' ? leafMaterial : material, farColor, leafy, ...(far && { standin: far.geometry, farLeafy: far.leafy }) };
+      return { name, geometry, material: twoSided && kind !== 'tree' ? leafMaterial : material, farColor, ...(far && { standin: far.geometry }) };
     });
   }
   // Layout transforms exist only for the Blender studio. Runtime instances use
   // each model's ground origin, and keep the world's existing seeded transforms.
   disposeScene(scene);
-  // The models added after this (synthwave's) are never everyday ones.
-  const counts = Object.fromEntries(Object.entries(variants).map(([kind, list]) => [kind, list.length]));
   function variantFor(prop) {
-    const count = counts[prop.type] ?? 1;
+    const count = variants[prop.type]?.length ?? 1;
     if (prop.variant !== undefined && prop.variant >= 0) return Math.min(prop.variant, count - 1);
     const pool = Math.min(count, PROP_TYPES[prop.type]?.everyday ?? count);
     const seed = Math.imul(Math.round(prop.x * 8), 73856093) ^ Math.imul(Math.round(prop.z * 8), 19349663);
@@ -331,157 +327,9 @@ export function assembleNatureLibrary(scene, treeOverrides = new Map()) {
   return { variants, treeSources, material, stats, variantFor };
 }
 
-// The synthwave palms (scripts/build-palm.py): near-black, with neon frond
-// tips. Their material makes those bright vertex colours glow and leaves the
-// dark ones be; scenery shaders add their own work to it (userData.compile).
-// Double-sided: each leaflet is a single triangle.
-const PALMS = ['Palm_Tall', 'Palm_Leaning', 'Palm_Young'];
-export const PALM_FILES = [...PALMS.map(name => ['synthwave', name]), ...PALMS.map(name => ['distant-palms', `${name}_Far`])];
-// The palm in each pine's place: alpine and snow-dusted tall, windswept
-// leaning, the stunted treeline pine a young palm.
-const PALM_FOR_PINE = [0, 1, 0, 2];
-// How brightly a vertex colour glows in that material (and in glowLook).
-const GLOW_FROM = .3, GLOW_FULL = .6, GLOW_GAIN = 1.6;
-export function palmMaterial(name = 'Palm_Glow') {
-  const material = new THREE.MeshStandardMaterial({ name, color: '#ffffff', vertexColors: true, roughness: .9, side: THREE.DoubleSide });
-  const glow = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      totalEmissiveRadiance += vColor.rgb * smoothstep(${GLOW_FROM}, ${GLOW_FULL}, max(vColor.r, max(vColor.g, vColor.b))) * ${GLOW_GAIN};`);
-  };
-  material.onBeforeCompile = glow; material.customProgramCacheKey = () => 'palm-glow-1';
-  Object.assign(material.userData, { compile: glow, compileKey: 'palm-glow-1', glow: true }); // (glow: no per-prop tint)
-  return material;
-}
-// The palms join the trees as the variants after the rest (6–8), each with
-// its far model (standin: one geometry, in the palm's own metres). The world
-// never picks them; variantFor(prop, true) gives a pine's palm instead, as
-// the synthwave look grows them.
-export function addPalms(library, scene) {
-  scene.updateMatrixWorld(true);
-  const first = library.variants.tree.length, material = palmMaterial(), breaking = palmMaterial();
-  PALMS.forEach((name, i) => {
-    const { geometry, fragments } = assembleRoot(scene, name, 'tree'), standin = assembleRoot(scene, `${name}_Far`, 'standin').geometry;
-    library.variants.tree.push({ name, geometry, material, standin, glow: true });
-    library.treeSources.push({ fragments, vertexColors: true, variant: first + i, material: breaking });
-    library.stats.push({ name, kind: 'tree', triangles: geometry.attributes.position.count / 3, fragments: fragments.length });
-  });
-  disposeScene(scene);
-  const variantFor = library.variantFor;
-  library.variantFor = (prop, synthwave = false) => {
-    const variant = variantFor(prop);
-    return synthwave && prop.type === 'tree' && variant < PALM_FOR_PINE.length ? first + PALM_FOR_PINE[variant] : variant;
-  };
-  library.palms = { first, count: PALMS.length };
-  return library;
-}
-
-// What a glowing model looks like from far enough off that its neon lines
-// are thinner than a pixel: its colour and its glow, each averaged over its
-// surface (the faces seen from above or the side, not its underside). Far
-// stand-ins take these, so a prop neither lights up nor dims as it swaps.
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-export function glowLook(geometry) {
-  const position = geometry.getAttribute('position'), color = geometry.getAttribute('color'), index = geometry.index;
-  const at = k => index ? index.getX(k) : k, count = index ? index.count : position.count;
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), sum = [0, 0, 0], glow = [0, 0, 0];
-  let total = 0;
-  for (let t = 0; t < count; t += 3) {
-    const [i, j, k] = [at(t), at(t + 1), at(t + 2)];
-    a.fromBufferAttribute(position, i); b.fromBufferAttribute(position, j).sub(a); c.fromBufferAttribute(position, k).sub(a);
-    const normal = b.cross(c), area = normal.length() / 2;
-    if (area < 1e-9 || normal.y / (2 * area) < -.5) continue;
-    total += area;
-    for (const v of [i, j, k]) {
-      const rgb = [color.getX(v), color.getY(v), color.getZ(v)], lit = smooth(GLOW_FROM, GLOW_FULL, Math.max(...rgb)) * GLOW_GAIN;
-      for (let n = 0; n < 3; n++) { sum[n] += rgb[n] * area / 3; glow[n] += rgb[n] * lit * area / 3; }
-    }
-  }
-  return { color: new THREE.Color(...sum.map(v => v / total)), glow: new THREE.Color(...glow.map(v => v / total)) };
-}
-
-// Synthwave's cacti, rocks and boulders (scripts/build-synth-props.py), in
-// the same glowing material as the palms: each joins its kind after the
-// everyday ones, and variantFor(prop, true) gives it in their place. Far off
-// they are the everyday stand-ins' shapes, coloured and glowing as the model
-// does on average (glowLook).
-const SYNTH_PROPS = { cactus: ['Cactus_Synth_Saguaro', 'Cactus_Synth_Forked'], rock: ['Rock_Synth_A', 'Rock_Synth_B'], boulder: ['Boulder_Synth_A', 'Boulder_Synth_B'] };
-export const SYNTH_PROP_FILES = Object.values(SYNTH_PROPS).flat().map(name => ['synthwave', name]);
-export function addSynthProps(library, scene) {
-  scene.updateMatrixWorld(true);
-  const material = palmMaterial('Synth_Glow'), first = {};
-  for (const [kind, names] of Object.entries(SYNTH_PROPS)) {
-    first[kind] = library.variants[kind].length;
-    for (const name of names) {
-      const { geometry } = assembleRoot(scene, name, kind), far = glowLook(geometry);
-      library.variants[kind].push({ name, geometry, material, bounds: geometry.boundingBox.clone(), standinColor: far.color, standinGlow: far.glow });
-      library.stats.push({ name, kind, triangles: geometry.attributes.position.count / 3, fragments: 0 });
-    }
-  }
-  disposeScene(scene);
-  const variantFor = library.variantFor;
-  library.variantFor = (prop, synthwave = false) => {
-    const variant = variantFor(prop, synthwave);
-    return synthwave && first[prop.type] !== undefined && variant < first[prop.type] ? first[prop.type] + Math.min(variant, SYNTH_PROPS[prop.type].length - 1) : variant;
-  };
-  library.synthProps = first;
-  return library;
-}
-
-// The forests in synthwave: the same trees, logs and ferns, near-black, with
-// neon along the tips of their boughs and down the grooves in their bark, in the
-// palms' glowing material. Each is a copy of its model in colours of its own
-// (the shape is shared) and stands in its place there.
-const NEON_FOREST = {
-  giant: { spruce: ['#12e0d0', '#5a2bd0'], fir: ['#1fb8ff', '#4a2bd0'], cedar: ['#35f0a0', '#c02890'], hemlock: ['#2fe8e0', '#5a2bd0'], maple: ['#ff3fa8', '#8a2be0'], snag: ['#ff3fa8', '#b02ae0'], redwood: ['#a24bff', '#ff5a3a'], whitefir: ['#4fd8ff', '#6a3bd0'], sugarpine: ['#ff6ad0', '#8a2be0'] },
-  sequoia: { giant: ['#a24bff', '#ff4f30'], ancient: ['#ff4fc0', '#ff4f30'] },
-  log: { nurse: ['#35f0a0', '#5a2bd0'], sequoia: ['#ff4fc0', '#ff4f30'], tunnel: ['#ff4fc0', '#ff4f30'] },
-  stump: { mossy: ['#35f0a0', '#5a2bd0'], sequoia: ['#ff4fc0', '#ff4f30'] },
-  fern: { sword: ['#22f0b0', '#22f0b0'], manzanita: ['#ff6ad0', '#ff4f30'] },
-  tree: { vine: ['#ff8a3f', '#c02890'], sapling: ['#2fe8e0', '#5a2bd0'] },
-};
-const NEON_DARK = [.012, .008, .026];
-// leafy: which points are leaves (all but wood-brown ones, if none is said to be).
-function neon(geometry, leafy, [leaf, bark]) {
-  const p = geometry.getAttribute('position'), c = geometry.getAttribute('color'), out = new THREE.BufferGeometry(), color = new Float32Array(p.count * 3);
-  const isLeaf = leafy?.some(Boolean) ? i => leafy[i] === 1 : i => c.getY(i) > c.getX(i) * 1.02;
-  geometry.computeBoundingBox();
-  const { min, max } = geometry.boundingBox, BANDS = 30, band = i => Math.min(BANDS - 1, Math.max(0, Math.floor((p.getY(i) - min.y) / (max.y - min.y || 1) * BANDS)));
-  // How far the boughs reach at each height, and how dark the grooves in the
-  // bark are (its darkest quarter) and how light sawn or broken wood is.
-  const reach = new Float32Array(BANDS), light = i => (c.getX(i) + c.getY(i) + c.getZ(i)) / 3;
-  const grain = [];
-  for (let i = 0; i < p.count; i++) if (isLeaf(i)) reach[band(i)] = Math.max(reach[band(i)], Math.hypot(p.getX(i), p.getZ(i))); else grain.push(light(i));
-  grain.sort((a, b) => a - b);
-  const at = share => grain[Math.floor((grain.length - 1) * share)] ?? 0, groove = [at(.1), at(.34) + 1e-4], sawn = at(.5) * 2.2;
-  const leafGlow = new THREE.Color(leaf), barkGlow = new THREE.Color(bark);
-  for (let i = 0; i < p.count; i++) {
-    const own = isLeaf(i), lit = own ? shadeStep(.7, 1.02, Math.hypot(p.getX(i), p.getZ(i)) / (reach[band(i)] || 1)) ** 1.6 * .85 : Math.max(1 - shadeStep(groove[0], groove[1], light(i)), shadeStep(sawn, sawn * 1.3, light(i))) * .7, glow = own ? leafGlow : barkGlow;
-    color.set([NEON_DARK[0] + glow.r * lit, NEON_DARK[1] + glow.g * lit, NEON_DARK[2] + glow.b * lit], i * 3);
-  }
-  out.setAttribute('position', p); out.setAttribute('normal', geometry.getAttribute('normal')); out.setAttribute('color', new THREE.BufferAttribute(color, 3));
-  out.computeBoundingBox(); out.computeBoundingSphere();
-  return out;
-}
-export function addNeonForest(library) {
-  const material = palmMaterial('Neon_Forest'), breaking = palmMaterial(), swaps = {};
-  for (const [kind, colours] of Object.entries(NEON_FOREST)) for (const [as, pair] of Object.entries(colours)) {
-    const variant = PROP_TYPES[kind].models.findIndex(model => model.as === as), model = library.variants[kind][variant];
-    const copy = { name: `${model.name}_Neon`, material, glow: true, geometry: neon(model.geometry, model.leafy, pair), ...(model.standin && { standin: neon(model.standin, model.farLeafy, pair) }) };
-    const to = library.variants[kind].push(copy) - 1;
-    (swaps[kind] ??= {})[variant] = to;
-    library.stats.push({ name: copy.name, kind, triangles: copy.geometry.attributes.position.count / 3, fragments: 0 });
-    const source = library.treeSources.find(({ type = 'tree', variant: of }) => kind === type && of === variant);
-    if (source) library.treeSources.push({ fragments: source.fragments.map(part => ({ ...part, geometry: neon(part.geometry, null, pair) })), vertexColors: true, type: kind, variant: to, material: breaking });
-  }
-  const variantFor = library.variantFor;
-  library.variantFor = (prop, synthwave = false) => synthwave && swaps[prop.type]?.[prop.variant] || variantFor(prop, synthwave);
-  library.neonForest = swaps;
-  return library;
-}
-
 export async function loadNatureLibrary() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // the models are packed (scripts/compress-models.mjs)
   const scenes = files => Promise.all(files.map(([folder, name]) => loader.loadAsync(fieldProp(folder, name).href))).then(loaded => joinScenes(loaded.map(gltf => gltf.scene)));
-  const [nature, sakura, palms, props] = await Promise.all([scenes(NATURE_FILES), loader.loadAsync(SAKURA_URL.href), scenes(PALM_FILES), scenes(SYNTH_PROP_FILES)]);
-  return addNeonForest(addSynthProps(addPalms(assembleNatureLibrary(nature, new Map([['Sakura_Blossom', assembleSakura(sakura.scene)]])), palms), props));
+  const [nature, sakura] = await Promise.all([scenes(NATURE_FILES), loader.loadAsync(SAKURA_URL.href)]);
+  return assembleNatureLibrary(nature, new Map([['Sakura_Blossom', assembleSakura(sakura.scene)]]));
 }

@@ -1,7 +1,6 @@
 import { PNG } from 'pngjs';
 import { test, expect, offline, picture, softwareRendering, within } from './harness.mjs';
 import { PROP_TYPES } from '../../prop-types.mjs';
-import { PALM_FILES, SYNTH_PROP_FILES } from '../../nature-models.mjs';
 
 // The order matters for speed only: tests that can share an open game stand
 // together, those that need the car where its world put it first (harness.mjs).
@@ -52,13 +51,9 @@ test('worker loading, actual WebGL rendering, and stationary scenery stay stable
   expect(state.grass.triangles).toBeLessThanOrEqual(175000); // High: 15-triangle tufts within 78 m
   expect(state.loading).toBe(false); expect(state.farTiles).toBe(81);
   expect(state.natureAsset.ready).toBe(true); expect(state.natureAsset.error).toBeNull();
-  // Every model in the nature library: each type's in prop-types.mjs (the cherry's under its own name), the palms and synthwave's props.
-  const everyday = Object.values(PROP_TYPES).flatMap(({ models }) => models.map(({ name }) => name === 'Sakura_Blossom' ? 'Sakura_Realistic' : name));
-  const neon = [...PALM_FILES, ...SYNTH_PROP_FILES].map(([, name]) => name).filter(name => !name.endsWith('_Far'));
-  // And the forests' plants again in neon, for synthwave: copies of everyday models. (The unit tests check that the great trees, logs, stumps and ferns each have one.)
-  const loaded = state.natureAsset.assets.map(({ name }) => name).sort(), copies = everyday.map(name => `${name}_Neon`).filter(name => loaded.includes(name));
-  expect(copies.length).toBeGreaterThan(0);
-  expect(loaded).toEqual([...everyday, ...neon, ...copies].sort());
+  // Every model in the nature library: each type's in prop-types.mjs (the cherry's under its own name).
+  const models = Object.values(PROP_TYPES).flatMap(({ models }) => models.map(({ name }) => name === 'Sakura_Blossom' ? 'Sakura_Realistic' : name));
+  expect(state.natureAsset.assets.map(({ name }) => name).sort()).toEqual(models.sort());
   expect(state.natureAsset.instances.tree).toBeGreaterThan(10); expect(state.natureAsset.instances.rock).toBeGreaterThan(0);
   expect(state.metrics.workerBuild.count).toBeGreaterThanOrEqual(162);
   // The car, including 32 submarine meshes. Stowed parts stay hidden so driving keeps its draw budget.

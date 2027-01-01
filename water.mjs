@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { waterWave, lakeExtent, offshore } from './lakes.mjs?v=crags-1';
 import { oceanTiles } from './oceans.mjs?v=crags-1';
-import { WATER_SHADE, causticTexture } from './underwater.mjs?v=crags-1';
+import { WATER_SHADE, causticTexture } from './underwater.mjs?v=plain-1';
 
 // How far out an ocean's detailed tiles reach.
 const OCEAN_NEAR = 620;
@@ -90,10 +90,10 @@ export function createWater(scene, fog = { uFogNear: { value: 350 }, uFogFar: { 
       uSkyTop: { value: new THREE.Color(light.skyTop ?? '#729eaf') }, uSkyBottom: { value: new THREE.Color(light.skyBottom ?? '#b9cdd0') },
       uSunDir: { value: (light.sunDirection ?? new THREE.Vector3(-.52, .8, .36)).clone().normalize() }, uSunColor: { value: new THREE.Color(light.sunColor ?? '#fff0d2') }, uCloudTone: { value: new THREE.Color(.87, .9, .87) }, uLight: ambient,
       // Set by setWeather: the sky's sunset glow (colour, true sun direction),
-      // cloud cover (amount, overcast deck), the far bank's tone (w: 1 in the
-      // real world, 0 in synth mode) and how rough rain and wind make the surface.
+      // cloud cover (amount, overcast deck), the far bank's tone and how rough
+      // rain and wind make the surface.
       uGlow: { value: new THREE.Color(0, 0, 0) }, uGlowDir: { value: new THREE.Vector3(0, 1, 0) }, uCloudCover: { value: new THREE.Vector2(.38, 0) },
-      uBank: { value: new THREE.Vector4(0, 0, 0, 0) }, uRough: { value: 0 } },
+      uBank: { value: new THREE.Color(0, 0, 0) }, uRough: { value: 0 } },
     vertexShader: `attribute float bedDepth; attribute vec2 lakeUV;
       uniform float uTime; varying vec3 vWorld; varying float vDepth; varying vec2 vLake; varying float vIce;
       #ifdef RIVER
@@ -128,7 +128,7 @@ export function createWater(scene, fog = { uFogNear: { value: 350 }, uFogFar: { 
       #else
       varying float vReach;
       #endif
-      uniform vec3 uShallow,uDeep,uSky,uSkyTop,uSkyBottom,uSunDir,uSunColor,uCloudTone,uLight,uGlow,uGlowDir,uDiveFog,uSub,uSubAlong; uniform vec4 uBank,uBelow;
+      uniform vec3 uShallow,uDeep,uSky,uSkyTop,uSkyBottom,uSunDir,uSunColor,uCloudTone,uLight,uGlow,uGlowDir,uDiveFog,uSub,uSubAlong,uBank; uniform vec4 uBelow;
       varying vec3 vWorld; varying float vDepth; varying vec2 vLake; varying float vIce;
       ${skyFunctions}
       ${WATER_SHADE}
@@ -223,8 +223,7 @@ export function createWater(scene, fog = { uFogNear: { value: 350 }, uFogFar: { 
           vec3 leaving=normalize(1.333*look+(sqrt(max(k,0.))-1.333*c)*m); leaving.y=max(leaving.y,.02);
           float toSun=max(dot(leaving,uSunDir),0.);
           vec3 above=skyAt(leaving,uDetail>.5)*vec3(.72,.98,1.)+uSunColor*(pow(toSun,380.)*7.+pow(toSun,26.)*.5);
-          vec3 glow=mix(vec3(.34,.08,.52),vec3(.06,.55,.62),uBank.w);
-          vec3 mirror=uSky*.62+glow*uLight*(.1+.55*smoothstep(.5,.78,foamNoise)*smoothstep(.1,.5,c)+.5*length(slope));
+          vec3 mirror=uSky*.62+vec3(.06,.55,.62)*uLight*(.1+.55*smoothstep(.5,.78,foamNoise)*smoothstep(.1,.5,c)+.5*length(slope));
           // (The sky fades into it as the lens goes under.)
           gl_FragColor=vec4(mix(mirror,above,window),smoothstep(.2,.7,uDive.y));
           #include <tonemapping_fragment>
@@ -242,7 +241,7 @@ export function createWater(scene, fog = { uFogNear: { value: 350 }, uFogFar: { 
         #else
         float sea=smoothstep(200.,420.,vReach);
         #endif
-        float swell=sea*uBank.w*mix(.4,1.,smoothstep(15.,160.,far));
+        float swell=sea*mix(.4,1.,smoothstep(15.,160.,far));
         vec3 r=reflect(-view,n); r.y=max(r.y,.02+.3*swell);
         vec3 sky=skyAt(normalize(r),uDetail>.5);
         // Low reflections mirror the far bank, not the sky. It rises about 14 m
@@ -253,14 +252,14 @@ export function createWater(scene, fog = { uFogNear: { value: 350 }, uFogFar: { 
         #else
         float reach=vReach;
         #endif
-        float bank=uBank.w*(1.-smoothstep(0.,clamp(14./reach,.01,.08),r.y))*(1.-smoothstep(abs(uFogNear),uFogFar,far+reach));
-        sky=mix(sky,uBank.rgb*uLight,bank);
+        float bank=(1.-smoothstep(0.,clamp(14./reach,.01,.08),r.y))*(1.-smoothstep(abs(uFogNear),uFogFar,far+reach));
+        sky=mix(sky,uBank*uLight,bank);
         float fresnel=.02+.98*pow(1.-max(dot(n,view),.27*swell),5.);
         // Light is absorbed with depth: clear turquoise edges, deep blue centre.
         // The water's own colour is lit by the scene: dim at night, warm at dusk.
         // Ponds and rivers cloud over within a few metres; a sea stays bright
         // over its reefs and shelves, and turns inky past the drop-off.
-        vec3 body=mix(uShallow*mix(vec3(1.),vec3(.78,1.12,1.2),sea*uBank.w),uDeep,1.-exp(-vDepth*mix(.3,.075,sea)));
+        vec3 body=mix(uShallow*mix(vec3(1.),vec3(.78,1.12,1.2),sea),uDeep,1.-exp(-vDepth*mix(.3,.075,sea)));
         body=mix(body,uDeep*vec3(.3,.46,.72),smoothstep(18.,125.,vDepth)*.85)*uLight;
         float mirrored=clamp(fresnel*1.15,0.,1.);
         #ifdef RIVER
@@ -270,8 +269,8 @@ export function createWater(scene, fog = { uFogNear: { value: 350 }, uFogFar: { 
         // (bent steeper by the surface), and what the surface mirrors hides
         // the rest.
         float murk=mix(.16,.97,1.-exp(-vDepth/sqrt(1.-(1.-view.y*view.y)*.563)*mix(.24,.075,sea)));
-        float alpha=mix(mix(.3,.97,1.-exp(-vDepth*mix(.5,.2,sea))),1.-(1.-mirrored)*(1.-murk),uBank.w);
-        mirrored=mix(mirrored,min(1.,mirrored/max(1.-(1.-mirrored)*(1.-murk),.01)),uBank.w);
+        float alpha=1.-(1.-mirrored)*(1.-murk);
+        mirrored=min(1.,mirrored/max(alpha,.01));
         #endif
         vec3 color=mix(body,sky,mirrored);
         // Sun glitter from the scene's actual sun: a broad sheen plus fine
@@ -279,9 +278,8 @@ export function createWater(scene, fog = { uFogNear: { value: 350 }, uFogFar: { 
         // tilt the surface, so the sparkle spreads with distance, keeping its
         // total light: a low sun lays a long path of light across the water.
         vec3 h=normalize(view+uSunDir); float nh=max(dot(n,h),0.);
-        // (Synth mode, uBank.w 0, keeps its sparkle as it was.)
-        float glint=320./(1.+smoothstep(60.,1200.,far)*9.*uBank.w+uRough*2.);
-        color+=uSunColor*(pow(nh,48.)*.1+pow(nh,glint)*(1.2+1.8*uDetail)*mix(.35+.65*near,(glint+2.)/322.,uBank.w));
+        float glint=320./(1.+smoothstep(60.,1200.,far)*9.+uRough*2.);
+        color+=uSunColor*(pow(nh,48.)*.1+pow(nh,glint)*(1.2+1.8*uDetail)*(glint+2.)/322.);
         // Shoreline foam: broken up by noise, lapping in and out over the shallows.
         float shore=1.-smoothstep(.05,.75,vDepth), lap=.5+.5*sin(uTime*1.3-vDepth*7.+foamNoise*4.);
         float foam=shore*smoothstep(.52,.78,foamNoise*.75+lap*.45)*near;
@@ -296,7 +294,7 @@ export function createWater(scene, fog = { uFogNear: { value: 350 }, uFogFar: { 
         if(uDive.x>0.){
           alpha*=1.-subBehind(-view)*uDive.x*.78*smoothstep(.05,1.7,vWorld.y-uSub.y)*(1.-smoothstep(15.,25.,far));
         }
-        gl_FragColor=vec4(color,mix(max(alpha,foam)*mix(1.,smoothstep(.015,.09,vDepth),uBank.w),1.,smoothstep(200.-125.*sea*uBank.w,400.-150.*sea*uBank.w,far)));
+        gl_FragColor=vec4(color,mix(max(alpha,foam)*smoothstep(.015,.09,vDepth),1.,smoothstep(200.-125.*sea,400.-150.*sea,far)));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #ifndef RIVER
@@ -489,23 +487,16 @@ export function createWater(scene, fog = { uFogNear: { value: 350 }, uFogFar: { 
     if (clouds) u.uCloudTone.value.copy(clouds);
   }
   const setDetail = on => { detail.value = on ? 1 : 0; dapple.value = on ? 1 : clearing.value; };
-  // The water's own colour, shallows and depths, for lakes and rivers alike;
-  // with none, each its usual colour.
-  const bases = [material, riverMaterial].map(m => [m.uniforms.uShallow.value.clone(), m.uniforms.uDeep.value.clone()]);
-  function setColors(shallow, deep) {
-    [material, riverMaterial].forEach((m, i) => { m.uniforms.uShallow.value.copy(shallow ?? bases[i][0]); m.uniforms.uDeep.value.copy(deep ?? bases[i][1]); });
-  }
   // The rest of the weather on the water, each frame. sky: the sky dome's
-  // uniforms, for its sunset glow and cloud cover; real: 0 in synth mode,
-  // whose sky has neither glow nor far banks to mirror; bank: the far bank's
-  // tone (woods, sand or snow), lit on the water by the scene's light;
-  // rough: 0 calm to 1, from rain and wind.
-  function setWeather(sky, real, bank, rough) {
+  // uniforms, for its sunset glow and cloud cover; bank: the far bank's tone
+  // (woods, sand or snow), lit on the water by the scene's light; rough: 0
+  // calm to 1, from rain and wind.
+  function setWeather(sky, bank, rough) {
     const u = material.uniforms;
-    u.uGlow.value.copy(sky.uSunColor.value).multiplyScalar(sky.uGlow.value * real); u.uGlowDir.value.copy(sky.uSunDir.value);
+    u.uGlow.value.copy(sky.uSunColor.value).multiplyScalar(sky.uGlow.value); u.uGlowDir.value.copy(sky.uSunDir.value);
     const cover = sky.uCover.value, deck = Math.min(1, Math.max(0, (cover - .12) / .33));
     u.uCloudCover.value.set(Math.min(1, Math.max(sky.uClouds.value, cover)), deck * deck * (3 - 2 * deck));
-    u.uBank.value.set(bank.r, bank.g, bank.b, real); u.uRough.value = rough * real;
+    u.uBank.value.copy(bank); u.uRough.value = rough;
   }
   // above: how high the lens is over the water (m), at level; color: the
   // water's just under the surface, and how far one sees in it (m); hazed:
@@ -526,6 +517,6 @@ export function createWater(scene, fog = { uFogNear: { value: 350 }, uFogFar: { 
       material.uniforms.uDiveFog.value.copy(tint).convertLinearToSRGB();
     }
   }
-  return { sync, install, update, clear, installDistant, setDetail, setSky, setColors, setWeather, setDive, riverMesh, riverWarmup: new THREE.Mesh(new THREE.BufferGeometry(), riverMaterial), drainSplashes: () => splashes.splice(0), causticUniforms: { uTime: time, uCausticLake: caustic, uDive: dive, uCaustics: caustics, uDapple: dapple, uBelow: below, uUnder: under }, caustics, get distantCount() { return distantCount; }, wants: id => wanted.has(id), get ready() { return patches.size === wanted.size; },
+  return { sync, install, update, clear, installDistant, setDetail, setSky, setWeather, setDive, riverMesh, riverWarmup: new THREE.Mesh(new THREE.BufferGeometry(), riverMaterial), drainSplashes: () => splashes.splice(0), causticUniforms: { uTime: time, uCausticLake: caustic, uDive: dive, uCaustics: caustics, uDapple: dapple, uBelow: below, uUnder: under }, caustics, get distantCount() { return distantCount; }, wants: id => wanted.has(id), get ready() { return patches.size === wanted.size; },
     get count() { return patches.size; }, get wakeCount() { return ripples.length; } };
 }

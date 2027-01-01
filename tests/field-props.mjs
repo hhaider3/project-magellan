@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { fieldPropPath, joinScenes } from '../nature-models.mjs';
 import { assembleSakura } from '../sakura-model.mjs';
 
-// files: [folder, name] pairs (NATURE_FILES, PALM_FILES, SYNTH_PROP_FILES).
+// files: [folder, name] pairs (NATURE_FILES).
 // Returns the joined scene, and each file's path, bytes and glTF JSON.
 export async function loadFieldProps(files) {
   const loaded = await Promise.all(files.map(async ([folder, name]) => {

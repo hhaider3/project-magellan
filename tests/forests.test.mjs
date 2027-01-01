@@ -6,15 +6,15 @@ import { REGIONS, regionCalled } from '../regions.mjs';
 import { PROP_TYPES, VARIANT, breaksAt, farModelName, farShape } from '../prop-types.mjs';
 import { HOLLOW, TUNNEL, gapTo, hollowSolids, tunnelSolids } from '../logs.mjs';
 import { ROAD_HALF } from '../roads.mjs';
-import { addNeonForest, assembleNatureLibrary, fieldPropPath, NATURE_FILES } from '../nature-models.mjs';
+import { assembleNatureLibrary, fieldPropPath, NATURE_FILES } from '../nature-models.mjs';
 import { wingStrikes } from '../flight-motion.mjs';
 import { createTreeBreakage } from '../tree-breakage.mjs';
 import * as THREE from '../vendor/three.module.js';
 import { loadFieldProps, cherry } from './field-props.mjs';
 import { sharedWorld } from './worlds.mjs';
 
-// The game's models, with synthwave's copies of the forests' own.
-const library = addNeonForest(assembleNatureLibrary((await loadFieldProps(NATURE_FILES)).scene, cherry()));
+// The game's models.
+const library = assembleNatureLibrary((await loadFieldProps(NATURE_FILES)).scene, cherry());
 const FORESTS = ['rainforest', 'sequoia'].map(id => regionCalled(id)), SEEDS = [3, 42];
 // Everything that grows within `reach` chunks of where a drive in a region starts.
 function propsOf(world, region, reach = 3) {
@@ -163,7 +163,6 @@ test('a log comes apart in closed lengths of itself, open where it was hit', () 
     assert.ok(as === 'nurse' ? shown().length === 6 : shown().length < 12 && shown().length >= 8, `${as}: ${shown().length} left`);
     effect.update(3, ground); assert.equal(shown().length, 0);
   }
-  assert.equal(library.treeSources.filter(({ type }) => type === 'log').length, 6, 'and so do the synthwave copies');
 });
 
 test('every vehicle drives through the hollow of an ancient sequoia, both ways, and only there', () => {
@@ -201,7 +200,7 @@ test('no car brings down a great tree, and its trunk narrows for what flies past
   assert.equal(past.z, z, 'clear of the trunk 45 m up');
 });
 
-test('every great tree has a far model of the same height that is far lighter, and neon ones for synth mode', async () => {
+test('every great tree has a far model of the same height that is far lighter', async () => {
   for (const type of ['giant', 'sequoia', 'log']) PROP_TYPES[type].models.forEach(({ name, height, long }, variant) => {
     const { geometry, standin } = library.variants[type][variant], count = g => g.attributes.position.count / 3;
     geometry.computeBoundingBox();
@@ -215,12 +214,7 @@ test('every great tree has a far model of the same height that is far lighter, a
     if (type !== 'log') assert.ok(Math.abs(near[0] - (height ?? PROP_TYPES[type].height)) < 1.5, `${name} is ${near[0]} m tall`);
     if (long) assert.ok(Math.abs(near[2] / 2 - long) < 1.5, `${name} is ${near[2]} m long`);
   });
-  for (const type of ['giant', 'sequoia', 'log', 'stump', 'fern']) PROP_TYPES[type].models.forEach((_, variant) => {
-    const lit = library.variants[type][library.variantFor({ type, variant, x: 0, z: 0 }, true)], colour = lit.geometry.attributes.color.array;
-    assert.ok(lit.glow && lit.geometry.attributes.position === library.variants[type][variant].geometry.attributes.position, 'the same shape');
-    assert.ok(colour.some(v => v > .6) && colour.filter(v => v < .1).length > colour.length / 3, `${type} ${variant} glows here and there`);
-  });
-  // So is the ancient sequoia's hollow: looking along it, nothing crosses where a car goes.
+  // The ancient sequoia's hollow is open: looking along it, nothing crosses where a car goes.
   const trunk = library.variants.sequoia[VARIANT.sequoia.ancient].geometry.attributes.position;
   for (let x = -HOLLOW.half + .08; x < HOLLOW.half; x += .3) for (let y = .4; y < 5.6; y += .4) {
     if (y > 2.2 && Math.abs(x) > 1.1 || y > 3.2 && Math.abs(x) > .6) continue;
@@ -229,7 +223,7 @@ test('every great tree has a far model of the same height that is far lighter, a
       assert.ok(!(a > 0 && b > 0 && c > 0 || a < 0 && b < 0 && c < 0), `wood across the hollow at ${x.toFixed(1)}, ${y.toFixed(1)}`);
     }
   }
-  // The way through the tunnel log is open.
+  // So is the way through the tunnel log.
   const tunnel = library.variants.log[VARIANT.log.tunnel].geometry.attributes.position;
   for (let i = 0; i < tunnel.count; i++) assert.ok(!(Math.abs(tunnel.getZ(i)) < TUNNEL.half - .15 && tunnel.getY(i) < TUNNEL.roof - .1), 'something hangs in the way');
 });

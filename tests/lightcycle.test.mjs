@@ -6,22 +6,17 @@ import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../vendor/libs/meshopt_decoder.module.js';
 import { createWorld, createVehicle, stepVehicle, recoverVehicle, FIXED_DT, groundAt } from '../world.mjs';
 import { toggleFlight } from '../flight-motion.mjs';
-import { vehicleForTheme, vehicleOrder } from '../vehicle-specs.mjs';
+import { VEHICLE_ORDER, vehicleOr } from '../vehicle-specs.mjs';
 import { createCycleTrail, TRAIL_CAPACITY, TRAIL_LIFE, TRAIL_SPACING } from '../cycle-trail.mjs';
 import { createShowroom } from '../garage.mjs';
 import { CYCLE_LEAN } from '../cycle-motion.mjs';
 
 const flat = { surface: () => 0, gradient: () => ({ x: 0, z: 0 }), roadAt: () => ({ d: 0 }) };
 
-test('the light cycle is in both modes, and comes first in Synth; invalid saved choices and URLs fall back', () => {
-  assert.deepEqual(vehicleOrder(false), ['atlas', 'roadster', 'lightcycle']);
-  assert.deepEqual(vehicleOrder(true), ['lightcycle', 'atlas', 'roadster']);
-  assert.equal(vehicleForTheme('lightcycle', false), 'lightcycle');
-  assert.equal(vehicleForTheme(undefined, false), 'atlas');
-  assert.equal(vehicleForTheme(undefined, true), 'lightcycle');
-  assert.equal(vehicleForTheme('roadster', false), 'roadster');
-  assert.equal(vehicleForTheme('atlas', true), 'atlas');
-  assert.equal(vehicleForTheme('obsolete', false), 'atlas');
+test('the light cycle is the third vehicle; invalid saved choices and URLs fall back to the ATLAS', () => {
+  assert.deepEqual(VEHICLE_ORDER, ['atlas', 'roadster', 'lightcycle']);
+  for (const kind of VEHICLE_ORDER) assert.equal(vehicleOr(kind), kind);
+  for (const kind of [undefined, null, 'obsolete']) assert.equal(vehicleOr(kind), 'atlas');
 });
 
 test('the light cycle drives, turns and jumps without transforming', () => {
@@ -117,7 +112,6 @@ test('a bridge over water is land to the bike', () => {
 
 test('a recovery does not refill the neon boost', () => {
   const world = createWorld(3);
-  world.setSynthwave(true);
   const water = world.starterLake, bike = createVehicle(world, water.x, water.z, 0, 'lightcycle');
   bike.neonCharge = .4; bike.distance = 125;
   assert.equal(recoverVehicle(bike, world), true);

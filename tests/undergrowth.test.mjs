@@ -105,7 +105,7 @@ test('a chunk built when none is drawn shows its floor once the quality is turne
   assert.equal(at(x, z), 0);
 });
 
-test('chunks may go while nothing is animated, as in the synthwave world', () => {
+test('chunks may go while nothing is animated', () => {
   const forest = forests.rainforest, { system, at, chunks } = floorIn(forest, floors.high), { x, z } = forest.at, all = at(x, z);
   for (let frame = 0; frame < 3; frame++) for (const { object, cx, cz } of chunks) system.update(object, cx, cz, x, z);
   for (const { object } of chunks) system.dispose(object);
