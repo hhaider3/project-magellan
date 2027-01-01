@@ -52,7 +52,8 @@ import { createRise, PACE_SECONDS, RISE_SECONDS } from './rise.mjs?v=crags-1';
 import { across, createChart, down, drawCar, drawSite, strokeRoads } from './chart.mjs?v=crags-1';
 import { createMapView } from './map-view.mjs?v=crags-1';
 import { STRATA_GLSL, TEXELS, strataTexels } from './strata.mjs?v=crags-1';
-import { CRAG_TEXELS, CRAGS_GLSL, cragTexels } from './crags.mjs?v=crags-1';
+import { CRAG_TEXELS, CRAGS_GLSL, cragTexels } from './crags.mjs?v=rock-1';
+import { landMixes, landParts } from './land-parts.mjs?v=rock-1';
 import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=crags-1';
 import { createMotionBlur } from './motion-blur.mjs?v=blur-5';
 import { BAYER, createSixteenBit, pixelGrid } from './sixteen-bit.mjs?v=16bit-1';
@@ -694,7 +695,7 @@ Object.assign(strataStrip, { colorSpace: THREE.SRGBColorSpace, magFilter: THREE.
 const strataLook = { uStrata: { value: strataStrip } };
 // The mountains' broken rock, a square that repeats (crags.mjs).
 const cragSquare = new THREE.DataTexture(cragTexels(), CRAG_TEXELS, CRAG_TEXELS, THREE.RGBAFormat);
-Object.assign(cragSquare, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true });
+Object.assign(cragSquare, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
 const cragLook = { uCrags: { value: cragSquare } };
 const grass = createGrass(streamUniforms.uStreamCenter, levels[qualityLevel].grass, roadLook);
 // The forests' floor: ferns, moss, flowers and what the trees shed.
@@ -708,12 +709,14 @@ const roadTexture = data => {
 };
 // Far tiles have no detail map: a blank one stands in (no solid lines, dips or junctions).
 const blankRoadInfo = new THREE.DataTexture(new Uint8Array([0, 0, 255, 128]), 1, 1, THREE.RGBAFormat); blankRoadInfo.needsUpdate = true;
-function terrainSurface(roadMap, size, roadInfo = null) {
-  const texture = roadTexture(roadMap), detail = roadInfo ? roadTexture(roadInfo) : blankRoadInfo;
+// parts: what the tile has on it (land-parts.mjs). Its shader has only those.
+function terrainSurface(parts, size, roadMap = null, roadInfo = null) {
+  const road = parts.includes('ROAD'), texture = road && roadMap ? roadTexture(roadMap) : blankRoadInfo, detail = road && roadInfo ? roadTexture(roadInfo) : blankRoadInfo;
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
+  for (const part of parts) material.defines[`LAND_${part}`] = '';
   material.onBeforeCompile = shader => { compileTerrain(shader); Object.assign(shader.uniforms, { uRoadMap: { value: texture }, uRoadInfo: { value: detail }, uRoadSize: { value: size } }); };
-  material.customProgramCacheKey = () => 'terrain-roads-10';
-  material.userData.roadMaps = roadInfo ? [texture, detail] : [texture];
+  material.customProgramCacheKey = () => 'terrain-roads-12';
+  material.userData.roadMaps = [texture, detail].filter(map => map !== blankRoadInfo);
   return material;
 }
 const disposeSurface = material => { material.userData.roadMaps?.forEach(texture => texture.dispose()); material.dispose(); };
@@ -742,6 +745,9 @@ function compileTerrain(shader) {
   shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=mix(mix(objectNormal,coarseNormal,terrainBlend()),ultraNormal,ultraBlend());');
   shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvColor=mix(mix(vColor,coarseColor,terrainBlend()),ultraColor,ultraBlend());vMade=mix(mix(makeup,coarseMakeup,terrainBlend()),ultraMakeup,ultraBlend());vBeds=mix(mix(beds.x,beds.y,terrainBlend()),beds.z,ultraBlend());vCrags=beds.w;');
   shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y=mix(mix(position.y,coarseHeight,terrainBlend()),ultraHeight,ultraBlend());\nvGroundXZ=(modelMatrix*vec4(position,1.0)).xz;vGroundWorld=(modelMatrix*vec4(transformed,1.0)).xyz;vRoadUV=roadUV(position.xz);');
+  // LAND_ROAD, LAND_BEDS, LAND_ROCK: whether the tile has any. LAND_CLOSE:
+  // whether it is ever within 384 m of the car, where the finest detail shows
+  // (land-parts.mjs).
   // vMade: what the ground is made of, shares of grass, sand, snow and rock
   // (terrain.mjs). Never judged by colour: pale ground isn't always snow.
   // vBeds: how much its rock lies in coloured beds (strata.mjs). vCrags: how
@@ -766,7 +772,10 @@ function compileTerrain(shader) {
   shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
     {vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1);det=abs(det)<1e-10?1e-10:det;
     vec3 rise=(dFdx(terrainBump)*r1+dFdy(terrainBump)*r2)/det;normal=normalize(normal-rise*min(1.0,.4/max(length(rise),1e-6)));
-    if(terrainCrags!=vec3(0.0))normal=cragNormal(normal,(viewMatrix*vec4(terrainCrags,0.0)).xyz,directionalLights[0].direction);}`);
+    #ifdef LAND_ROCK
+    if(terrainCrags!=vec3(0.0))normal=cragNormal(normal,(viewMatrix*vec4(terrainCrags,0.0)).xyz,directionalLights[0].direction);
+    #endif
+    }`);
   shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=terrainRough;');
   shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
     // Wet roads mirror the sky, most at grazing angles.
@@ -777,6 +786,7 @@ function compileTerrain(shader) {
     // side of it, where its centre-line dashes fall, how near another road is,
     // and (near chunks) solid lines, dips and junctions.
     vec2 p=vGroundXZ;
+    #ifdef LAND_ROAD
     vec4 road=texture2D(uRoadMap,vRoadUV), info=texture2D(uRoadInfo,vRoadUV);
     float d=road.r*12.75, dashes=road.g*2.0-1.0, otherRoad=road.b*25.5, lateral=(road.a*2.0-1.0)*4.0, junction=(info.b*255.0-128.0)*.05;
     // The road's kind and its centre line (roads.mjs): dashed, solid, a
@@ -789,6 +799,7 @@ function compileTerrain(shader) {
     float zone=1.0-smoothstep(-.4,0.0,junction), join=clamp(.5+.1*(otherRoad-d),0.0,1.0), rd=mix(d,mix(otherRoad,d,join)-5.0*join*(1.0-join),zone);
     // Derivatives outside the branch.
     float aa=max(fwidth(rd),.04), aaSide=max(fwidth(lateral),.02), aaJunction=max(fwidth(junction),.03);
+    #endif
     // Ground metres per pixel. Detail finer than about two pixels can't be
     // shown: sampled anyway, each frame lands on different grains and the
     // ground crawls as you move. So each pattern fades to its average there.
@@ -798,11 +809,13 @@ function compileTerrain(shader) {
     float synthRoad=0.0, synthEdge=0.0, synthCentre=0.0;
     if(uSynth>.5){
       // Only the roads' shape and lines show under its glass.
+      #ifdef LAND_ROAD
       if(rd<7.6+aa){
         float asphalt=1.0-smoothstep(4.65-aa-dirt*.15,4.65+aa+dirt*.15,rd);
         ${roadLinesGlsl}
         synthRoad=asphalt; synthEdge=edge*asphalt; synthCentre=max(centre,stop)*asphalt*(1.0-dirt);
       }
+      #endif
     }else{
     // Rain darkens the ground a little and the roads more; wet asphalt and
     // puddles turn glossy and mirror the sky (terrainMirror, after lighting).
@@ -814,6 +827,7 @@ function compileTerrain(shader) {
     bool drowned=uCausticLake.z>0.0&&vGroundWorld.y<uCausticLake.w&&distance(p,uCausticLake.xy)<uCausticLake.z;
     if(uSnowCover>0.0&&!drowned){float level=abs(normalize(cross(dFdx(vGroundWorld),dFdy(vGroundWorld))).y);fallen=uSnowCover*.62*smoothstep(.55,.85,level);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.77,.78),fallen);}
     // Away from roads (most of the ground) the asphalt work is skipped.
+    #ifdef LAND_ROAD
     if(rd<7.6+aa){
       vec3 base=diffuseColor.rgb;
       // What lies beside the road: sand (rain beats it down) or snow, with any
@@ -894,6 +908,7 @@ function compileTerrain(shader) {
       terrainMirror=min(1.0,asphalt*uWet*(.32+.25*tracks)+puddle*.7);
       }
     }
+    #endif
     // The land off the road, by what it is made of: meadow, sand, snow, and
     // the rest (dry ground, scree and bare rock), each with its own
     // small-scale texture so no region reads as a smooth 4 m gradient. Every
@@ -905,19 +920,32 @@ function compileTerrain(shader) {
     float landRock=max(0.0,1.0-landSand-landSnow-landGreen), offRoad=1.0-shoulder;
     // Map-laid patterns only on ground that faces up: on a steep face they
     // would stretch into streaks (rock faces get strata below instead).
-    float upright=abs(normalize((vec4(vNormal,0.0)*viewMatrix).xyz).y), facingUp=smoothstep(.55,.8,upright);
+    vec3 facing=normalize((vec4(vNormal,0.0)*viewMatrix).xyz);
+    float upright=abs(facing.y), facingUp=smoothstep(.55,.8,upright);
     float seen=distance(cameraPosition,vGroundWorld);
+    // How much is rock broken into crags (below): none under deep snow. It
+    // hides the patterns laid on the land here, so where it is whole they are
+    // never worked out: mountains fill the view from afar.
+    float snowy=vMade.z, crags=0.0;
+    #ifdef LAND_ROCK
+    crags=vCrags*(1.0-vBeds)*offRoad*(1.0-(drowned?0.0:uSnowCover*.8))*(1.0-smoothstep(.86,.95,snowy))*smoothstep(.4,.8,vMade.w/max(1.0-snowy,.04));
+    #endif
+    float blotch=.5, speckA=0.0, speckB=0.0;
+    if(crags<.99){
     // Broad lush and dry blotches (18 m and 7.7 m) as far as they can be shown.
-    float blotch=.5+(smoothGrain(p*.055)-.5)*.65*(1.0-smoothstep(5.0,13.0,foot))+(smoothGrain(p*.13+3.0)-.5)*.35*(1.0-smoothstep(2.0,5.5,foot));
+    blotch=.5+(smoothGrain(p*.055)-.5)*.65*(1.0-smoothstep(5.0,13.0,foot))+(smoothGrain(p*.13+3.0)-.5)*.35*(1.0-smoothstep(2.0,5.5,foot));
     // Fine speckle (56 cm and 24 cm), faded out by 140 m: only worked out closer.
-    float close=1.0-smoothstep(35.0,140.0,seen), speckA=0.0, speckB=0.0;
+    #ifdef LAND_CLOSE
+    float close=1.0-smoothstep(35.0,140.0,seen);
     if(close>0.0){speckA=(smoothGrain(p*1.8)-.5)*(1.0-smoothstep(.15,.4,foot))*close;speckB=(smoothGrain(p*4.1+7.0)-.5)*(1.0-smoothstep(.07,.18,foot))*close;}
+    #endif
+    }
     // Wind ripples on sand, 1.3 m apart, curving with the blotches and
     // lying in patches; softened at speed (uCalm), where stripes this
     // regular would strobe.
     float ripple=sin(dot(p,vec2(3.86,2.9))+blotch*9.0)*(1.0-smoothstep(.08,.25,foot))*smoothstep(.3,.6,blotch)*(1.0-uCalm);
     // Rock faces (steep, bare): strata below take over from the map-laid patterns.
-    float cliff=(1.0-smoothstep(.7,.92,upright))*landRock*offRoad, laidFlat=facingUp*offRoad*(1.0-.75*cliff);
+    float cliff=(1.0-smoothstep(.7,.92,upright))*landRock*offRoad, laidFlat=facingUp*offRoad*(1.0-.75*cliff)*(1.0-crags);
     // Meadow: grass speckle; sand: fine grain and ripples; snow: soft
     // drifts; dry ground, scree and rock: coarser mottling.
     float tone=landGreen*((speckA*.6+speckB*.4)*.2+(blotch-.5)*.16)
@@ -936,6 +964,7 @@ function compileTerrain(shader) {
     // The Canyons' rock, in level beds of its own colours: whole on the
     // cliffs, streaked with dark varnish, and in the dust and rubble on the
     // slopes and ledges between them.
+    #ifdef LAND_BEDS
     if(vBeds>.004){
       float steep=vBeds*offRoad*(1.0-smoothstep(.72,.95,upright)), bedAt=vGroundWorld.y+(blotch-.5)*2.2;
       vec3 rock=strata(bedAt)*(1.0-.42*varnish(p,foot))*(.93+.14*blotch)*(1.0-.18*uWet);
@@ -944,15 +973,16 @@ function compileTerrain(shader) {
       terrainBump+=steep*(dot(rock,vec3(.5))*1.1+(smoothGrain(p*.55)-.5)*.5*(1.0-smoothstep(.3,1.2,foot)));
       cliff*=1.0-vBeds;
     }
+    #endif
     // Everywhere but in sandstone country bare rock is broken into crags:
     // buttresses, slabs and blocks, lit and shaded a pixel at a time, and
     // strewn more thinly over scree and the gentler slopes. Where snow thins
     // out over it, it lies on the ledges and in the clefts, and the rest of the
     // rock shows its own colour (what is left of the land's with the snow taken out).
-    float snowy=vMade.z, crags=vCrags*(1.0-vBeds)*offRoad*(1.0-(drowned?0.0:uSnowCover*.8))*(1.0-smoothstep(.93,.98,snowy))*smoothstep(.4,.8,vMade.w/max(1.0-snowy,.04));
+    #ifdef LAND_ROCK
     if(crags>.004){
       float bare=mix(.5,1.0,1.0-smoothstep(.75,.95,upright));
-      vec3 facing=normalize((vec4(vNormal,0.0)*viewMatrix).xyz), white=vec3(.76,.78,.77);
+      vec3 white=vec3(.76,.78,.77);
       vec2 rock=crag(vGroundWorld,worldX,worldY,facing,foot,terrainCrags);
       float ledge=facing.y*dot(terrainCrags,facing)-terrainCrags.y, lies=smoothstep(.3,.7,snowy+4.0*snowy*(1.0-snowy)*(ledge*.7-rock.x*.2));
       vec3 stone=max((diffuseColor.rgb-white*snowy)/max(1.0-snowy,.1),vec3(.03));
@@ -963,17 +993,23 @@ function compileTerrain(shader) {
       terrainCrags*=crags*bare*(1.0-.8*lies);
       cliff*=1.0-crags;
     }
+    #endif
     // Rock faces: beds of harder and softer rock, level across the face and
     // gently warped, 6.5 m and 1.9 m thick. Each fades where a pixel spans
     // much of a bed, and the thin ones before the far terrain's morph.
     if(cliff>0.0){
-      float bedY=vGroundWorld.y+(blotch-.5)*2.5, broad=1.0-smoothstep(.15,.45,bedSpan/6.5), thin=(1.0-smoothstep(.15,.45,bedSpan/1.9))*(1.0-smoothstep(150.0,210.0,seen));
-      float beds=(rockBed(bedY/6.5,3.0,bedSpan/6.5)-.5)*.6*broad+(rockBed(bedY/1.9,11.0,bedSpan/1.9)-.5)*.4*thin;
+      float bedY=vGroundWorld.y+(blotch-.5)*2.5, broad=1.0-smoothstep(.15,.45,bedSpan/6.5);
+      float beds=(rockBed(bedY/6.5,3.0,bedSpan/6.5)-.5)*.6*broad;
+      #ifdef LAND_CLOSE
+      float thin=(1.0-smoothstep(.15,.45,bedSpan/1.9))*(1.0-smoothstep(150.0,210.0,seen));
+      beds+=(rockBed(bedY/1.9,11.0,bedSpan/1.9)-.5)*.4*thin;
+      #endif
       diffuseColor.rgb*=1.0+beds*.65*cliff;
       terrainBump+=beds*cliff*.35;
     }
     // Sunlight focused by the waves dances over the bed of the lake nearest
     // the camera (xy centre, z reach, w surface level; reach 0 turns it off).
+    #ifdef LAND_CLOSE
     float underwater=uCausticLake.w-vGroundWorld.y;
     if(uDapple>0.0&&uCausticLake.z>0.0&&underwater>.02&&distance(p,uCausticLake.xy)<uCausticLake.z){
       float fade=(1.0-smoothstep(mix(35.0,60.0,uDive.y),mix(75.0,110.0,uDive.y),distance(cameraPosition,vGroundWorld)))*smoothstep(.02,.35,underwater)*exp(-underwater*mix(.16,.045,uDive.y))*uDapple;
@@ -985,6 +1021,7 @@ function compileTerrain(shader) {
       }
       if(fade>.0)diffuseColor.rgb*=1.0+causticLight(p+vGroundWorld.y*.35)*mix(.45,.72,uDive.y)*uSunlit*fade;
     }
+    #endif
     }
     // Synthwave: dark glass ruled by a glowing grid, magenta on the low
     // ground and cyan up the mountains; black, glossy roads with neon lines.
@@ -1160,7 +1197,7 @@ function buildChunk({ cx, cz, ground: groundData, roadMap, roadInfo, river, brid
   const group = new THREE.Group(); group.position.set(cx * CHUNK, 0, cz * CHUNK);
   props = props.filter(p => !world.brokenProps.has(p.id));
   const propInstances = new Map(), propMeshes = [];
-  const ground = new THREE.Mesh(geometryFromData(groundData), terrainSurface(roadMap, CHUNK, roadInfo));
+  const ground = new THREE.Mesh(geometryFromData(groundData), terrainSurface(landParts(groundData, roadMap), CHUNK, roadMap, roadInfo));
   ground.geometry.userData.owned = true;
   // The ground casts as well as receives: otherwise a tree's low-sun shadow
   // passes through its own hill and lands beyond it, floating on lit ground.
@@ -1908,12 +1945,12 @@ function processStreaming() {
       { const chunk = chunks.get(`${job.cx},${job.cz}`); chunk.group.visible = Math.max(Math.abs(job.cx - lastCX), Math.abs(job.cz - lastCZ)) <= view; if (chunk.riverMesh) chunk.riverMesh.visible = chunk.group.visible; }
       refreshFarTile(Math.floor(job.cx / 4), Math.floor(job.cz / 4));
     } else if (job.kind === 'ultra') {
-      const tile = new THREE.Mesh(geometryFromData(job.ground), terrainSurface(job.roadMap, ULTRA_SIZE, job.roadInfo));
+      const tile = new THREE.Mesh(geometryFromData(job.ground), terrainSurface(landParts(job.ground, job.roadMap), ULTRA_SIZE, job.roadMap, job.roadInfo));
       tile.position.set(job.cx * ULTRA_SIZE, 0, job.cz * ULTRA_SIZE);
       tile.userData = { cx: job.cx, cz: job.cz, split: job.ground.split };
       ultraTiles.set(`${job.cx},${job.cz}`, tile); refreshUltraTile(tile); settle(tile); scene.add(tile);
     } else {
-      const tile = new THREE.Mesh(geometryFromData(job.ground), terrainSurface(job.roadMap, FAR_SIZE, job.roadInfo));
+      const tile = new THREE.Mesh(geometryFromData(job.ground), terrainSurface(landParts(job.ground, job.roadMap), FAR_SIZE, job.roadMap, job.roadInfo));
       tile.position.set(job.cx * FAR_SIZE, 0, job.cz * FAR_SIZE);
       tile.userData = { cx: job.cx, cz: job.cz, split: job.ground.split }; tile.receiveShadow = true;
       if (job.river) { tile.userData.river = waterSystem.riverMesh(job.river); scene.add(tile.userData.river); }
@@ -1976,6 +2013,11 @@ const roadsideWarmup = new THREE.Mesh(emptyTriangle, roadsideMaterial);
 roadsideWarmup.castShadow = true;
 const rockWarmup = new THREE.Mesh(emptyTriangle, rockMaterial), rockStandinWarmup = new THREE.Mesh(emptyTriangle, rockStandinMaterial);
 rockWarmup.castShadow = rockWarmup.receiveShadow = true;
+// The ground's shaders, one for each mix of what a tile can have on it. They
+// stay in the scene, drawn only for the frame after the shadows they are built
+// for may have changed, and never thrown away: a mix met again is never built anew.
+const groundWarmup = new THREE.Group(); groundWarmup.visible = false; scene.add(groundWarmup);
+for (const parts of landMixes) { const mesh = new THREE.Mesh(emptyTriangle, terrainSurface(parts, CHUNK)); mesh.frustumCulled = false; mesh.receiveShadow = true; groundWarmup.add(mesh); }
 // Every scenery model's material (and the far cherry's and palm's), as one zero-size instance each: a world
 // with no cherry grove near the start would otherwise set up the textured
 // cherry's shaders in the frame the first grove streams in (about 300 ms).
@@ -2013,6 +2055,7 @@ function precompileShaders() {
   if (natureWarm) scene.add(natureWarm);
   nearWater = findWater();
   if (nearWater && !reef) createUnderwater();
+  groundWarmup.visible = true;
   renderer.compile(scene, camera);
   const warmups = [grass.warmup, undergrowth.warmup, waterSystem.riverWarmup, bridgeWarmup, roadsideWarmup, rockWarmup, rockStandinWarmup];
   for (const warmup of warmups) renderer.compile(warmup, camera, scene);
@@ -2033,6 +2076,7 @@ function precompileShaders() {
   if (direct) motionBlur.release(); // (its shaders are built; its full-size targets wait until it's turned on)
   plumes?.update({}, 1, 0); lightning.warm(false); petals.warm(false); cycleTrail.warm(false); weatherFx.warm(false); reef?.warm(false); depths?.warm(false); reefReady = Boolean(reef);
   for (const warmup of warmups) scene.remove(warmup);
+  groundWarmup.visible = false;
   if (natureWarm) { scene.remove(natureWarm); natureWarm.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); }
   started = wasStarted; resetCamera();
   if (!testMode && !muted) initAudio(false); // (test modes start muted)
@@ -2694,7 +2738,7 @@ function applyQuality(index) {
     // Three.js only allocates the shadow target once; release it to resize.
     sun.shadow.map?.dispose(); sun.shadow.map = null;
   }
-  setFarShadow(level.farShadow);
+  setFarShadow(level.farShadow); groundWarmup.visible = true;
   grass.setQuality(level.grass); undergrowth.setQuality(level.floor);
   // Distant stand-ins are skipped on Low (real props fade out instead).
   impostorsEnabled = index > 0 || sixteen; standinUniform.value = impostorsEnabled ? 1 : 0; swapScaleUniform.value = sixteen ? SIXTEEN_BIT.swap : index > 0 ? 1 : LOW_SWAP;
@@ -3513,6 +3557,7 @@ function render(dt) {
   if (timed) gpuTimer.begin();
   // Through the motion blur while driving or flying (on the menus nothing moves).
   present(scene, camera, car.visible ? car : null, settings.motionBlur && !blurShed && running && !rise, Math.abs(Math.sin(bikeLean)) * .2);
+  groundWarmup.visible = false;
   if (timed) gpuTimer.end();
   profiler.record('renderCPU', performance.now() - renderStarted, testMode ? { time: pose.time, transform: pose.transform, wakes: waterSystem.wakeCount } : undefined);
 }

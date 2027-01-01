@@ -88,24 +88,43 @@ export function cragTexels() {
 // point of the world (and how that changes to the next pixel across and up) on
 // a face that looks that way: how much lighter or darker it is (0 on average)
 // and how stained (0-1); slope is how its surface climbs, for the light on it
-// (cragNormal). Laid on from the three sides of a box turned askew, so that its
+// (cragNormal). Laid on from the sides of a box turned askew, so that its
 // joints and slabs lean and line up with neither the map nor the horizon.
 // Needs uCrags (the square, with mipmaps).
+// Mountains fill the view from afar, so it must stay cheap. Only the two sides
+// a face looks at most are read, the third having faded out by the time it
+// takes over from one of them; and they are asked for together, with no branch
+// between them, as the graphics card would wait for each in turn. They share
+// one mipmap level, worked out once: on a face seen at a slant it lies between
+// what its long way and its short way would want.
+// read: side a or b of the square laid over size metres, shifted so that no
+// two sizes line up. reads: both sides.
+const read = (side, size, shift) => { const by = Math.log2(CRAG_TEXELS / size); return `textureLod(uCrags,(${side}+${shift.toFixed(1)})/${size.toFixed(1)}+${side}0,level${by < 0 ? '-' : '+'}${Math.abs(by).toFixed(3)})-.5`; };
+const reads = (k, size, shift) => `vec4 a${k}=${read('a', size, shift)},b${k}=${read('b', size, shift)};`, steep = by => (STEEPEST * by).toFixed(2);
 export const CRAGS_GLSL = `uniform sampler2D uCrags;
   const mat3 askew=mat3(.8138,.2962,-.5000,-.3420,.9397,0.0,.4698,.1710,.8660);
-  vec2 cragSquare(vec3 q,vec3 side,vec3 qx,vec3 qy,float size,float steep,inout vec3 slope){
-    vec3 p=q/size,sx=qx/size,sy=qy/size;vec4 seen;vec2 sum=vec2(0.0);
-    if(side.x>0.0){seen=textureGrad(uCrags,p.zy,sx.zy,sy.zy)-.5;slope.zy+=seen.xy*side.x*steep;sum+=seen.zw*side.x;}
-    if(side.y>0.0){seen=textureGrad(uCrags,p.xz+.61,sx.xz,sy.xz)-.5;slope.xz+=seen.xy*side.y*steep;sum+=seen.zw*side.y;}
-    if(side.z>0.0){seen=textureGrad(uCrags,p.xy+.37,sx.xy,sy.xy)-.5;slope.xy+=seen.xy*side.z*steep;sum+=seen.zw*side.z;}
-    return sum;}
+  // A point as seen from one side of the box (its x side, its y side or else its z side), and back.
+  vec2 cragSide(vec3 q,bool x,bool y){return x?q.zy:y?q.xz:q.xy;}
+  vec3 cragBack(vec2 g,bool x,bool y){return x?vec3(0.0,g.y,g.x):y?vec3(g.x,0.0,g.y):vec3(g,0.0);}
   vec2 crag(vec3 at,vec3 atX,vec3 atY,vec3 facing,float metresPerPixel,out vec3 slope){
-    vec3 q=askew*at,qx=askew*atX,qy=askew*atY,side=max(abs(askew*facing)-.3,0.0);side*=side;side/=side.x+side.y+side.z;slope=vec3(0.0);
+    vec3 q=askew*at,n=abs(askew*facing);
+    // The side it looks at most (a), and the next (b) with its share.
+    bool ax=n.x>=n.y&&n.x>=n.z,ay=!ax&&n.y>=n.z,bx=!ax&&(ay?n.x>=n.z:n.x>=n.y),by=!ay&&!bx&&(!ax||n.y>=n.z);
+    float most=ax?n.x:ay?n.y:n.z,next=bx?n.x:by?n.y:n.z,least=max(.3,n.x+n.y+n.z-most-next),share=max(next-least,0.0);
+    share*=share;share/=share+(most-least)*(most-least)+1e-6;
+    vec2 a=cragSide(q,ax,ay),b=cragSide(q,bx,by);float a0=ax?0.0:ay?.61:.37,b0=bx?0.0:by?.61:.37;
+    float along=dot(atX,atX),up=dot(atY,atY),level=.5*log2(max(min(along,up),max(along,up)*.16));
     // (The widest give way to the rest within some 30 m, where their texels would show.)
     float wide=mix(.3,1.0,smoothstep(.008,.05,metresPerPixel));
-    vec2 rock=cragSquare(q,side,qx,qy,290.0,${(STEEPEST * 2.2).toFixed(2)}*wide,slope)*vec2(1.5*wide,1.1)+cragSquare(q+31.0,side,qx,qy,61.0,${(STEEPEST * 1.9).toFixed(2)},slope)*vec2(1.2,.6);
-    if(metresPerPixel<.3)rock+=cragSquare(q+7.0,side,qx,qy,13.0,${(STEEPEST * 1.3).toFixed(2)},slope)*vec2(.8,.3);
-    slope=slope*askew;return vec2(rock.x,clamp(.5+rock.y,0.0,1.0));}
+    ${reads(1, 290, 0)}
+    ${reads(2, 61, 31)}
+    vec2 climbA=a1.xy*(${steep(2.2)}*wide)+a2.xy*${steep(1.9)},climbB=b1.xy*(${steep(2.2)}*wide)+b2.xy*${steep(1.9)};
+    vec2 rock=mix(a1.zw,b1.zw,share)*vec2(1.5*wide,1.1)+mix(a2.zw,b2.zw,share)*vec2(1.2,.6);
+    if(metresPerPixel<.3){
+      ${reads(3, 13, 7)}
+      climbA+=a3.xy*${steep(1.3)};climbB+=b3.xy*${steep(1.3)};rock+=mix(a3.zw,b3.zw,share)*vec2(.8,.3);
+    }
+    slope=(cragBack(climbA*(1.0-share),ax,ay)+cragBack(climbB*share,bx,by))*askew;return vec2(rock.x,clamp(.5+rock.y,0.0,1.0));}
   // The way a face looks once its rock's slopes are counted in, never turned
   // toward the sun (sunward) from a face that looks away from it: nothing casts
   // a shadow on far rock, so stones on a dark side would glitter.
