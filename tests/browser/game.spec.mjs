@@ -55,7 +55,10 @@ test('worker loading, actual WebGL rendering, and stationary scenery stay stable
   // Every model in the nature library: each type's in prop-types.mjs (the cherry's under its own name), the palms and synthwave's props.
   const everyday = Object.values(PROP_TYPES).flatMap(({ models }) => models.map(({ name }) => name === 'Sakura_Blossom' ? 'Sakura_Realistic' : name));
   const neon = [...PALM_FILES, ...SYNTH_PROP_FILES].map(([, name]) => name).filter(name => !name.endsWith('_Far'));
-  expect(state.natureAsset.assets.map(({ name }) => name).sort()).toEqual([...everyday, ...neon].sort());
+  // And the forests' plants again in neon, for synthwave: copies of everyday models. (The unit tests check that the great trees, logs, stumps and ferns each have one.)
+  const loaded = state.natureAsset.assets.map(({ name }) => name).sort(), copies = everyday.map(name => `${name}_Neon`).filter(name => loaded.includes(name));
+  expect(copies.length).toBeGreaterThan(0);
+  expect(loaded).toEqual([...everyday, ...neon, ...copies].sort());
   expect(state.natureAsset.instances.tree).toBeGreaterThan(10); expect(state.natureAsset.instances.rock).toBeGreaterThan(0);
   expect(state.metrics.workerBuild.count).toBeGreaterThanOrEqual(162);
   // The car, including 32 submarine meshes. Stowed parts stay hidden so driving keeps its draw budget.
