@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { waterWave, lakeExtent, offshore } from './lakes.mjs?v=land-1';
-import { oceanTiles } from './oceans.mjs?v=land-1';
-import { WATER_SHADE, causticTexture } from './underwater.mjs?v=land-1';
+import { waterWave, lakeExtent, offshore } from './lakes.mjs?v=crags-1';
+import { oceanTiles } from './oceans.mjs?v=crags-1';
+import { WATER_SHADE, causticTexture } from './underwater.mjs?v=crags-1';
 
 // How far out an ocean's detailed tiles reach.
 const OCEAN_NEAR = 620;

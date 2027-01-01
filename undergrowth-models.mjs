@@ -5,7 +5,7 @@
 // goes in the next: with distance a plant's leaflets close up until it is
 // exactly the cheaper shape, and only then is that one drawn in its place, so
 // none is ever seen to change. Pure data, no renderer.
-import { random } from './noise.mjs?v=land-1';
+import { random } from './noise.mjs?v=crags-1';
 
 const TAU = Math.PI * 2;
 const mid = (a, b, t = .5) => a.map((v, i) => v + (b[i] - v) * t);

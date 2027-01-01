@@ -2,9 +2,9 @@
 // ground, what a car meets of it, and where the great ones lie right across a
 // road with a way sawn through them, as Tunnel Log does in Sequoia National
 // Park. Pure logic, no renderer.
-import { clamp, hash } from './noise.mjs?v=land-1';
+import { clamp, hash } from './noise.mjs?v=crags-1';
 import { PROP_TYPES, VARIANT, propSize } from './prop-types.mjs?v=logs-1';
-import { ROAD_HALF } from './roads.mjs?v=land-1';
+import { ROAD_HALF } from './roads.mjs?v=crags-1';
 
 // How far a point is from a segment, or from a prop: a log's whole length counts.
 export function segmentGap(x, z, { ax, az, bx, bz }) {

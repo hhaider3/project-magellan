@@ -16,8 +16,8 @@
 // them and gives how much a point belongs, 0–1; slot() makes one from a range
 // on each. Regions earlier in the table come first: a later one only gets
 // what they leave, so no region has to know about the others.
-import { fbm, mix, noise, smoothstep } from './noise.mjs?v=land-1';
-import { canyonLand } from './canyons.mjs?v=land-1';
+import { fbm, mix, noise, smoothstep } from './noise.mjs?v=crags-1';
+import { canyonLand } from './canyons.mjs?v=crags-1';
 import { PROP_TYPES, VARIANT } from './prop-types.mjs?v=logs-1';
 
 // Snow lies above SNOW_LINE (metres above sea level), on the upper third of
@@ -55,7 +55,9 @@ const defaults = {
   // spread: how much sooner than usual its patches run together (1: they
   // still leave grass at three quarters of the way in).
   // hollows: how much of the usual shade its hollows get. beds: true for rock
-  // in level beds of many colours (strata.mjs) on its steep faces.
+  // in level beds of many colours (strata.mjs) on its steep faces. layered:
+  // true for rock in plain level layers, where elsewhere it is broken into
+  // crags (crags.mjs).
   ground: null,
   // Grass blades stop above this much of it (until), or thin out over a range
   // of it (over); null: as its ground does (none where it isn't grass).
@@ -159,7 +161,7 @@ const table = [
       const m = fbm(x / 520, z / 520, seed + 433, 3);
       return h + (smoothstep(.565, .605, m) * 34 + smoothstep(.655, .69, m) * 16) * share * smoothstep(.2, .6, hills);
     },
-    ground: { style: 'patches', color: '#d9b873', is: { sand: 1 }, rock: ['#c28a5a', '#9c6440'], hollows: .4 },
+    ground: { style: 'patches', color: '#d9b873', is: { sand: 1 }, rock: ['#c28a5a', '#9c6440'], hollows: .4, layered: true },
     grass: { until: .12 },
     stone: { outcrop: 'sandstone', boulder: 'sandstone', rock: 'shale' },
     plants: { from: .55, stones: .22, list: [

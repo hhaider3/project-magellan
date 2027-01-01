@@ -4,8 +4,8 @@
 // a sparse 4 km grid. Seas have irregular shorelines and claim their area, so
 // no pond overlaps one. The oceans (oceans.mjs) are part of the land itself
 // and claim theirs from both; here they are only looked up with the rest.
-import { lakeExtent, lakeRadius, offshore, OCEAN_SHORE, shapeAt } from './oceans.mjs?v=land-1';
-import { fbm } from './noise.mjs?v=land-1';
+import { lakeExtent, lakeRadius, offshore, OCEAN_SHORE, shapeAt } from './oceans.mjs?v=crags-1';
+import { fbm } from './noise.mjs?v=crags-1';
 export { lakeExtent, lakeRadius, offshore };
 const spacing = 840;
 export const SEA_SPACING = 4000;

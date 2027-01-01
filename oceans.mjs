@@ -5,7 +5,7 @@
 // falls to a bright reef shelf, over a drop-off, and down to an abyss with
 // seamounts, trenches and islands. Pure logic, shared by the worker (terrain,
 // water) and the physics.
-import { fbm, hash, mix, noise, smoothstep } from './noise.mjs?v=land-1';
+import { fbm, hash, mix, noise, smoothstep } from './noise.mjs?v=crags-1';
 
 export const OCEAN_SPACING = 16000, OCEAN_LEVEL = 0;
 // The first ocean lies about 2.5 km from every start, ahead and to the right

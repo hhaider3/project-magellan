@@ -7,7 +7,7 @@
 // Every route depends only on its two waypoints and the land between them, and
 // its heights on those of the other roads from the same two waypoints, so the
 // network is endless and the same whichever way you reach it.
-import { hash, smoothstep, clamp } from './noise.mjs?v=land-1';
+import { hash, smoothstep, clamp } from './noise.mjs?v=crags-1';
 
 export const ROAD_CELL = 1400;
 export const ROAD_HALF = 4.7;

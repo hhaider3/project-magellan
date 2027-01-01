@@ -1,39 +1,39 @@
 import { createCycleTrail, createWaterSpray } from './cycle-trail.mjs?v=realism-1';
 import { skimWorld, CYCLE_MAX_LEAN } from './cycle-motion.mjs?v=review-1';
-import { createTerrain } from './terrain.mjs?v=land-1';
-import { createWater } from './water.mjs?v=land-1';
-import { beachStart, offshore, reefStart } from './oceans.mjs?v=land-1';
-import { BELOW_GLSL, CAUSTICS_GLSL, cameraHaze, cameraImmersion, createDepths, createDiveParticles, underwaterLight, waterBelow } from './underwater.mjs?v=land-1';
-import { createReef } from './reef.mjs?v=land-1';
-import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=land-1';
+import { createTerrain } from './terrain.mjs?v=crags-1';
+import { createWater } from './water.mjs?v=crags-1';
+import { beachStart, offshore, reefStart } from './oceans.mjs?v=crags-1';
+import { BELOW_GLSL, CAUSTICS_GLSL, cameraHaze, cameraImmersion, createDepths, createDiveParticles, underwaterLight, waterBelow } from './underwater.mjs?v=crags-1';
+import { createReef } from './reef.mjs?v=crags-1';
+import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=crags-1';
 import { forgetReflections, loadVehicleModel, poseRoadsterWing, VEHICLE_NAMES } from './vehicle-model.mjs?v=dive-1';
 import { createShowroom } from './garage.mjs?v=dive-1';
 import { vehicleOrder, vehicleForTheme, VEHICLE_SPECS, PREVIEWS } from './vehicle-specs.mjs?v=dive-1';
 import { createProfiler } from './profiling.mjs?v=timing-1';
-import { createDebris } from './debris.mjs?v=land-1';
+import { createDebris } from './debris.mjs?v=crags-1';
 import { createDust } from './dust.mjs?v=review-1';
 import { createThrusterPlumes, createVapour } from './thrusters.mjs?v=roadster-1';
-import { ROADSTER, hoverWorld } from './roadster-motion.mjs?v=land-1';
+import { ROADSTER, hoverWorld } from './roadster-motion.mjs?v=crags-1';
 import { createVehiclePresentation } from './vehicle-presentation.mjs?v=dive-1';
 import { followTarget, followValue } from './camera-motion.mjs?v=review-1';
 import { createTreeBreakage } from './tree-breakage.mjs?v=logs-1';
-import { loadNatureLibrary, palmMaterial } from './nature-models.mjs?v=land-1';
-import { keepCoverage } from './sakura-model.mjs?v=land-1';
+import { loadNatureLibrary, palmMaterial } from './nature-models.mjs?v=crags-1';
+import { keepCoverage } from './sakura-model.mjs?v=crags-1';
 import { createBreakAudio } from './break-audio.mjs?v=review-1';
 import { createVehicleAudio } from './vehicle-audio.mjs?v=dive-1';
 import { createMusic, volumeGain } from './music.mjs?v=review-1';
 import { installSunShadowFade, separateVehicleShadow } from './shadow-fade.mjs?v=headroom-1';
-import { createGrass } from './grass.mjs?v=land-1';
-import { createUndergrowth } from './undergrowth.mjs?v=land-1';
+import { createGrass } from './grass.mjs?v=crags-1';
+import { createUndergrowth } from './undergrowth.mjs?v=crags-1';
 import { createPerfMeter, createGpuTimer } from './perf-meter.mjs?v=forest-1';
 import { QUALITY_PRESETS, qualityLevels, presetLevel, autoStartLevel, createAutoQuality } from './quality.mjs?v=forest-1';
 import { controlAxis, steerAxis } from './controls.mjs?v=slider-1';
-import { canDive, DIVE_MIN_DEPTH, toggleSubmarine } from './amphibious-motion.mjs?v=land-1';
+import { canDive, DIVE_MIN_DEPTH, toggleSubmarine } from './amphibious-motion.mjs?v=crags-1';
 import { readTilt, tiltAxes } from './tilt.mjs?v=tilt-1';
-import { toggleFlight, flightAxes, TAKEOFF_SPEED, STALL_SPEED } from './flight-motion.mjs?v=land-1';
-import { toggleCycleFlight, CYCLE_LAUNCH_SPEED, CYCLE_STALL_SPEED } from './cycle-flight.mjs?v=land-1';
-import { createClouds } from './clouds.mjs?v=land-1';
-import { weatherAt, regionWeights } from './weather.mjs?v=land-1';
+import { toggleFlight, flightAxes, TAKEOFF_SPEED, STALL_SPEED } from './flight-motion.mjs?v=crags-1';
+import { toggleCycleFlight, CYCLE_LAUNCH_SPEED, CYCLE_STALL_SPEED } from './cycle-flight.mjs?v=crags-1';
+import { createClouds } from './clouds.mjs?v=crags-1';
+import { weatherAt, regionWeights } from './weather.mjs?v=crags-1';
 import { createSky, installAerialHaze } from './sky.mjs?v=ocean-1';
 import { SYNTHWAVE, GRID_CELL, GRID_LINE, SYNTH_GRID_GLSL, synthwaveLight } from './synthwave.mjs?v=synth-1';
 import { daylight, advanceClock, clockLabel, startHour } from './daylight.mjs?v=realism-1';
@@ -42,16 +42,17 @@ import { createLightning, createThunder } from './storm.mjs?v=review-1';
 import { createPetals, TREES as PETAL_TREES } from './petals.mjs?v=review-1';
 import * as THREE from 'three';
 import { PROP_TYPES, FAR_TYPES, FAR_SHAPES, SWAP_LOW, farShape, swapOf } from './prop-types.mjs?v=logs-1';
-import { CHUNK, GRID, ROAD_HALF, FIXED_DT, FEATURE_SPACING, featurePoint, clamp, mix, smoothstep, hash, createWorld, createVehicle, stepVehicle, recoverVehicle, groundAt, VARIANT, SAKURA_HEIGHT } from './world.mjs?v=land-1';
-import { REGIONS, presence, regionHere, regionCalled, mapColour as regionMapColour } from './regions.mjs?v=land-1';
-import { ROAD_MAP } from './roads.mjs?v=land-1';
-import { TOWERS } from './arches.mjs?v=land-1';
-import { HOLLOW, TUNNEL } from './logs.mjs?v=land-1';
-import { createRise, PACE_SECONDS, RISE_SECONDS } from './rise.mjs?v=land-1';
-import { across, createChart, down, drawCar, drawSite, strokeRoads } from './chart.mjs?v=land-1';
-import { createMapView } from './map-view.mjs?v=land-1';
-import { STRATA_GLSL, TEXELS, strataTexels } from './strata.mjs?v=land-1';
-import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=land-1';
+import { CHUNK, GRID, ROAD_HALF, FIXED_DT, FEATURE_SPACING, featurePoint, clamp, mix, smoothstep, hash, createWorld, createVehicle, stepVehicle, recoverVehicle, groundAt, VARIANT, SAKURA_HEIGHT } from './world.mjs?v=crags-1';
+import { REGIONS, presence, regionHere, regionCalled, mapColour as regionMapColour } from './regions.mjs?v=crags-1';
+import { ROAD_MAP } from './roads.mjs?v=crags-1';
+import { TOWERS } from './arches.mjs?v=crags-1';
+import { HOLLOW, TUNNEL } from './logs.mjs?v=crags-1';
+import { createRise, PACE_SECONDS, RISE_SECONDS } from './rise.mjs?v=crags-1';
+import { across, createChart, down, drawCar, drawSite, strokeRoads } from './chart.mjs?v=crags-1';
+import { createMapView } from './map-view.mjs?v=crags-1';
+import { STRATA_GLSL, TEXELS, strataTexels } from './strata.mjs?v=crags-1';
+import { CRAG_TEXELS, CRAGS_GLSL, cragTexels } from './crags.mjs?v=crags-1';
+import { buildLandmark, cloneOwnedGeometry, landmarkStandinSteps, landmarkSwapDistance } from './scenery.mjs?v=crags-1';
 import { createMotionBlur } from './motion-blur.mjs?v=blur-5';
 import { BAYER, createSixteenBit, pixelGrid } from './sixteen-bit.mjs?v=16bit-1';
 
@@ -675,6 +676,10 @@ const coverageOnly = mat => Object.assign(mat, { alphaToCoverage: true, transpar
 const strataStrip = new THREE.DataTexture(strataTexels(), 1, TEXELS, THREE.RGBAFormat);
 Object.assign(strataStrip, { colorSpace: THREE.SRGBColorSpace, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
 const strataLook = { uStrata: { value: strataStrip } };
+// The mountains' broken rock, a square that repeats (crags.mjs).
+const cragSquare = new THREE.DataTexture(cragTexels(), CRAG_TEXELS, CRAG_TEXELS, THREE.RGBAFormat);
+Object.assign(cragSquare, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true });
+const cragLook = { uCrags: { value: cragSquare } };
 const grass = createGrass(streamUniforms.uStreamCenter, levels[qualityLevel].grass, roadLook);
 // The forests' floor: ferns, moss, flowers and what the trees shed.
 const undergrowth = createUndergrowth(streamUniforms.uStreamCenter, levels[qualityLevel].floor, roadLook);
@@ -691,7 +696,7 @@ function terrainSurface(roadMap, size, roadInfo = null) {
   const texture = roadTexture(roadMap), detail = roadInfo ? roadTexture(roadInfo) : blankRoadInfo;
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
   material.onBeforeCompile = shader => { compileTerrain(shader); Object.assign(shader.uniforms, { uRoadMap: { value: texture }, uRoadInfo: { value: detail }, uRoadSize: { value: size } }); };
-  material.customProgramCacheKey = () => 'terrain-roads-9';
+  material.customProgramCacheKey = () => 'terrain-roads-10';
   material.userData.roadMaps = roadInfo ? [texture, detail] : [texture];
   return material;
 }
@@ -704,7 +709,7 @@ const lodDeclaration = `uniform vec2 uStreamCenter; uniform float uRoadSize; var
 attribute float coarseHeight;
 attribute vec3 coarseNormal;
 attribute vec3 coarseColor;
-attribute vec4 makeup, coarseMakeup, beds; varying vec4 vMade; varying float vBeds;
+attribute vec4 makeup, coarseMakeup, beds; varying vec4 vMade; varying float vBeds, vCrags;
 attribute float ultraHeight; attribute vec3 ultraNormal, ultraColor; attribute vec4 ultraMakeup;
 // A road map's outermost texels lie on its tile's edges (roads.mjs).
 vec2 roadUV(vec2 at){return (at/uRoadSize*${(ROAD_MAP - 1).toFixed(1)}+.5)/${ROAD_MAP.toFixed(1)};}
@@ -716,32 +721,36 @@ float ultraBlend(){return smoothstep(${ULTRA_BLEND_START.toFixed(1)},${ULTRA_BLE
 const GRAIN_GLSL = `float grain(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
   float smoothGrain(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(grain(i),grain(i+vec2(1,0)),f.x),mix(grain(i+vec2(0,1)),grain(i+vec2(1,1)),f.x),f.y);}`;
 function compileTerrain(shader) {
-  Object.assign(shader.uniforms, streamUniforms, waterSystem.causticUniforms, { uSunlit }, roadLook, synthLook, strataLook);
+  Object.assign(shader.uniforms, streamUniforms, waterSystem.causticUniforms, { uSunlit }, roadLook, synthLook, strataLook, cragLook);
   shader.vertexShader = lodDeclaration + 'varying vec2 vGroundXZ; varying vec3 vGroundWorld;\n' + shader.vertexShader;
   shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=mix(mix(objectNormal,coarseNormal,terrainBlend()),ultraNormal,ultraBlend());');
-  shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvColor=mix(mix(vColor,coarseColor,terrainBlend()),ultraColor,ultraBlend());vMade=mix(mix(makeup,coarseMakeup,terrainBlend()),ultraMakeup,ultraBlend());vBeds=mix(mix(beds.x,beds.y,terrainBlend()),beds.z,ultraBlend());');
+  shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvColor=mix(mix(vColor,coarseColor,terrainBlend()),ultraColor,ultraBlend());vMade=mix(mix(makeup,coarseMakeup,terrainBlend()),ultraMakeup,ultraBlend());vBeds=mix(mix(beds.x,beds.y,terrainBlend()),beds.z,ultraBlend());vCrags=beds.w;');
   shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y=mix(mix(position.y,coarseHeight,terrainBlend()),ultraHeight,ultraBlend());\nvGroundXZ=(modelMatrix*vec4(position,1.0)).xz;vGroundWorld=(modelMatrix*vec4(transformed,1.0)).xyz;vRoadUV=roadUV(position.xz);');
   // vMade: what the ground is made of, shares of grass, sand, snow and rock
   // (terrain.mjs). Never judged by colour: pale ground isn't always snow.
-  // vBeds: how much its rock lies in coloured beds (strata.mjs).
-  shader.fragmentShader = `varying vec2 vGroundXZ; varying vec3 vGroundWorld; varying vec2 vRoadUV; varying vec4 vMade; varying float vBeds;
+  // vBeds: how much its rock lies in coloured beds (strata.mjs). vCrags: how
+  // much it is broken into crags (crags.mjs).
+  shader.fragmentShader = `varying vec2 vGroundXZ; varying vec3 vGroundWorld; varying vec2 vRoadUV; varying vec4 vMade; varying float vBeds, vCrags;
     uniform float uTime, uSunlit; uniform vec4 uCausticLake; uniform vec2 uDive; uniform float uDapple; uniform sampler2D uRoadMap, uRoadInfo; uniform float uWet, uSnowCover, uCalm; uniform vec3 uSkyReflection;
     uniform float uSynth; uniform vec3 uSw_floor, uSw_road, uSw_gridLow, uSw_gridHigh, uSw_roadEdge, uSw_roadCentre;
     ${headlightGlsl}
     ${SYNTH_GRID_GLSL}
     float terrainRough=1.0, terrainMirror=0.0, terrainBump=0.0;
+    vec3 terrainCrags=vec3(0.0);
     ${GRAIN_GLSL}
     ${CAUSTICS_GLSL}
     ${BELOW_GLSL}
     // Soft 1D noise up a rock face: its beds, sharper-edged where there are pixels enough to show it.
     float rockBed(float s,float k,float span){float i=floor(s),w=clamp(.12+span*2.0,.12,.5);return mix(grain(vec2(i,k)),grain(vec2(i+1.0,k)),smoothstep(.5-w,.5+w,fract(s)));}
     ${STRATA_GLSL}
+    ${CRAGS_GLSL}
   ` + shader.fragmentShader;
   // The ground's relief (terrainBump, metres): its surface gradient from
   // screen-space derivatives bends the shading normal (no extra samples).
   shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
     {vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1);det=abs(det)<1e-10?1e-10:det;
-    vec3 rise=(dFdx(terrainBump)*r1+dFdy(terrainBump)*r2)/det;normal=normalize(normal-rise*min(1.0,.4/max(length(rise),1e-6)));}`);
+    vec3 rise=(dFdx(terrainBump)*r1+dFdy(terrainBump)*r2)/det;normal=normalize(normal-rise*min(1.0,.4/max(length(rise),1e-6)));
+    if(terrainCrags!=vec3(0.0))normal=cragNormal(normal,(viewMatrix*vec4(terrainCrags,0.0)).xyz,directionalLights[0].direction);}`);
   shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=terrainRough;');
   shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
     // Wet roads mirror the sky, most at grazing angles.
@@ -767,7 +776,7 @@ function compileTerrain(shader) {
     // Ground metres per pixel. Detail finer than about two pixels can't be
     // shown: sampled anyway, each frame lands on different grains and the
     // ground crawls as you move. So each pattern fades to its average there.
-    vec2 fp=fwidth(p);float foot=max(fp.x,fp.y), fine=1.0-smoothstep(.04,.12,foot); float bedSpan=fwidth(vGroundWorld.y);
+    vec2 fp=fwidth(p);float foot=max(fp.x,fp.y), fine=1.0-smoothstep(.04,.12,foot); vec3 worldX=dFdx(vGroundWorld), worldY=dFdy(vGroundWorld); float bedSpan=abs(worldX.y)+abs(worldY.y);
     float shoulder=0.0;
     // For synthwave: how much is road here, and its edge and centre lines.
     float synthRoad=0.0, synthEdge=0.0, synthCentre=0.0;
@@ -918,6 +927,25 @@ function compileTerrain(shader) {
       diffuseColor.rgb=mix(diffuseColor.rgb,rock,steep);
       terrainBump+=steep*(dot(rock,vec3(.5))*1.1+(smoothGrain(p*.55)-.5)*.5*(1.0-smoothstep(.3,1.2,foot)));
       cliff*=1.0-vBeds;
+    }
+    // Everywhere but in sandstone country bare rock is broken into crags:
+    // buttresses, slabs and blocks, lit and shaded a pixel at a time, and
+    // strewn more thinly over scree and the gentler slopes. Where snow thins
+    // out over it, it lies on the ledges and in the clefts, and the rest of the
+    // rock shows its own colour (what is left of the land's with the snow taken out).
+    float snowy=vMade.z, crags=vCrags*(1.0-vBeds)*offRoad*(1.0-(drowned?0.0:uSnowCover*.8))*(1.0-smoothstep(.93,.98,snowy))*smoothstep(.4,.8,vMade.w/max(1.0-snowy,.04));
+    if(crags>.004){
+      float bare=mix(.5,1.0,1.0-smoothstep(.75,.95,upright));
+      vec3 facing=normalize((vec4(vNormal,0.0)*viewMatrix).xyz), white=vec3(.76,.78,.77);
+      vec2 rock=crag(vGroundWorld,worldX,worldY,facing,foot,terrainCrags);
+      float ledge=facing.y*dot(terrainCrags,facing)-terrainCrags.y, lies=smoothstep(.3,.7,snowy+4.0*snowy*(1.0-snowy)*(ledge*.7-rock.x*.2));
+      vec3 stone=max((diffuseColor.rgb-white*snowy)/max(1.0-snowy,.1),vec3(.03));
+      // (Grey stone, stained with rust in places; a region's own colour half shows.)
+      stone=mix(stone,vec3(dot(stone,vec3(.3,.59,.11))),.5*bare);
+      stone*=max(.25,1.0+bare*rock.x)*mix(vec3(1.0),mix(vec3(.82,.91,1.02),vec3(1.1,.98,.86),rock.y),bare);
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(stone,white,lies),crags);
+      terrainCrags*=crags*bare*(1.0-.8*lies);
+      cliff*=1.0-crags;
     }
     // Rock faces: beds of harder and softer rock, level across the face and
     // gently warped, 6.5 m and 1.9 m thick. Each fades where a pixel spans
@@ -2004,7 +2032,7 @@ function beginWorldLoad(continueDriving = false) {
   for (const tile of ultraTiles.values()) disposeTile(tile); ultraTiles.clear();
   terrain = createTerrain(world); syncChart();
   waterSystem.clear(); reef?.clear(); distantAt = { x: Infinity, z: Infinity }; distantReady = false;
-  workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=land-1', import.meta.url), { type: 'module' }));
+  workers = [0, 1].map(() => new Worker(new URL('./world-worker.mjs?v=crags-1', import.meta.url), { type: 'module' }));
   const failed = message => { streamError = message; running = false; $('loadError').hidden = false; $('startBtn').firstElementChild.textContent = 'Unable to prepare the world'; };
   const received = ({ data }) => {
     if (data.generation !== generation) return;

@@ -4,7 +4,7 @@
 // behind them. Painted once into a strip of colour that the ground and arch
 // shaders read by height, a pixel at a time: the land's own 4 m grid could
 // never show a band on a cliff. Pure logic, no browser needed.
-import { hash, mix, smoothstep } from './noise.mjs?v=land-1';
+import { hash, mix, smoothstep } from './noise.mjs?v=crags-1';
 
 // The strip runs from LOW to LOW + SPAN metres above sea level.
 export const LOW = -20, SPAN = 160, TEXELS = 512;

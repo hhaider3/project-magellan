@@ -7,8 +7,8 @@
 // it: a rounded channel, banks, and a valley floor easing back into the land;
 // where it crosses a dip, low banks hold the water in. Pure logic, shared by
 // the worker (terrain, water meshes) and the main thread (physics).
-import { evenNoise, hash, smoothstep, clamp } from './noise.mjs?v=land-1';
-import { lakeRadius, offshore } from './lakes.mjs?v=land-1';
+import { evenNoise, hash, smoothstep, clamp } from './noise.mjs?v=crags-1';
+import { lakeRadius, offshore } from './lakes.mjs?v=crags-1';
 
 // A river ends at most 6 km from its mouth, on its sea's shore: seas further
 // than that beyond their shores have no rivers here.

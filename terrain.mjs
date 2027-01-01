@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { GRID, smoothstep, clamp, cellWeights, splitsAlongAD } from './world.mjs?v=land-1';
+import { GRID, smoothstep, clamp, cellWeights, splitsAlongAD } from './world.mjs?v=crags-1';
 // The far and horizon tiers' grids: fine enough that mountains and cliffs keep
 // their shape, and the way the light falls on them, as they come nearer (at
 // 24 m and 48 m whole crags and canyon walls moved by up to 30 m).
@@ -8,9 +8,9 @@ export const FAR_GRID = 8, ULTRA_GRID = 24;
 // or second point, and in the far tier from those between too wherever the
 // land is steep or its cover changes (coversOf).
 const COVER_EVERY = { [FAR_GRID]: 3, [ULTRA_GRID]: 2 };
-import { lakeRadius, offshore } from './lakes.mjs?v=land-1';
-import { SNOW_LINE, TREELINE, MAKEUP, presence, regionsOf } from './regions.mjs?v=land-1';
-import { noise } from './noise.mjs?v=land-1';
+import { lakeRadius, offshore } from './lakes.mjs?v=crags-1';
+import { SNOW_LINE, TREELINE, MAKEUP, presence, regionsOf } from './regions.mjs?v=crags-1';
+import { noise } from './noise.mjs?v=crags-1';
 export function createTerrain(world) {
   const seed = world.seed;
   // The common ground's colours, and what each is made of: shares of grass,
@@ -34,6 +34,9 @@ export function createTerrain(world) {
   // Regions whose rock lies in beds of their own colours (strata.mjs), which
   // the ground shader paints on their steep faces.
   const bedded = laid.filter(({ region }) => region.ground?.beds);
+  // And those whose rock lies in level layers; everywhere else it is broken
+  // into crags (crags.mjs).
+  const layered = laid.filter(({ region }) => region.ground?.layered);
   const share = new Float64Array(laid.length), made = new Float64Array(MAKEUP.length);
   const tmpColor = new THREE.Color(), rockColor = new THREE.Color(), ownRock = new THREE.Color();
   // Covers part of a point (by, 0-1) with this ground: its colour and its mix.
@@ -61,9 +64,9 @@ export function createTerrain(world) {
     lay(bed.stone, smoothstep(.45, .85, slope) * .9);
   }
   // What covers the ground at a point: its colour, what it is made of, and how
-  // much its rock lies in beds, put in place i of a tile's (coversOf). step:
-  // the tile's grid (m).
-  function cover(x, z, step, { color, made: makeup, beds }, i) {
+  // much its rock lies in beds and how much in crags, put in place i of a
+  // tile's (coversOf). step: the tile's grid (m).
+  function cover(x, z, step, { color, made: makeup, beds, crags }, i) {
     // Colour (rock, scree, snow, sunny slopes) follows the lie of the land over
     // 24 m on every tier, so the small ripples of a mountainside don't stripe it
     // grass and rock column by column, and colours stay put as the tiers swap.
@@ -75,7 +78,7 @@ export function createTerrain(world) {
     const slope = Math.hypot(wx, wz), under = world.lakeAt?.(x, z);
     if (under && h < under.level - 1.6) {
       seabed(x, z, h, under, slope);
-      color[i * 3] = tmpColor.r; color[i * 3 + 1] = tmpColor.g; color[i * 3 + 2] = tmpColor.b; makeup.set(made, i * 4); beds[i] = 0;
+      color[i * 3] = tmpColor.r; color[i * 3 + 1] = tmpColor.g; color[i * 3 + 2] = tmpColor.b; makeup.set(made, i * 4); beds[i] = crags[i] = 0;
       return;
     }
     const mountain = world.mountainAt(x, z);
@@ -151,7 +154,10 @@ export function createTerrain(world) {
     }
     let bedding = 0;
     for (const { at } of bedded) bedding = Math.max(bedding, smoothstep(.12, .45, share[at]));
-    color[i * 3] = tmpColor.r; color[i * 3 + 1] = tmpColor.g; color[i * 3 + 2] = tmpColor.b; makeup.set(made, i * 4); beds[i] = bedding;
+    // (Layered as soon as its colour shows: cracks across sandstone would look wrong.)
+    let craggy = 1;
+    for (const { at } of layered) craggy = Math.min(craggy, 1 - smoothstep(.1, .5, share[at]));
+    color[i * 3] = tmpColor.r; color[i * 3 + 1] = tmpColor.g; color[i * 3 + 2] = tmpColor.b; makeup.set(made, i * 4); beds[i] = bedding; crags[i] = craggy;
   }
   // The land on a square of n × n cells of step metres: the height at each
   // corner and which way the ground faces there (over a cell either side).
@@ -184,7 +190,7 @@ export function createTerrain(world) {
   // them is steep, or they differ, at those between too, so that rock and snow
   // lie as they do in the near chunks and nothing seems to change shape as the
   // one turns into the other. (Most of the plains is even, and quick.)
-  const emptyCovers = count => ({ color: new Float32Array(count * 3), made: new Float32Array(count * 4), beds: new Float32Array(count) });
+  const emptyCovers = count => ({ color: new Float32Array(count * 3), made: new Float32Array(count * 4), beds: new Float32Array(count), crags: new Float32Array(count) });
   function coversOf({ x0, z0, n, step, heights }) {
     const side = n + 1, covers = emptyCovers(side * side), every = COVER_EVERY[step] ?? 1;
     // (Synthwave's ground shader paints the land itself, game.mjs: it needs none.)
@@ -192,7 +198,7 @@ export function createTerrain(world) {
     const work = (ix, iz) => cover(x0 + ix * step, z0 + iz * step, step, covers, iz * side + ix);
     for (let iz = 0; iz <= n; iz += every) for (let ix = 0; ix <= n; ix += every) work(ix, iz);
     if (every === 1) return covers;
-    const { color, made, beds } = covers, known = new Uint8Array(side * side), squares = [];
+    const { color, made, beds, crags } = covers, known = new Uint8Array(side * side), squares = [];
     const apart = (values, size, k) => {
       const a = values[corner[0] * size + k], b = values[corner[1] * size + k], c = values[corner[2] * size + k], d = values[corner[3] * size + k];
       return Math.max(a, b, c, d) - Math.min(a, b, c, d);
@@ -216,7 +222,7 @@ export function createTerrain(world) {
         const p = a + j * side + i, u = i / every, v = j / every;
         if (known[p]) continue;
         known[p] = 1; weight[0] = (1 - u) * (1 - v); weight[1] = u * (1 - v); weight[2] = (1 - u) * v; weight[3] = u * v;
-        blend(color, 3, color, p * 3); blend(made, 4, made, p * 4); blend(beds, 1, beds, p);
+        blend(color, 3, color, p * 3); blend(made, 4, made, p * 4); blend(beds, 1, beds, p); blend(crags, 1, crags, p);
       }
     }
     return covers;
@@ -260,11 +266,12 @@ export function createTerrain(world) {
       index.set(split[q] ? [a, c, d, a, d, b] : [a, c, b, b, c, d], q * 6);
     }
     // (The mixes as bytes, 0-255: the shader reads them as 0-1. The beds: its
-    // own, the far tier's, the horizon's and nothing, as graphics hardware
-    // likes four a point.)
+    // own, the far tier's and the horizon's. Graphics hardware likes four a
+    // point, so the crags go with them: one for every tier, as they change only
+    // from region to region.)
     const bytes = shares => Uint8Array.from(shares, part => Math.round(part * 255));
     const beds = new Uint8Array(count * 4);
-    for (let i = 0; i < count; i++) { beds[i * 4] = Math.round(covers.beds[i] * 255); beds[i * 4 + 1] = Math.round((near ? distant : covers).beds[i] * 255); beds[i * 4 + 2] = Math.round(distant.beds[i] * 255); }
+    for (let i = 0; i < count; i++) { beds[i * 4] = Math.round(covers.beds[i] * 255); beds[i * 4 + 1] = Math.round((near ? distant : covers).beds[i] * 255); beds[i * 4 + 2] = Math.round(distant.beds[i] * 255); beds[i * 4 + 3] = Math.round(covers.crags[i] * 255); }
     const mesh = { position, normal: own.normals, color: covers.color, index, split, makeup: bytes(covers.made), beds };
     if (near) return { ...mesh, coarseHeight: beyondHeight, coarseNormal: beyondNormal, coarseColor: distant.color, coarseMakeup: bytes(distant.made) };
     // (What a tier has no second version of, the renderer reads twice: geometryFromData.)

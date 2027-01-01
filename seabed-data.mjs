@@ -4,7 +4,7 @@
 // patches in oceans.mjs: seagrass meadows in the shallows, coral reefs and
 // kelp forests down to about 40 m, sparse fans and sponges below them, and
 // life that makes its own light in the dark. Pure logic, no renderer.
-import { hash, mix, noise, smoothstep } from './noise.mjs?v=land-1';
+import { hash, mix, noise, smoothstep } from './noise.mjs?v=crags-1';
 
 // Everything that grows, in the order its places are stored (reef-models.mjs
 // has their shapes). reach: how far off the smallest and largest are drawn (m).

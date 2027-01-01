@@ -1,5 +1,5 @@
-import { CHUNK, GRID, hash, noise, random, smoothstep, cellWeights } from './world.mjs?v=land-1';
-import { TREELINE, presence, regionsOf } from './regions.mjs?v=land-1';
+import { CHUNK, GRID, hash, noise, random, smoothstep, cellWeights } from './world.mjs?v=crags-1';
+import { TREELINE, presence, regionsOf } from './regions.mjs?v=crags-1';
 
 // 1.2 m cells; noise clumps decide which are filled, so meadows get thick
 // patches with gaps between them rather than an even sprinkle.

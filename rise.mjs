@@ -2,7 +2,7 @@
 // camera climbs from wherever it is to straight above the tower, north up,
 // where its picture and the map (chart.mjs) are the same land at the same
 // scale, so one can become the other on the way.
-import { clamp, mix, smoothstep } from './noise.mjs?v=land-1';
+import { clamp, mix, smoothstep } from './noise.mjs?v=crags-1';
 
 export const RISE_SECONDS = 5.2;
 export const PACE_SECONDS = .7; // the drive slows to a stop over the first of it

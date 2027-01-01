@@ -9,8 +9,8 @@
 // between the outline of its opening and its outer outline. A tower is rings
 // of rock, one above another. In a rock's own space x runs across the opening,
 // y is up from the ground at its middle and z runs through it.
-import { hash, mix, noise, smoothstep, clamp } from './noise.mjs?v=land-1';
-import { proud } from './strata.mjs?v=land-1';
+import { hash, mix, noise, smoothstep, clamp } from './noise.mjs?v=crags-1';
+import { proud } from './strata.mjs?v=crags-1';
 
 // How far below the ground at its middle a rock carries on (m).
 const ROOT = 5;

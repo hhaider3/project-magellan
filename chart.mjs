@@ -1,7 +1,7 @@
 // The map you win by reaching lookout towers: which land is on it, its tiles
 // (drawn by map-worker.mjs), and how it is painted, for the minimap and the
 // big map (map-view.mjs) alike.
-import { CHART_RADIUS, MAP_STEP, MAP_TILE, tileAt, tilesRound } from './relief-map.mjs?v=land-1';
+import { CHART_RADIUS, MAP_STEP, MAP_TILE, tileAt, tilesRound } from './relief-map.mjs?v=crags-1';
 
 const FADE = 140;          // m: how softly the map ends at its edge
 const MOST_TILES = 1200;   // about 25 lookouts' worth, 64 KB each
@@ -115,7 +115,7 @@ export function createChart({ store = null, changed = () => {} } = {}) {
       const job = nextJob();
       if (!job) return;
       if (!worker) {
-        const mine = worker = new Worker(new URL('./map-worker.mjs?v=land-1', import.meta.url), { type: 'module' });
+        const mine = worker = new Worker(new URL('./map-worker.mjs?v=crags-1', import.meta.url), { type: 'module' });
         waiting.clear();
         worker.onmessage = ({ data }) => { if (worker === mine) received(data); };
         worker.onerror = event => { if (worker === mine) failed(event.message); };
