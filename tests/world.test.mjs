@@ -54,6 +54,22 @@ test('landforms stay mostly drivable across seeds, with real cliffs, and no arti
   for (const seed of [1, 483921]) steepShare(seed, (x, z) => { const g = sharedWorld(seed).gradient(x, z); return Math.hypot(g.x, g.z); }, 1200);
 });
 
+test('the land slopes every way alike, with no grid to its hills', () => {
+  // Plains made of plain value noise face along the compass: half of their
+  // slopes within 15° of it, where a third would be even.
+  let along = 0, samples = 0;
+  for (const seed of [1, 3, 42]) {
+    const land = createLandforms(seed), h = (x, z) => land.sample(x, z).height;
+    for (let x = -3000; x < 3000; x += 67) for (let z = -3000; z < 3000; z += 71) {
+      const here = land.sample(x, z), gx = h(x + 4, z) - h(x - 4, z), gz = h(x, z + 4) - h(x, z - 4);
+      if (here.height > 40 || land.mountainAt(x, z) > 0 || here.wall > 0 || Math.hypot(gx, gz) < .08) continue;
+      const angle = Math.abs(Math.atan2(gz, gx)) % (Math.PI / 2); samples++;
+      if (Math.min(angle, Math.PI / 2 - angle) < Math.PI / 12) along++;
+    }
+  }
+  assert.ok(samples > 3000, `${samples} slopes`); assert.ok(along / samples < .39, `${(along / samples * 100).toFixed(0)}% of them face along the compass`);
+});
+
 test('mountain ranges rise to snowy peaks a few hundred metres high, away from the start', () => {
   for (const seed of [3, 12345]) {
     const land = createLandforms(seed);
@@ -133,7 +149,7 @@ test('rocks, boulders, scree and junipers never perch on sharp summits or ridges
   const reach = { rock: .9, boulder: .85, scree: 2.8, bush: .8 }, allowed = { rock: .18, boulder: .12, scree: .12, bush: .2 };
   let high = 0;
   // Seed 3's nearest range, and the hills and mesas round seed 483921's start.
-  for (const [seed, x0, z0, every] of [[3, 10, -30, 2], [483921, -12, -12, 3]]) {
+  for (const [seed, x0, z0, every] of [[3, -38, -18, 2], [483921, -12, -12, 3]]) {
     const world = sharedWorld(seed);
     for (let cx = x0; cx < x0 + 24; cx += every) for (let cz = z0; cz < z0 + 24; cz += every) for (const p of world.props(cx, cz)) {
       if (!reach[p.type]) continue;

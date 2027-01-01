@@ -6,7 +6,7 @@
 // how freely it sways with the swell. The shapes with most triangles have a
 // simple version too, for small ones and those further off; the kelp, tall
 // enough to be seen changing, settles into its own. Pure data, no renderer.
-import { random } from './noise.mjs?v=regions-1';
+import { random } from './noise.mjs?v=land-1';
 
 const TAU = Math.PI * 2;
 function sketch(seed) {

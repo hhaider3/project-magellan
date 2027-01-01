@@ -14,8 +14,8 @@
 // speed, a neon afterburner, a thin swept wing that turns hard but bleeds
 // speed doing it, and no sharp stall, only more and more drag.
 // Deterministic fixed steps, shared by the game and the tests.
-import { rotate, attitudeFromEuler, setAttitude, qMul, qAxis, airDensity, airMotion, groundEffect, flightAxes, simpleAxes, climbOutAngle,
-  FLIGHT_TRANSFORM_SECONDS, SAFE_ALTITUDE, TAKEOFF_GRACE } from './flight-motion.mjs?v=logs-1';
+import { rotate, attitudeFromEuler, setAttitude, qMul, qAxis, airDensity, airMotion, groundEffect, flightAxes, simpleAxes, climbOutAngle, bounce, noseBounce,
+  FLIGHT_TRANSFORM_SECONDS, SAFE_ALTITUDE, TAKEOFF_GRACE } from './flight-motion.mjs?v=land-1';
 import { stepCycle, CYCLE_MAX_LEAN } from './cycle-motion.mjs?v=review-1';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -59,7 +59,7 @@ const WINGSPAN = 4.62, WING_HEIGHT = .78;
 // The jet's outline for what it can touch (see ATLAS_FRAME): measured from the
 // model with its wings out. The wings slide out from the shoulders.
 export const CYCLE_FRAME = { pivot: .8, root: .2, span: flight => .2 + 2.11 * smoothstep(0, 1, flight), wing: x => [x, .68 + Math.abs(x) * .09, -.6 - Math.abs(x) * .28],
-  points: [{ p: [.66, 1.68, -1.54], tail: true }, { p: [-.66, 1.68, -1.54], tail: true }, { p: [0, .84, -1.97], tail: true }, { p: [0, 1.09, 2.4], nose: true }, { p: [0, 1.78, .1], nose: true }] }; // (the last: the rider's helmet)
+  points: [{ p: [.66, 1.68, -1.54], tail: true }, { p: [-.66, 1.68, -1.54], tail: true }, { p: [0, .84, -1.97], tail: true }, { p: [0, 1.09, 2.4], nose: true }, { p: [0, 1.78, .1], rider: true }] }; // (the last: the rider's helmet)
 
 // G arms and disarms it. Armed on the ground it stays a bike until it is fast
 // enough to leap; in the air, disarming folds it back to land on its wheels.
@@ -104,20 +104,15 @@ function land(car, ground) {
 // The ground (or the water, which is ground to the bike) while it is the jet.
 // Slower than it can fly, or with the nose eased down onto it, it lands: the
 // wings fold and it rides on. Faster, it has no wheels to roll on, so it skips
-// off its belly, losing a little speed, and flies on.
-function touchdown(car, ground, rise) {
+// off its belly (or, in a dive, its nose: see noseBounce), losing a little
+// speed, and flies on.
+const SKIP_SPEED = CYCLE_STALL_SPEED + 5;
+function touchdown(car, ground, rise, above) {
   const descent = -car.vy;
-  if (!car.flightMode || car.airspeed < CYCLE_STALL_SPEED + 5 || (descent < 4 && car.pushingDown)) { land(car, ground); return; }
-  const hard = descent > 7, uphill = Math.max(0, rise), follow = uphill * Math.hypot(car.vx, car.vz);
+  if (!car.flightMode || car.airspeed < SKIP_SPEED || (descent < 4 && car.pushingDown)) { land(car, ground); return; }
   car.impact = Math.max(car.impact, clamp(descent * .02, .05, .3));
-  car.y = ground + .05;
-  car.vy = Math.max(hard ? Math.min(descent * .3, 6) : car.vy, follow, 0);
-  const scrub = hard ? .82 : .97; car.vx *= scrub; car.vz *= scrub;
-  // Deflected by the ground: never pointing into it, never upside down, and no longer turning.
-  const q = [car.qx, car.qy, car.qz, car.qw], nose = rotate(q, [0, 0, 1]), mast = rotate(q, [0, 1, 0]);
-  if (nose[1] < Math.sin(Math.atan(uphill)) || mast[1] < 0) setAttitude(car, attitudeFromEuler(Math.atan2(car.vx, car.vz), -.05 - Math.atan(uphill), mast[1] < 0 ? 0 : car.roll));
-  car.wx = car.wy = car.wz = 0;
-  car.airspeed = Math.hypot(car.vx, car.vy, car.vz); car.climb = Math.asin(clamp(car.vy / (car.airspeed || 1), -1, 1));
+  bounce(car, ground, rise, above);
+  car.wx = car.wy = car.wz = 0; // and no longer turning
 }
 
 // Lowest clearance of the wingtips, fins, tail and nose over the ground or
@@ -128,18 +123,21 @@ export function cycleClearance(car, world) {
   for (const point of [{ p: frame.wing(span), side: 1 }, { p: frame.wing(-span), side: -1 }, ...frame.points]) {
     const r = rotate(q, [point.p[0], point.p[1] - frame.pivot, point.p[2]]);
     const y = car.y + frame.pivot + r[1];
-    const depth = world.surface(car.x + r[0], car.z + r[2], y) - y;
-    if (depth > lowest.depth) lowest = { depth, point };
+    const x = car.x + r[0], z = car.z + r[2], depth = world.surface(x, z, y) - y;
+    if (depth > lowest.depth) lowest = { depth, point, x, z };
   }
   return lowest;
 }
-// A wingtip, fin or the nose in the ground ends the flight: the wings snap
-// shut and it falls the rest of the way as the bike. While it is still
-// unfolding after the leap, a touch is shrugged off.
-function scrape(car, world) {
-  const { depth, point } = cycleClearance(car, world);
+// A wingtip, a fin or the rider in the ground ends the flight, and so does the
+// nose slower or more head-on than it can bounce off: the wings snap shut and
+// it falls the rest of the way as the bike. While it is still unfolding after
+// the leap, a touch is shrugged off.
+function scrape(car, world, ground, water) {
+  const touch = cycleClearance(car, world), { depth, point } = touch;
   if (!(depth > 0)) return;
   car.y += depth;
+  const rise = point.nose && !(car.takeoff > 0) ? noseBounce(car, world, touch, water, SKIP_SPEED) : null;
+  if (rise !== null) { touchdown(car, ground, rise, car.y - ground); return; }
   if (car.takeoff > 0) {
     car.vy = Math.max(car.vy, 0); car.impact = Math.max(car.impact, .08);
     const q = [car.qx, car.qy, car.qz, car.qw];
@@ -253,7 +251,7 @@ function fly(car, input, world, dt, groundAt) {
   if (car.y <= g.y && rotate([car.qx, car.qy, car.qz, car.qw], [0, 1, 0])[1] > 0) {
     const slope = water ? null : world.gradient?.(car.x, car.z, car.y), over = Math.hypot(car.vx, car.vz) || 1;
     touchdown(car, g.y, slope ? (slope.x * car.vx + slope.z * car.vz) / over : 0);
-  } else scrape(car, world);
+  } else scrape(car, world, g.y, water);
   return true;
 }
 

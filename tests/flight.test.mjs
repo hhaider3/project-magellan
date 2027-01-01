@@ -25,6 +25,14 @@ function airborne() {
   assert.equal(car.flying, true);
   return car;
 }
+// On over the land, the way it is heading, to where the ground is level under it.
+function toLevelGround(car) {
+  const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+  const tilt = () => world.surface(car.x + fx * 10, car.z + fz * 10) - world.surface(car.x - fx * 10, car.z - fz * 10);
+  for (let s = 0; s < 3000 && Math.abs(tilt()) > .15; s += 5) { car.x += fx * 5; car.z += fz * 5; }
+  assert.ok(Math.abs(tilt()) <= .15, 'found level ground');
+  return car;
+}
 
 test('wings unfold while driving, then the car taxis, lifts off at speed and climbs', () => {
   const car = createVehicle(world);
@@ -50,7 +58,8 @@ test('from a standstill the propeller taxis the car to lift-off speed, and hands
   let liftOff = null;
   run(car, { up: true }, 8, c => { if (c.flying && liftOff === null) liftOff = c.airspeed; });
   assert.ok(liftOff > TAKEOFF_SPEED - .5 && liftOff < TAKEOFF_SPEED + 1, `lift-off at ${liftOff}`);
-  run(car, {}, 12);
+  // (Any longer with the propeller idle, and it has slowed enough to sink.)
+  run(car, {}, 10);
   assert.equal(car.flying, true);
   assert.ok(altitude(car) > 20 && altitude(car) < 100, `levels out at ${altitude(car)} m`);
   assert.ok(Math.abs(car.climb) < .12, 'and flies level');
@@ -212,10 +221,7 @@ test('at flying speed the ground never turns the plane into a car: it bounces or
   // Upside down over level ground, the fins and wings reach the ground first:
   // that ends the flight. (Up a rise the roof can meet the slope first, and is
   // knocked upright like any other skim.)
-  const flipped = airborne(), speed = 70, fx = Math.sin(flipped.heading), fz = Math.cos(flipped.heading);
-  const tilt = () => world.surface(flipped.x + fx * 10, flipped.z + fz * 10) - world.surface(flipped.x - fx * 10, flipped.z - fz * 10);
-  for (let s = 0; s < 3000 && Math.abs(tilt()) > .15; s += 5) { flipped.x += fx * 5; flipped.z += fz * 5; }
-  assert.ok(Math.abs(tilt()) <= .15, 'found level ground');
+  const flipped = toLevelGround(airborne()), speed = 70;
   Object.assign(flipped, { vx: Math.sin(flipped.heading) * speed, vz: Math.cos(flipped.heading) * speed, vy: -6, airspeed: speed, y: world.surface(flipped.x, flipped.z) + 1.5, climbOut: false });
   [flipped.qx, flipped.qy, flipped.qz, flipped.qw] = attitudeFromEuler(flipped.heading, 0, Math.PI);
   run(flipped, {}, .3);
@@ -226,6 +232,35 @@ test('at flying speed the ground never turns the plane into a car: it bounces or
   [boat.qx, boat.qy, boat.qz, boat.qw] = attitudeFromEuler(0, 0, 0);
   run(boat, { up: true }, .3);
   assert.ok(boat.flying && boat.flightMode && boat.transform === 0, 'skims the lake and flies on');
+});
+
+test('a dive bounces whichever of its nose and wheels meets the ground first, on any slope, unless it has no speed left along it', () => {
+  // Flown from a few metres up, each from several heights, so where it is
+  // when a step finds it in the ground doesn't decide it.
+  const dive = (degrees, grade, speed, height) => {
+    const ground = { surface: (x, z) => grade * z, gradient: () => ({ x: 0, z: grade }), roadAt: () => ({ d: 0 }) }, pitch = degrees * Math.PI / 180;
+    const car = Object.assign(createVehicle(ground, 0, 0, 0), { flightMode: true, flying: true, grounded: false, flight: 1, airspeed: speed, vx: 0, vy: -Math.sin(pitch) * speed, vz: Math.cos(pitch) * speed, y: height });
+    [car.qx, car.qy, car.qz, car.qw] = attitudeFromEuler(0, pitch, 0);
+    let touched = false, gained = 0;
+    for (let t = 0; t < 2 && car.flying; t += FIXED_DT) {
+      const before = Math.hypot(car.vx, car.vy, car.vz), { impact } = car;
+      stepVehicle(car, { up: true }, ground, []);
+      touched ||= car.impact > impact; gained = Math.max(gained, Math.hypot(car.vx, car.vy, car.vz) - before);
+      if (car.flying) assert.ok(wingClearance(car, ground).depth < .1, `${degrees}° onto ${grade * 100}%: nothing left in the ground`);
+    }
+    assert.ok(touched, `${degrees}° onto ${grade * 100}% reaches the ground`);
+    assert.ok(gained < 1, `${degrees}° onto ${grade * 100}%: the bounce adds no speed (${gained.toFixed(1)} m/s)`);
+    return car;
+  };
+  for (const grade of [-.5, -.25, -.02, 0, .1, .25]) for (const degrees of [15, 28, 45]) for (let height = 3; height < 4; height += .13) {
+    if (Math.tan(degrees * Math.PI / 180) + grade < .1) continue; // (the ground falls away as fast as it dives)
+    const car = dive(degrees, grade, 80, height);
+    assert.ok(car.flying && car.flightMode && mastUp(car) > 0, `${degrees}° onto a slope of ${grade * 100}%, from ${height.toFixed(2)} m: flies on`);
+    assert.ok(car.airspeed > TAKEOFF_SPEED, `and fast enough to: ${car.airspeed.toFixed(0)} m/s`);
+  }
+  // Straight down, or level into a cliff, it has nothing left to fly on.
+  for (let height = 3; height < 4; height += .13) assert.equal(dive(88, 0, 80, height).flying, false, 'straight down ends the flight');
+  assert.equal(dive(0, 4, 60, 3).flying, false, 'and so does a cliff');
 });
 
 test('folding the wings in the air glides down to a drivable landing', () => {

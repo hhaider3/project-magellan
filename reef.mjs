@@ -7,10 +7,10 @@
 // What comes or goes within sight grows in or shrinks away over a second or
 // so; everything else does with distance.
 import * as THREE from 'three';
-import { hash, mix } from './noise.mjs?v=regions-1';
-import { FLORA, FLORA_STRIDE, SWIMMER_STRIDE } from './seabed-data.mjs?v=ocean-1';
-import { buildFlora, buildSwimmer, hasSimple } from './reef-models.mjs?v=forest-1';
-import { BELOW_GLSL, CAUSTICS_GLSL } from './underwater.mjs?v=dive-1';
+import { hash, mix } from './noise.mjs?v=land-1';
+import { FLORA, FLORA_STRIDE, SWIMMER_STRIDE } from './seabed-data.mjs?v=land-1';
+import { buildFlora, buildSwimmer, hasSimple } from './reef-models.mjs?v=land-1';
+import { BELOW_GLSL, CAUSTICS_GLSL } from './underwater.mjs?v=land-1';
 
 const CHUNK = 96, GROW_SECONDS = 1.4;
 // view: how far anything is drawn (m); share: how much of what grows there;

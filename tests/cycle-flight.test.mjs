@@ -199,6 +199,30 @@ test('it lands by becoming the bike: folded in the air, slowly, or eased onto th
   run(lake, off, { throttleUp: true }, 6); assert.equal(off.neonBoost, false, 'the forced boost ended with the water');
 });
 
+test('a dive skips off its nose as off its belly, on any slope and on water, unless it has no speed left along it', () => {
+  // Each from several heights, so where it is when a step finds it in the ground doesn't decide it.
+  const dive = (land, degrees, speed, height) => {
+    const pitch = degrees * Math.PI / 180, car = jet(land, speed, height, { vy: -Math.sin(pitch) * speed, vz: Math.cos(pitch) * speed }); let gained = 0;
+    [car.qx, car.qy, car.qz, car.qw] = attitudeFromEuler(0, pitch, 0);
+    for (let t = 0; t < 2 && car.flying; t += FIXED_DT) { const before = Math.hypot(car.vx, car.vy, car.vz); stepVehicle(car, { throttleUp: true }, land, []); gained = Math.max(gained, Math.hypot(car.vx, car.vy, car.vz) - before); }
+    assert.ok(gained < 1, `${degrees}°: the skip adds no speed (${gained.toFixed(1)} m/s)`);
+    return car;
+  };
+  for (const [name, land, falls] of [['level ground', flat, 0], ['a fall of 50%', plain(null, -.5), .5], ['a fall of 2%', plain(null, -.02), .02], ['a rise of 25%', plain(null, .25), 0], ['water', lake, 0]]) {
+    for (const degrees of [15, 28, 45]) for (let height = 3; height < 4; height += .13) {
+      if (Math.tan(degrees * Math.PI / 180) - falls < .1) continue; // (the ground falls away as fast as it dives)
+      const car = dive(land, degrees, 90, height);
+      assert.ok(car.impact > 0 || car.airspeed < 88, `${degrees}° onto ${name}: it touched`);
+      assert.ok(car.flying && car.flightMode && mastUp(car) > 0 && car.airspeed > CYCLE_STALL_SPEED, `${degrees}° onto ${name}, from ${height.toFixed(2)} m: flies on`);
+    }
+  }
+  // Straight down, or level into a cliff, it has nothing left to fly on.
+  assert.equal(dive(flat, 88, 90, 3).wingCrashes, 1, 'straight down'); assert.equal(dive(plain(null, 4), 0, 70, 3).wingCrashes, 1, 'a cliff');
+  // And upside down a dive is a crash, however fast.
+  const over = jet(flat, 90, 4, { vy: -40, vz: 80 }); [over.qx, over.qy, over.qz, over.qw] = attitudeFromEuler(0, .46, Math.PI);
+  run(flat, over, {}, .5); assert.equal(over.wingCrashes, 1, 'upside down');
+});
+
 test('a wingtip, a fin or the rider in the ground ends the flight, except while it unfolds', () => {
   for (const side of ['rollLeft', 'rollRight']) {
     const car = jet(flat, 80, 1.2, { vy: -1 }); let lowest = Infinity;
@@ -208,6 +232,7 @@ test('a wingtip, a fin or the rider in the ground ends the flight, except while 
     run(flat, car, {}, 3); assert.ok(car.grounded && car.flight === 0 && Math.abs(car.roll) < .05, `${side}: lands as the bike, upright`);
   }
   const inverted = jet(flat, 80, 2, { vy: -1 }); [inverted.qx, inverted.qy, inverted.qz, inverted.qw] = attitudeFromEuler(0, 0, Math.PI);
+  assert.ok(cycleClearance(inverted, flat).point.rider, 'the rider is the lowest of it');
   run(flat, inverted, {}, .6); assert.equal(inverted.flightMode, false, 'upside down, the fins and the rider touch first');
   // The measured outline: wingtips 2.31 m out, fins 1.68 m up, the nose 2.4 m ahead.
   const span = CYCLE_FRAME.span(1); assert.ok(Math.abs(span - 2.31) < .01 && Math.abs(CYCLE_FRAME.wing(span)[1] - .88) < .02 && Math.abs(CYCLE_FRAME.wing(span)[2] + 1.24) < .02);

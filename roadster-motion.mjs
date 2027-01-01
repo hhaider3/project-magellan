@@ -7,7 +7,7 @@
 // Rocket's thrusters; over 230 mph (370 km/h); 600 L of gas at about 690 bar
 // for 5–6 s of thrust; ten nozzles: four in the rear diffuser for forward
 // thrust, four at the corners for lift and two on the flanks for yaw.
-import { clamp, mix, smoothstep } from './noise.mjs?v=regions-1';
+import { clamp, mix, smoothstep } from './noise.mjs?v=land-1';
 export const MPH60 = 26.8224; // m/s
 export const ROADSTER = {
   wheelRadius: .355, // mean of the 295/30 R20 (0.343 m) and 335/30 R21 (0.367 m) tyres

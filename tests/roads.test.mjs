@@ -108,6 +108,25 @@ test('rivers run down from the hills to their seas, held in by their banks', () 
   }
 });
 
+test('rivers keep to the low ground: along valleys more than ridges, in no deep cutting, and round the canyon walls', () => {
+  let valley = 0, ridge = 0, walled = 0, samples = 0;
+  for (const world of worlds) {
+    const land = createLandforms(world.seed), oceans = createOceans(world.seed), lie = (x, z) => oceans.shape(x, z, () => land.sample(x, z));
+    for (const river of world.riversNear(0, 0, WIDE)) for (let k = 1; k < river.count - 12; k += 2) {
+      const x = river.points[k * 2], z = river.points[k * 2 + 1], dx = river.points[k * 2 + 2] - x, dz = river.points[k * 2 + 3] - z, len = Math.hypot(dx, dz);
+      // (Where a sea or its beach shapes the land, there is no valley to keep to.)
+      if (world.lakeAt(x, z)) continue;
+      const here = lie(x, z), [left, right] = [-120, 120].map(off => lie(x - dz / len * off, z + dx / len * off).height - here.height);
+      samples++; if (here.wall > .3) walled++;
+      if (left > 1 && right > 1) valley++; if (left < -1 && right < -1) ridge++;
+      assert.ok(here.height - river.level[k] < 30, `${river.id} cuts ${(here.height - river.level[k]).toFixed(0)} m deep at ${x.toFixed(0)}, ${z.toFixed(0)}`);
+    }
+  }
+  assert.ok(samples > 200, `${samples} places along rivers`);
+  assert.ok(valley > ridge * 2, `of ${samples} places ${valley} are in a valley and ${ridge} on a ridge`);
+  assert.ok(walled < samples * .05, `${walled} of ${samples} places are in a canyon's walls`);
+});
+
 test('bridges carry roads over rivers, well clear of the water, with boats passing beneath', () => {
   assert.ok(worlds.reduce((sum, world) => sum + bridgesOf(world).length, 0) >= 4);
   for (const world of worlds) {
@@ -140,6 +159,36 @@ test('bridges carry roads over rivers, well clear of the water, with boats passi
   }
 });
 
+test('a road’s banks round off at a bridge, and nowhere does a hairpin step from one leg to the other', () => {
+  // (Measured from one side of a centimetre to the other: a slope, however steep, is no step.)
+  const jump = (world, a, b) => {
+    let low = world.height(a.x, a.z), high = world.height(b.x, b.z);
+    for (let k = 0; k < 9; k++) {
+      const m = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }, h = world.height(m.x, m.z);
+      if (Math.abs(h - low) > Math.abs(high - h)) { b = m; high = h; } else { a = m; low = h; }
+    }
+    return Math.abs(high - low);
+  };
+  for (const world of [...worlds, highland()]) {
+    for (const { road, bridge, unit } of bridgesOf(world)) for (const end of [bridge.i0 - .6, bridge.i1 + .6]) for (const side of [-26, -15, -11, 11, 15, 26]) for (let s = end * unit - 8; s < end * unit + 8; s++) {
+      const a = world.alongRoad(road, s, side), b = world.alongRoad(road, s + 1, side);
+      if (Math.hypot(a.x - b.x, a.z - b.z) < 3 && Math.abs(world.height(a.x, a.z) - world.height(b.x, b.z)) > 1) assert.ok(jump(world, a, b) < 1, `${road.id}: its bank ends in a drop at ${a.x.toFixed(0)}, ${a.z.toFixed(0)}`);
+    }
+    for (const road of world.roadsNear(0, 0, RADIUS).filter(road => !road.ring)) for (let k = 0; k < road.count - 3; k++) {
+      for (let n = 3; n < 8 && k + n < road.count; n++) {
+        const apart = Math.hypot(road.points[(k + n) * 2] - road.points[k * 2], road.points[(k + n) * 2 + 1] - road.points[k * 2 + 1]);
+        assert.ok(apart > 13, `${road.id}: a hairpin's legs are ${apart.toFixed(1)} m apart`);
+      }
+      // Only round its tightest bends: the shoulder on the inside.
+      if (Math.abs(road.curve[k]) < 1 / 35) continue;
+      for (const side of [-8.6, 8.6].map(side => side + Math.sign(side) * road.extra)) for (let s = 0; s < 10; s++) {
+        const at = k * road.length / (road.count - 1) + s, a = world.alongRoad(road, at, side), b = world.alongRoad(road, at + 1, side);
+        if (Math.hypot(a.x - b.x, a.z - b.z) < 3 && Math.abs(world.height(a.x, a.z) - world.height(b.x, b.z)) > 1) assert.ok(jump(world, a, b) < 1, `${road.id}: its shoulder steps at ${a.x.toFixed(0)}, ${a.z.toFixed(0)}`);
+      }
+    }
+  }
+});
+
 test('a car at full speed crosses bridges on the deck without launching off the approaches', () => {
   for (const world of worlds) {
     const bridges = bridgesOf(world, WIDE).filter(({ road, bridge }) => bridge.i0 > 30 && bridge.i1 < road.count - 30).slice(0, 3);
@@ -168,8 +217,8 @@ test('a car at full speed crosses bridges on the deck without launching off the 
 
 test('roads and rivers worked out a slice at a time match those worked out at once', () => {
   // (Out where a new world has worked nothing out yet: it starts with the roads
-  // within 1,500 m. By an inland sea's river with a bridge, and by an ocean's.)
-  for (const [whole, ...at] of [[worlds[0], 800, 1900, 900], [worlds[1], -2100, 0, 900]]) {
+  // within 1,500 m. By an ocean's rivers, and by an inland sea's, with bridges.)
+  for (const [whole, ...at] of [[worlds[0], -1700, 2000, 1100], [worlds[1], 2400, -2700, 1300]]) {
     const sliced = createWorld(whole.seed); let calls = 0;
     while (!sliced.prepareRoads(...at, 2)) calls++;
     assert.ok(calls > 3, `seed ${whole.seed}: spread over ${calls + 1} calls`);
@@ -261,8 +310,8 @@ test('now and then a junction is a roundabout: a ring round a bare island, every
   assert.ok(rings > 0, 'some roundabouts near the start');
 });
 
-// Seed 5's mountains come nearer the start than most.
-const highland = () => readied(5, 4000);
+// Seed 9's mountains come nearer the start than most.
+const highland = () => readied(9, 4000);
 test('roads climb into the mountains in hairpin bends, never steeper than 11%', () => {
   let mountain = 0, hairpins = 0; const world = highland();
   for (const road of world.roadsNear(0, 0, 4000, true)) {
@@ -284,7 +333,8 @@ test('highways, country roads and dirt tracks: each kind as wide as it should be
       const unit = road.length / (road.count - 1);
       if (road.kind === 'highway') for (let k = 1; k < road.count; k++) assert.ok(Math.abs(road.level[k] - road.level[k - 1]) <= unit * .075 + 1e-4, `${road.id}: a highway stays gentle`);
     }
-    assert.ok(kinds.highway > 10000 && kinds.road > 20000 && kinds.dirt > 5000, `seed ${world.seed}: ${JSON.stringify(kinds)}`);
+    // (Seed 11 is wild country: more of its roads are dirt.)
+    assert.ok(kinds.highway > 7000 && kinds.road > 10000 && kinds.dirt > 5000, `seed ${world.seed}: ${JSON.stringify(kinds)}`);
     // Each road's edge is ROAD_HALF from the line, by its own width: a point 6 m out is on a highway, off a dirt track.
     const highway = networkOf(world).find(r => r.kind === 'highway' && !r.bridges.length), track = networkOf(world).find(r => r.kind === 'dirt' && !r.bridges.length);
     for (const [road, inside] of [[highway, true], [track, false]]) {
@@ -316,7 +366,8 @@ test('roads that run side by side share one level, so neither steps up onto the 
 test('the main roads through the great forests are paved, and the smaller ones dirt', () => {
   let paved = 0, dirt = 0;
   const between = n => (n % 3 + 3) % 3 === 1; // (highways link every third row and column; these run midway)
-  for (const world of worlds) for (const road of networkOf(world)) {
+  // (Seed 42 starts near both forests.)
+  for (const world of [...worlds, readied(42, RADIUS)]) for (const road of networkOf(world)) {
     const [a, b] = road.id.split('>').map(id => id.split(',').map(Number)), across = a[1] === b[1], up = a[0] === b[0];
     let forest = 0, high = 0;
     for (let k = 0; k < road.count; k++) { const x = road.points[k * 2], z = road.points[k * 2 + 1]; if (Math.max(world.regionAt('rainforest', x, z), world.regionAt('sequoia', x, z)) > .7) forest++; if (world.mountainAt(x, z) > .4) high++; }

@@ -1,21 +1,21 @@
 import { cycleState, stepCycle, cycleCarve, skimWorld, CYCLE_BOOST_SPEED, CYCLE_WATER_GAP } from './cycle-motion.mjs?v=review-1';
 // Shared, deterministic world and vehicle simulation. No browser or renderer required.
-import { createLakes, lakeRadius } from './lakes.mjs?v=ocean-1';
-import { createOceans, landfall, offshore } from './oceans.mjs?v=ocean-1';
-import { createRoads, ROAD_HALF, ROAD_CELL } from './roads.mjs?v=forest-1';
-import { createRivers } from './rivers.mjs?v=ocean-1';
-import { stepAmphibious } from './amphibious-motion.mjs?v=dive-1';
+import { createLakes, lakeRadius } from './lakes.mjs?v=land-1';
+import { createOceans, landfall, offshore } from './oceans.mjs?v=land-1';
+import { createRoads, ROAD_HALF, ROAD_CELL } from './roads.mjs?v=land-1';
+import { createRivers } from './rivers.mjs?v=land-1';
+import { stepAmphibious } from './amphibious-motion.mjs?v=land-1';
 import { controlAxis } from './controls.mjs?v=slider-1';
-import { stepFlight, wingStrikes } from './flight-motion.mjs?v=logs-1';
-import { stepCycleFlight, CYCLE_FRAME } from './cycle-flight.mjs?v=logs-1';
-import { ROADSTER, SUCTION, hoverWorld, overWater, roadsterAcceleration, roadsterDrag, fireThrusters, roadsterState } from './roadster-motion.mjs?v=regions-1';
-import { clamp, mix, smoothstep, hash, random, noise } from './noise.mjs?v=regions-1';
-import { createLandforms, TREELINE } from './landforms.mjs?v=logs-1';
-import { REGIONS, TRIES, presence, regionsOf, regionHere } from './regions.mjs?v=logs-1';
+import { stepFlight, wingStrikes } from './flight-motion.mjs?v=land-1';
+import { stepCycleFlight, CYCLE_FRAME } from './cycle-flight.mjs?v=land-1';
+import { ROADSTER, SUCTION, hoverWorld, overWater, roadsterAcceleration, roadsterDrag, fireThrusters, roadsterState } from './roadster-motion.mjs?v=land-1';
+import { clamp, mix, smoothstep, hash, random, noise } from './noise.mjs?v=land-1';
+import { createLandforms, TREELINE } from './landforms.mjs?v=land-1';
+import { REGIONS, TRIES, presence, regionsOf, regionHere } from './regions.mjs?v=land-1';
 import { PROP_TYPES, VARIANT, SAKURA_HEIGHT, breaksAt, propSize } from './prop-types.mjs?v=logs-1';
-import { ARCHES, createRocks, reachOf } from './arches.mjs?v=canyons-1';
-import { createTunnelLogs, gapTo, hollowSolids, lengthOf, segmentGap } from './logs.mjs?v=logs-1';
-import { createPlanting } from './planting.mjs?v=logs-1';
+import { ARCHES, createRocks, reachOf } from './arches.mjs?v=land-1';
+import { createTunnelLogs, gapTo, hollowSolids, lengthOf, segmentGap } from './logs.mjs?v=land-1';
+import { createPlanting } from './planting.mjs?v=land-1';
 export { clamp, mix, smoothstep, hash, random, noise, VARIANT, SAKURA_HEIGHT };
 export const CHUNK = 96;
 export const GRID = 4;
@@ -62,7 +62,7 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
   const wildIn = (region, x, z) => (region.place ? land.regionMask(region.id, x, z) * (region.lowland ? 1 - land.mountainAt(x, z) : 1) : region.field === 'woodlandAt' ? woodlandAt(x, z) : 0) > region.dirtRoads;
   const wildAt = (x, z) => wilds.some(region => wildIn(region, x, z)), pavedMain = wilds.filter(region => region.pavedMain), pavedAt = (x, z) => pavedMain.some(region => wildIn(region, x, z));
   // Rivers feed the seas (rivers.mjs); roads cross them where they are narrow.
-  const rivers = createRivers({ seed, ground: natural, wet, seasNear: lakes.seasNear, mountainAt: land.mountainAt });
+  const rivers = createRivers({ seed, ground: natural, wet, lakeAt: lakes.lakeAt, seasNear: lakes.seasNear, mountainAt: land.mountainAt, wallAt });
   const riverCost = (x, z) => { const r = rivers.riverAt(x, z); return r && r.d < r.width / 2 + 12 ? 6 : 0; };
   const roads = createRoads({ seed, ground: natural, mountainAt: land.mountainAt, wallAt, wildAt, pavedAt, wet, riverCost, riverAt: rivers.riverAt, prepareRivers: rivers.prepare });
   const roadAt = roads.roadAt;
@@ -234,14 +234,16 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
     // same junction up one valley) they share one level where they overlap.
     // Off the tarmac the land eases toward the level of all the road
     // nearby, so between two roads, or a hairpin's legs, it slopes evenly from
-    // one to the other. Under a bridge the land is left to the river.
-    if (road.d < 9 + CUT_REACH && !road.bridge) {
-      const beside = smoothstep(ROAD_HALF, 10, road.d), weight = d => 1 - smoothstep(4, 20, d);
+    // one to the other: by halfway across, where those legs are closer than
+    // that. At a bridge the road's ground ends, and its banks round off there
+    // (bank); beyond, the land is left to the river.
+    if (road.bank < 9 + CUT_REACH) {
+      const beside = smoothstep(ROAD_HALF, clamp((road.d + road.leg) / 2, ROAD_HALF + .8, 10), road.d), weight = d => 1 - smoothstep(4, 20, d);
       let level = road.level;
       if (beside < 1 && road.od < 20) { const own = weight(road.d), other = weight(road.od); level = (level * own + road.olevel * other) / (own + other); }
       if (beside > 0) level = mix(level, roads.levelAround(x, z), beside);
       const reach = h > level && steepCuts.length ? cutReach(x, z) : CUT_REACH;
-      h += (level - h) * (1 - smoothstep(8, 9 + clamp(Math.abs(level - h) * 2.2, 3, reach), road.d));
+      h += (level - h) * (1 - smoothstep(8, 9 + clamp(Math.abs(level - h) * 2.2, 3, reach), road.bank));
     }
     // Dirt tracks are bumpy: up to 15 cm of rise and fall every 10 m or so.
     if (road.kind === 'dirt' && road.d < ROAD_HALF + 2) h += (noise(x * .1, z * .1, seed + 4400) - .5) * .32 * (1 - smoothstep(ROAD_HALF - 1, ROAD_HALF + 2, road.d));
@@ -258,7 +260,7 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
     // stay open beneath it.
     const road = roadAt(x, z);
     let h = lakes.carve(x, z, baseHeight(x, z, road));
-    const spared = road.bridge ? 0 : road.approach && road.d < 14 ? 1 : 1 - smoothstep(6, 14, road.d);
+    const river = rivers.riverAt(x, z), spared = river ? (1 - smoothstep(7, 15, road.bank)) * smoothstep(river.width / 2 - 1, river.width / 2 + 2, river.d) : 1;
     if (spared < 1) {
       let carved = rivers.carve(x, z, h);
       const lake = lakes.lakeAt(x, z);
@@ -268,9 +270,9 @@ export function createWorld(seed, { regions = REGIONS } = {}) {
       }
       h += (carved - h) * (1 - spared);
     }
-    if (road.approach && road.d < 16) {
-      const river = rivers.riverAt(x, z), open = river ? smoothstep(river.width / 2 + 1, river.width / 2 + 7, river.d) : 1;
-      h += (road.level - h) * (1 - smoothstep(8, 16, road.d)) * open;
+    if (road.built > 0 && road.d < 16) {
+      const open = river ? smoothstep(river.width / 2 + 1, river.width / 2 + 7, river.d) : 1;
+      h += (road.level - h) * (1 - smoothstep(8, 16, road.d)) * open * road.built;
     }
     return h;
   }

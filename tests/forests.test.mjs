@@ -68,7 +68,8 @@ test('fallen trunks lie on the ground along their length, within their chunk, an
 
 test('a road runs clean through a tunnel log, and nowhere else through it', () => {
   let logs = 0;
-  for (const seed of [3, 42, 11]) {
+  // (Seed 3's nearest grove has no road straight enough for one.)
+  for (const seed of [7, 42, 11]) {
     const world = sharedWorld(seed), { list } = propsOf(world, regionCalled('sequoia'), 9), found = list.filter(tunnelLog);
     logs += found.length;
     for (const log of found) {
@@ -81,7 +82,7 @@ test('a road runs clean through a tunnel log, and nowhere else through it', () =
         assert.ok(car.x === x && car.z === z, `${log.id} stops a car ${aside} m aside, ${along} m along`);
       }
       // Beside the way through, and over it, it is solid.
-      for (const [aside, up] of [[8, 0], [-12, 0], [18, 0], [0, 6]]) { const car = drive(world, log.x + c * aside, log.z - s * aside, heading, 20); car.y = log.y + up; const from = car.x; resolveObstacles(car, [log], world); assert.notEqual(car.x, from); }
+      for (const [aside, up] of [[8, 0], [-12, 0], [18, 0], [0, 6]]) { const car = drive(world, log.x + c * aside, log.z - s * aside, heading, 20); car.y = log.y + up; const { x, z } = car; resolveObstacles(car, [log], world); assert.ok(Math.hypot(car.x - x, car.z - z) > .5, `${log.id} lets a car in ${aside} m aside, ${up} m up`); }
       for (const other of found) assert.ok(other === log || Math.hypot(other.x - log.x, other.z - log.z) > 200);
       // Nothing grows inside it.
       for (const p of list) if (p !== log && p.type in PROP_TYPES) assert.ok(gapTo(log, p.x, p.z) > log.r, `${p.id} in ${log.id}`);
@@ -120,7 +121,7 @@ test('every vehicle smashes through a fallen log at speed and is stopped by it a
 });
 
 test('a plane\'s wing breaks a fallen log anywhere along it, and flies clear through the way in a tunnel log', () => {
-  const world = sharedWorld(3), logs = FORESTS.flatMap(region => propsOf(world, region, 2).list).filter(p => p.type === 'log');
+  const world = sharedWorld(42), logs = FORESTS.flatMap(region => propsOf(world, region, 2).list).filter(p => p.type === 'log');
   const plane = (log, along, up, over = 0) => {
     const heading = log.turn + Math.PI / 2, s = Math.sin(heading), c = Math.cos(heading), half = heading / 2;
     // (along: how far along the log, from its middle; over: how far past it.)

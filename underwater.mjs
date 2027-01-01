@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { waterWave } from './lakes.mjs?v=ocean-1';
-import { hash, random } from './noise.mjs?v=regions-1';
+import { waterWave } from './lakes.mjs?v=land-1';
+import { hash, random } from './noise.mjs?v=land-1';
 
 // The lens crosses the waves later than the hull in chase view, earlier
 // in bonnet view. Blend the light, fog and weather on that same crossing.

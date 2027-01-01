@@ -2,9 +2,9 @@
 // Drag to move it, scroll or pinch to zoom. Reaching a lookout, the view from
 // high above it turns into the map (rise.mjs): the dialog then lies clear over
 // the whole view, the map spreads out from its middle, and it settles into its frame.
-import { across, down, drawCar, drawSite } from './chart.mjs?v=logs-1';
-import { CHART_RADIUS } from './relief-map.mjs?v=logs-1';
-import { clamp } from './noise.mjs?v=regions-1';
+import { across, down, drawCar, drawSite } from './chart.mjs?v=land-1';
+import { CHART_RADIUS } from './relief-map.mjs?v=land-1';
+import { clamp } from './noise.mjs?v=land-1';
 
 const CLOSEST = 1, FURTHEST = .035;  // page pixels a metre
 const COMPASS = ['north', 'north-west', 'west', 'south-west', 'south', 'south-east', 'east', 'north-east'];

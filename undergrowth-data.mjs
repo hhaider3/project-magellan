@@ -1,7 +1,7 @@
-import { CHUNK, GRID, hash, noise, smoothstep, cellWeights } from './world.mjs?v=logs-1';
-import { TREELINE, presence, regionsOf } from './regions.mjs?v=logs-1';
-import { gapTo } from './logs.mjs?v=logs-1';
-import { KIND, KINDS } from './undergrowth-models.mjs?v=forest-1';
+import { CHUNK, GRID, hash, noise, smoothstep, cellWeights } from './world.mjs?v=land-1';
+import { TREELINE, presence, regionsOf } from './regions.mjs?v=land-1';
+import { gapTo } from './logs.mjs?v=land-1';
+import { KIND, KINDS } from './undergrowth-models.mjs?v=land-1';
 
 // What covers a forest's floor between its trees: which plants, twigs and
 // cones lie where, worked out in the worker from the built terrain triangles

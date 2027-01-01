@@ -2,9 +2,9 @@
 // lit from the north-west, each region in its own ground's colour, with the
 // water, and the roads and landmarks to draw over it. Pure logic (no browser
 // or renderer): map-worker.mjs builds the tiles, chart.mjs shows them.
-import { SNOW_LINE, TREELINE, presence, regionsOf } from './regions.mjs?v=logs-1';
-import { TOWERS } from './arches.mjs?v=canyons-1';
-import { clamp, mix, smoothstep } from './noise.mjs?v=regions-1';
+import { SNOW_LINE, TREELINE, presence, regionsOf } from './regions.mjs?v=land-1';
+import { TOWERS } from './arches.mjs?v=land-1';
+import { clamp, mix, smoothstep } from './noise.mjs?v=land-1';
 
 // A lookout puts the land this far around it on the map (m).
 export const CHART_RADIUS = 2000;

@@ -1,6 +1,6 @@
 // Arcade flight for the transforming ATLAS: deterministic fixed-step motion
 // shared by the game and the tests, with no renderer required.
-import { waterWave } from './lakes.mjs?v=ocean-1';
+import { waterWave } from './lakes.mjs?v=land-1';
 import { controlAxis } from './controls.mjs?v=slider-1';
 import { PROP_TYPES } from './prop-types.mjs?v=logs-1';
 export const FLIGHT_TRANSFORM_SECONDS = 1.6;
@@ -253,7 +253,8 @@ function rotateNose(car, angle) { setAttitude(car, qMul([car.qx, car.qy, car.qz,
 // ground as the car, on deep water as the boat, folding its wings as it goes.
 // (A take-off run never comes through here: taxiing has its own physics.)
 // rise: how steeply the ground climbs along the way it is going (0 on water).
-function touchdown(car, ground, water, rise = 0) {
+// above: how far over the ground its wheels are, when its nose is what touched.
+function touchdown(car, ground, water, rise = 0, above = .05) {
   if (!car.flightMode) { land(car, ground, water); return; }
   // Settling back while still trying to take off: keep the wings and taxi on.
   if (car.takeoff > 0 && car.airspeed < TAKEOFF_SPEED) { backToTaxi(car, ground, water); return; }
@@ -263,22 +264,26 @@ function touchdown(car, ground, water, rise = 0) {
   // hull) and rolls on with the wings out, instead of skipping along the
   // ground; easing off lets it lift off again.
   if (descent < 4 && car.pushingDown) { backToTaxi(car, ground, water); return; }
-  if (car.airspeed >= TAKEOFF_SPEED) {
-    const hard = descent > 7;
-    // Skimming rising ground carries the plane up it, rather than leaving it
-    // to strike the slope again every step (each strike scrubs speed).
-    const uphill = Math.max(0, rise), follow = uphill * Math.hypot(car.vx, car.vz);
-    car.y = ground + .05;
-    car.vy = Math.max(hard ? Math.min(descent * .3, 6) : car.vy, follow, 0);
-    const scrub = hard ? .82 : .97; car.vx *= scrub; car.vz *= scrub;
-    // Deflected by the ground: never pointing into it (or into the slope
-    // ahead), never upside down.
-    const nose = rotate([car.qx, car.qy, car.qz, car.qw], [0, 0, 1]), mast = rotate([car.qx, car.qy, car.qz, car.qw], [0, 1, 0]);
-    if (nose[1] < Math.sin(Math.atan(uphill)) || mast[1] < 0) setAttitude(car, attitudeFromEuler(Math.atan2(car.vx, car.vz), -.05 - Math.atan(uphill), mast[1] < 0 ? 0 : car.roll));
-    car.airspeed = Math.hypot(car.vx, car.vy, car.vz); car.climb = Math.asin(clamp(car.vy / (car.airspeed || 1), -1, 1));
-    return;
-  }
-  land(car, ground, water);
+  if (car.airspeed >= TAKEOFF_SPEED) bounce(car, ground, rise, above);
+  else land(car, ground, water);
+}
+// The bounce itself, the same for the Light Cycle's jet (cycle-flight.mjs).
+export function bounce(car, ground, rise, above = .05) {
+  const descent = -car.vy, hard = descent > 7;
+  // Skimming rising ground carries the plane up it, rather than leaving it
+  // to strike the slope again every step (each strike scrubs speed).
+  const follow = Math.max(0, rise) * Math.hypot(car.vx, car.vz), before = Math.hypot(car.vx, car.vy, car.vz);
+  car.y = ground + Math.max(above, .05);
+  car.vy = Math.max(hard ? Math.min(descent * .3, 6) : car.vy, follow, 0);
+  const scrub = hard ? .82 : .97; car.vx *= scrub; car.vz *= scrub;
+  // (Turned up a steep slope, it leaves no faster than it came.)
+  const after = Math.hypot(car.vx, car.vy, car.vz);
+  if (after > before) { car.vx *= before / after; car.vy *= before / after; car.vz *= before / after; }
+  // Deflected by the ground: never pointing into it, up a slope or down one
+  // (level over falling ground, the tail would be in it), never upside down.
+  const lie = Math.atan(rise), q = [car.qx, car.qy, car.qz, car.qw], nose = rotate(q, [0, 0, 1]), mast = rotate(q, [0, 1, 0]);
+  if (nose[1] < Math.sin(lie) || mast[1] < 0) setAttitude(car, attitudeFromEuler(Math.atan2(car.vx, car.vz), -.05 - lie, mast[1] < 0 ? 0 : car.roll));
+  car.airspeed = Math.hypot(car.vx, car.vy, car.vz); car.climb = Math.asin(clamp(car.vy / (car.airspeed || 1), -1, 1));
 }
 
 // Back on the ground (or water) with the wings still out: the take-off run
@@ -427,7 +432,7 @@ function fly(car, input, world, dt, groundAt) {
     const slope = deep ? null : world.gradient?.(car.x, car.z, car.y), speed = Math.hypot(car.vx, car.vz) || 1;
     touchdown(car, ground, deep, slope ? (slope.x * car.vx + slope.z * car.vz) / speed : 0);
   }
-  else if (car.flying) scrape(car, world, g.y);
+  else if (car.flying) scrape(car, world, g.y, ground, deep);
   return true;
 }
 
@@ -456,18 +461,33 @@ export function wingClearance(car, world, frame = ATLAS_FRAME) {
     const r = rotate(q, [point.p[0], point.p[1] - PIVOT, point.p[2]]);
     const x = car.x + r[0], y = car.y + PIVOT + r[1], z = car.z + r[2];
     const water = world.waterAt?.(x, z), floor = water ? water.level : world.surface(x, z, y);
-    if (floor - y > lowest.depth) lowest = { depth: floor - y, point };
+    if (floor - y > lowest.depth) lowest = { depth: floor - y, point, x, z };
   }
   return lowest;
 }
-// A wingtip, tail or propeller touching the ground (or water) ends the
-// flight: the wings fold and it falls the rest of the way as the car, and
-// lands with the normal car (or, in deep water, boat) physics. It is lifted
-// just clear first, so nothing is left buried in the terrain.
-function scrape(car, world, groundY = world.surface(car.x, car.z, car.y)) {
-  const { depth, point } = wingClearance(car, world);
+// Whether a plane whose nose met the ground flies on, and how steeply that
+// ground climbs along its way (null if it doesn't). In a dive the nose is
+// lower than the wheels, so it is what touches, and that is a bounce like any
+// other as long as the plane is upright and keeps flying speed along the
+// ground (least, its own): not straight down, or head-on into a cliff.
+export function noseBounce(car, world, { x, z }, water, least = TAKEOFF_SPEED) {
+  if (!car.flightMode || car.airspeed < least || rotate([car.qx, car.qy, car.qz, car.qw], [0, 1, 0])[1] <= 0) return null;
+  const slope = (!water && world.gradient?.(x, z, car.y)) || { x: 0, z: 0 }, steep = Math.hypot(slope.x, 1, slope.z);
+  const into = (slope.x * car.vx - car.vy + slope.z * car.vz) / steep, over = Math.hypot(car.vx, car.vz);
+  if (Math.sqrt(Math.max(0, over * over + car.vy * car.vy - into * into)) < least) return null;
+  return (slope.x * car.vx + slope.z * car.vz) / (over || 1);
+}
+// A wingtip or tail touching the ground (or water), or the propeller slower
+// or more head-on than it can bounce off, ends the flight: the wings fold and
+// it falls the rest of the way as the car, and lands with the normal car (or,
+// in deep water, boat) physics. It is lifted just clear first, so nothing is
+// left buried in the terrain.
+function scrape(car, world, groundY = world.surface(car.x, car.z, car.y), ground = groundY, water = null) {
+  const touch = wingClearance(car, world), { depth, point } = touch;
   if (!(depth > 0)) return;
   car.y += depth;
+  const rise = point.nose && !(car.takeoff > 0) ? noseBounce(car, world, touch, water) : null;
+  if (rise !== null) { touchdown(car, ground, water, rise, car.y - ground); return; }
   // During the take-off a tail (over-rotating), nose or wingtip touching the
   // ground or water is shrugged off: lifted clear and nudged level (a wingtip
   // rolls away from a sloping hillside), flying on, or back to the take-off

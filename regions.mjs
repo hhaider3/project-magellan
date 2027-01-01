@@ -16,8 +16,8 @@
 // them and gives how much a point belongs, 0–1; slot() makes one from a range
 // on each. Regions earlier in the table come first: a later one only gets
 // what they leave, so no region has to know about the others.
-import { fbm, mix, noise, smoothstep } from './noise.mjs?v=regions-1';
-import { canyonLand } from './canyons.mjs?v=canyons-1';
+import { fbm, mix, noise, smoothstep } from './noise.mjs?v=land-1';
+import { canyonLand } from './canyons.mjs?v=land-1';
 import { PROP_TYPES, VARIANT } from './prop-types.mjs?v=logs-1';
 
 // Snow lies above SNOW_LINE (metres above sea level), on the upper third of

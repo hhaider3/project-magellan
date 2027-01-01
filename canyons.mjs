@@ -8,7 +8,7 @@
 // while, then climbs the walls. How wide the floor is decides everything else:
 // narrow, and the plateau is whole but for its canyons; wide, and only its
 // strongest parts are left, as mesas and buttes.
-import { clamp, fbm, hash, mix, noise, smoothstep } from './noise.mjs?v=regions-1';
+import { clamp, fbm, hash, mix, noise, smoothstep } from './noise.mjs?v=land-1';
 
 // Height above sea level of the valley floors (m). The beds of rock lie at the
 // same heights everywhere (strata.mjs), so walls that face each other match.

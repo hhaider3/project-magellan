@@ -1,7 +1,7 @@
 // Typed arrays cross the worker boundary by transfer, with no terrain sampling
 // or large mesh-generation loops left on the animation thread.
-import { lakeExtent, lakeRadius } from './lakes.mjs?v=ocean-1';
-import { OCEAN_TILE, oceanTiles } from './oceans.mjs?v=ocean-1';
+import { lakeExtent, lakeRadius } from './lakes.mjs?v=land-1';
+import { OCEAN_TILE, oceanTiles } from './oceans.mjs?v=land-1';
 export function buildWaterData(world, lake, terrain = null) {
   if (lake.tile) return buildOceanTile(world, lake, terrain);
   // Irregular sea coasts reach past the nominal radii; cover their full extent.

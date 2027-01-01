@@ -5,6 +5,7 @@ import { createTerrain } from '../terrain.mjs';
 import { buildRoadside as buildRoadsideWith } from '../roadside-data.mjs';
 import { loadRoadsideModels } from '../roadside-models.mjs';
 import { readFile } from 'node:fs/promises';
+import { ROAD_HALF } from '../roads.mjs';
 import { sharedWorld } from './worlds.mjs';
 
 // The roadside is built from its models, as the world worker builds it.
@@ -94,8 +95,14 @@ test('roadside furniture stands beside the roads, belongs to its own chunk, and 
       }
       for (const o of obstacles) {
         assert.ok(Math.floor(o.x / CHUNK) === cx && Math.floor(o.z / CHUNK) === cz, 'each piece in the chunk it stands in');
-        const d = world.roadAt(o.x, o.z).d;
-        if (o.type === 'rail') { rails++; assert.ok(d > 5.8 && d < 6.4, `a guardrail ${d} m from the road`); }
+        const { d, id, s } = world.roadAt(o.x, o.z);
+        if (o.type === 'rail') {
+          rails++;
+          // Round the tip of a hairpin a straight length cuts the corner, in to the road's edge but not onto it.
+          const road = d > 5.8 ? null : world.roadsNear(o.x, o.z, 60).find(road => road.id === id), k = road && Math.round(s / road.length * (road.count - 1));
+          const tip = road && road.curve.slice(Math.max(0, k - 2), k + 3).some(curve => Math.abs(curve) > 1 / 50);
+          assert.ok(d > (tip ? ROAD_HALF - .1 : 5.8) && d < 6.4, `a guardrail ${d} m from the road`);
+        }
       }
     }
     // Guardrails go only on tight bends and high embankments, so gentle
@@ -123,8 +130,10 @@ test('a car knocks a sign over and drives on', () => {
   const world = createWorld(3), terrain = createTerrain(world), obstacles = [];
   world.prepareRoads(0, 0, 1000, Infinity);
   for (let cx = -8; cx <= 8; cx++) for (let cz = -8; cz <= 8; cz++) obstacles.push(...buildRoadside(world, terrain, cx, cz).obstacles);
-  // The junction the car starts at is kept clear of signs: the nearest ones beyond it.
-  const signs = obstacles.filter(o => o.type === 'sign').sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)).slice(0, 4);
+  // The junction the car starts at is kept clear of signs: the nearest ones beyond it
+  // (but not a bend's chevrons, where there is a guardrail to stop the car).
+  const railed = sign => obstacles.some(o => o.type === 'rail' && Math.hypot(o.x - sign.x, o.z - sign.z) < 12);
+  const signs = obstacles.filter(o => o.type === 'sign' && !railed(o)).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)).slice(0, 4);
   assert.ok(signs.length >= 3, 'stop signs and fingerposts near the start');
   for (const sign of signs) {
     const heading = Math.atan2(sign.x, sign.z), car = createVehicle(world, sign.x - Math.sin(heading) * 25, sign.z - Math.cos(heading) * 25, heading);
@@ -144,11 +153,11 @@ test('roadMap preserves the clear other-road channel on single roads, and rounda
   const { map } = world.roadMap(x0, z0, CHUNK, 128, true);
   const q = roadTexel(p.x - x0, p.z - z0);
   assert.equal(map[q + 2], 255, 'single-road texel keeps other-road distance at 25.5 m (not clamped to 12.75 m)');
-  // Seed 1 has roundabout 0,1 shifted into negative x (~ -51 m); its western
+  // Seed 3 has roundabout 0,1 shifted into negative x (~ -55 m); its western
   // rim lies past x = -60, where a narrow 40 m ring pad missed cell 0.
-  const s1 = createWorld(1);
-  const ring = s1.roadsNear(0, 2000, 500).find(r => r.id === 'ring:0,1');
+  const fresh = createWorld(3);
+  const ring = fresh.roadsNear(0, 2000, 500).find(r => r.id === 'ring:0,1');
   assert.ok(ring && ring.ring.x < -40, `ring:0,1 at x=${ring?.ring.x}`);
-  const west = s1.roadAt(ring.ring.x - 16, ring.ring.z);
+  const west = fresh.roadAt(ring.ring.x - 16, ring.ring.z);
   assert.equal(west.id, 'ring:0,1', 'western rim of roundabout is found from negative x');
 });
