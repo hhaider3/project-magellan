@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createTransformation, poseRoadsterWing, thrusterNozzles } from './vehicle-model.mjs?v=dive-1';
+import { createTransformation, poseRoadsterWing, thrusterNozzles } from './vehicle-model.mjs?v=light-1';
 import { createThrusterPlumes } from './thrusters.mjs?v=roadster-1';
 import { createCycleTrail, TRAIL_LIFE } from './cycle-trail.mjs?v=realism-1';
 

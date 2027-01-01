@@ -144,6 +144,19 @@ export async function loadVehicleModel(renderer, kind = 'atlas', look = 'studio'
   const materials = new Map(), reflective = new Set();
   let triangles = 0, meshes = 0;
   let reflections = reflectionsOf(renderer, look);
+  // What stands round the car, as a tint on that room, and how much of the
+  // sun's sharp glint gets to it: less than all of either only under water.
+  const around = { uAround: { value: new THREE.Color(1, 1, 1) }, uGlint: { value: 1 } };
+  const inItsSurroundings = shader => {
+    Object.assign(shader.uniforms, around);
+    shader.fragmentShader = `uniform vec3 uAround; uniform float uGlint;\n${shader.fragmentShader}`
+      .replace('#include <envmap_physical_pars_fragment>', THREE.ShaderChunk.envmap_physical_pars_fragment.replaceAll('envMapColor.rgb * envMapIntensity', 'envMapColor.rgb * envMapIntensity * uAround'))
+      .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
+        reflectedLight.directSpecular *= uGlint;
+        #ifdef USE_CLEARCOAT
+          clearcoatSpecularDirect *= uGlint;
+        #endif`);
+  };
   model.traverse(node => {
     if (!node.isMesh) return;
     meshes++;
@@ -152,6 +165,7 @@ export async function loadVehicleModel(renderer, kind = 'atlas', look = 'studio'
     for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
       material.envMap = reflections.texture;
       material.envMapIntensity = material.userData.reflection = /Glass/.test(material.name) ? .9 : .45;
+      material.onBeforeCompile = inItsSurroundings;
       materials.set(material.name, material); reflective.add(material);
     }
   });
@@ -168,10 +182,12 @@ export async function loadVehicleModel(renderer, kind = 'atlas', look = 'studio'
   }
   // How strongly the paint and glass reflect, as a share of the studio's
   // (1): the game dims it with the daylight and the weather, since the baked
-  // room is lit as for a showroom. (The garage's copy shares the materials,
-  // so it sets 1 again.)
+  // room is lit as for a showroom. tint and glint: uAround and uGlint, above.
+  // (The garage's copy shares the materials, so it sets 1 again.)
   let reflecting = 1;
-  function reflect(share) {
+  function reflect(share, tint = null, glint = 1) {
+    if (tint) around.uAround.value.copy(tint); else around.uAround.value.setRGB(1, 1, 1);
+    around.uGlint.value = glint;
     if (share === reflecting) return;
     reflecting = share;
     for (const material of reflective) material.envMapIntensity = material.userData.reflection * share;

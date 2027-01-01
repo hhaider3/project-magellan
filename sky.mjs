@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SYNTHWAVE, SUN_RADIUS } from './synthwave.mjs?v=synth-1';
+import { CLOUD_NOISE } from './cloud-cover.mjs?v=light-1';
 
 // The sky dome: a gradient from the horizon to the zenith that follows the time
 // of day, a warm glow hugging the horizon around the sun at sunrise and
@@ -8,17 +9,9 @@ import { SYNTHWAVE, SUN_RADIUS } from './synthwave.mjs?v=synth-1';
 // bright edges, a silver lining near the sun). It travels with the camera.
 // Clouds come from a small tiling noise texture made at startup, so the shader
 // costs a few texture reads per pixel rather than long hash chains.
-function noiseTexture(size = 256, cells = 32) {
-  let seed = 1234;
-  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  const lattice = Array.from({ length: cells * cells }, random), data = new Uint8Array(size * size * 4);
-  const at = (x, z) => lattice[((z % cells + cells) % cells) * cells + (x % cells + cells) % cells];
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const fx = x / size * cells, fz = y / size * cells, ix = Math.floor(fx), iz = Math.floor(fz);
-    let u = fx - ix, v = fz - iz; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
-    const n = (at(ix, iz) * (1 - u) + at(ix + 1, iz) * u) * (1 - v) + (at(ix, iz + 1) * (1 - u) + at(ix + 1, iz + 1) * u) * v;
-    data.fill(Math.round(n * 255), (y * size + x) * 4, (y * size + x) * 4 + 3); data[(y * size + x) * 4 + 3] = 255;
-  }
+function noiseTexture() {
+  const { data: shades, size } = CLOUD_NOISE, data = new Uint8Array(size * size * 4);
+  for (let i = 0; i < shades.length; i++) { data.fill(shades[i], i * 4, i * 4 + 3); data[i * 4 + 3] = 255; }
   const texture = new THREE.DataTexture(data, size, size);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter; texture.generateMipmaps = true; texture.needsUpdate = true;
@@ -191,6 +184,8 @@ export function createSky(scene, { uBelow = { value: new THREE.Vector4() }, uUnd
         // field, moving on its own, gently warps where the pattern is read, so
         // clouds swell, merge and tear apart as they go. uClouds (0 clear to 1
         // overcast) sets how much of the sky they cover.
+        // (cloud-cover.mjs works out the same density, to light the land by:
+        // keep the two the same.)
         vec2 p=ray.xz/(up+.12)*.11+vec2(.0018,.0011)*uTime;
         // (Under one noise cell of warp: more would smear clouds into marbling.)
         vec2 warp=vec2(texture2D(uNoise,p*.5+vec2(.0011,-.0006)*uTime).r,texture2D(uNoise,p*.5+vec2(.43,.71)-vec2(.0008,.0012)*uTime).r)-.5;

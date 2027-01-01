@@ -6,8 +6,8 @@ import { beachStart, offshore, reefStart } from './oceans.mjs?v=crags-1';
 import { BELOW_GLSL, CAUSTICS_GLSL, cameraHaze, cameraImmersion, createDepths, createDiveParticles, underwaterLight, waterBelow } from './underwater.mjs?v=crags-1';
 import { createReef } from './reef.mjs?v=crags-1';
 import { FAR_SIZE, FAR_VIEW, NEAR_VIEW, ULTRA_SIZE, ULTRA_VIEW, ULTRA_BLEND_START, ULTRA_BLEND_END, farIndices, farCoverage, ultraIndices, ultraCoverage } from './streaming-layout.mjs?v=crags-1';
-import { forgetReflections, loadVehicleModel, poseRoadsterWing, VEHICLE_NAMES } from './vehicle-model.mjs?v=dive-1';
-import { createShowroom } from './garage.mjs?v=dive-1';
+import { forgetReflections, loadVehicleModel, poseRoadsterWing, VEHICLE_NAMES } from './vehicle-model.mjs?v=light-1';
+import { createShowroom } from './garage.mjs?v=light-1';
 import { vehicleOrder, vehicleForTheme, VEHICLE_SPECS, PREVIEWS } from './vehicle-specs.mjs?v=dive-1';
 import { createProfiler } from './profiling.mjs?v=timing-1';
 import { createDebris } from './debris.mjs?v=crags-1';
@@ -34,7 +34,8 @@ import { toggleFlight, flightAxes, TAKEOFF_SPEED, STALL_SPEED } from './flight-m
 import { toggleCycleFlight, CYCLE_LAUNCH_SPEED, CYCLE_STALL_SPEED } from './cycle-flight.mjs?v=crags-1';
 import { createClouds } from './clouds.mjs?v=crags-1';
 import { weatherAt, regionWeights } from './weather.mjs?v=crags-1';
-import { createSky, installAerialHaze } from './sky.mjs?v=ocean-1';
+import { createSky, installAerialHaze } from './sky.mjs?v=light-1';
+import { cloudAcross, cloudBefore, lightUnder } from './cloud-cover.mjs?v=light-1';
 import { SYNTHWAVE, GRID_CELL, GRID_LINE, SYNTH_GRID_GLSL, synthwaveLight } from './synthwave.mjs?v=synth-1';
 import { daylight, advanceClock, clockLabel, startHour } from './daylight.mjs?v=realism-1';
 import { createWeatherEffects, toneMappedHorizon } from './weather-effects.mjs?v=smooth-1';
@@ -413,8 +414,10 @@ const mist = { here: 0, target: 0 };
 // The blowing sand itself, a little deeper than the sky it hides, and the
 // blowing snow, brighter than the whiteout it drives through.
 const SAND_GRAIN = new THREE.Color('#b78c5c'), SNOW_DRIFT = new THREE.Color('#e6ecf0'), driftColor = new THREE.Color();
-const weather = { clouds: .38, clock: 0, check: 0, target: { kind: 'clear', strength: 0, region: 'meadow' }, rain: 0, snow: 0, sand: 0, blizzard: 0, haze: 0, gust: new THREE.Vector3(), lastCamera: new THREE.Vector3(), cameraVelocity: new THREE.Vector3() };
+const weather = { clouds: .38, clock: 0, check: 0, target: { kind: 'clear', strength: 0, region: 'meadow' }, rain: 0, snow: 0, sand: 0, blizzard: 0, haze: 0, across: 0, look: 0, shade: 0, grey: 0, sunlight: 1, gust: new THREE.Vector3(), lastCamera: new THREE.Vector3(), cameraVelocity: new THREE.Vector3() };
 const weatherColor = new THREE.Color(), skyTop = new THREE.Color(), overcast = { top: new THREE.Color(), bottom: new THREE.Color(), cloud: new THREE.Color() }, duststorm = { top: new THREE.Color(), bottom: new THREE.Color() };
+const CLEAR_LIGHT = { shade: 0, grey: 0 }; // (synthwave has no clouds)
+const around = new THREE.Color(), deepRoom = new THREE.Color(); // what the hull reflects, under water (render)
 const dayColor = new THREE.Color(), cloudTint = new THREE.Color(), surfaceLight = new THREE.Color(), skyPalette = { zenith: new THREE.Color(), horizon: new THREE.Color(), cloudLit: new THREE.Color(), cloudShade: new THREE.Color() };
 let dayLight = daylight(clock.hours);
 // Shared by the ground and the roadside: how wet the roads are, how much
@@ -524,15 +527,25 @@ function updateWeather(dt, immersion) {
   const above = camera.position.y - world.top(camera.position.x, camera.position.z), aloft = 1 - smoothstep(140, 420, above);
   const sand = smoothstep(0, .5, weather.sand) * aloft, whiteout = smoothstep(0, .5, weather.blizzard) * aloft;
   const haze = weather.haze = Math.max(sand, whiteout), snowDrift = sand + whiteout > 0 ? whiteout / (sand + whiteout) : 0;
+  clock.hours = advanceClock(clock.hours, step); clock.seconds += step;
+  const light = synthwave.on ? synthwaveLight(world.startHeading) : daylight(clock.hours), lift = light.lift ?? 1, dim = (.06 + .94 * light.day) / lift;
+  // What the clouds drawn in the sky leave of the light (cloud-cover.mjs),
+  // eased over a few seconds as they pass: shade is how far they take the
+  // direct sun (or moon), grey how far the sky as a whole is an overcast.
+  // Rain or snow brings both, but a dry sky can close over just as well.
+  if ((weather.look -= step) <= 0 || !started) { weather.look = .25; weather.across = synthwave.on ? 0 : cloudAcross(weather.clouds, cover, clock.seconds); }
+  const under = synthwave.on ? CLEAR_LIGHT : lightUnder(cloudBefore(light.keyDirection, weather.clouds, cover, clock.seconds), weather.across), passing = started ? 1 - Math.exp(-step / 2.5) : 1;
+  weather.shade += (under.shade - weather.shade) * passing; weather.grey += (under.grey - weather.grey) * passing;
+  // (By night a dry one takes half as much: only a storm's night is near black.)
+  const dry = 1 - .5 * light.night, shade = Math.max(cover, weather.shade * dry), grey = Math.max(cover, weather.grey * dry);
   // Sky, clouds and fog: blend toward an overcast mixed from rain's and
-  // snow's in proportion to how much of each is falling, so crossing from one
-  // to the other never switches the colours over in one frame.
-  const snowShare = rain + snow > 0 ? snow / (rain + snow) : 0;
+  // snow's in proportion to how much of each is falling (a dry one lies
+  // halfway), so crossing from one to another never switches the colours over
+  // in one frame.
+  const snowShare = grey > 0 ? mix(.5, rain + snow > 0 ? snow / (rain + snow) : 0, cover / grey) : 0;
   for (const part of ['top', 'bottom', 'cloud']) overcast[part].copy(SKY.rain[part]).lerp(SKY.snow[part], snowShare);
   // Time of day: the clear sky's colours, then the overcast dimmed to match
   // (a grey day by daylight, near black at night, warmed at sunrise and sunset).
-  clock.hours = advanceClock(clock.hours, step); clock.seconds += step;
-  const light = synthwave.on ? synthwaveLight(world.startHeading) : daylight(clock.hours), lift = light.lift ?? 1, dim = (.06 + .94 * light.day) / lift;
   for (const part of ['top', 'bottom', 'cloud']) overcast[part].multiplyScalar(dim).lerp(dayColor.setRGB(...light.horizon), .25 * (light.golden + light.dusk));
   // In a sandstorm the sky is the sand: a dim brown haze, redder at sunrise
   // and sunset. In a snowstorm it's a whiteout: pale grey all round.
@@ -545,7 +558,9 @@ function updateWeather(dt, immersion) {
   roadLook.uSkyReflection.value.copy(skyColor).lerp(skyTop, .3);
   // The storm's deck of dust (or snow) is the horizon's own colour all the
   // way down, so the fully fogged land melts into it with no skyline.
-  skyPalette.cloudLit.setRGB(...light.cloudLit).lerp(overcast.cloud, cover).lerp(duststorm.bottom, haze); skyPalette.cloudShade.setRGB(...light.cloudShade).lerp(cloudTint.copy(overcast.cloud).multiplyScalar(.7), cover).lerp(cloudTint.copy(duststorm.bottom).multiplyScalar(.96), haze);
+  // (A dry overcast greys the clouds too, but not as far as rain.)
+  const dull = Math.max(cover, .45 * grey);
+  skyPalette.cloudLit.setRGB(...light.cloudLit).lerp(overcast.cloud, dull).lerp(duststorm.bottom, haze); skyPalette.cloudShade.setRGB(...light.cloudShade).lerp(cloudTint.copy(overcast.cloud).multiplyScalar(.7), dull).lerp(cloudTint.copy(duststorm.bottom).multiplyScalar(.96), haze);
   // The storm hides the sun's disc and the stars as an overcast would.
   skyPalette.cloudLit.lerp(FLASH, flash * .7);
   const veiled = Math.max(cover, haze * .95);
@@ -563,12 +578,13 @@ function updateWeather(dt, immersion) {
   sunDirection.set(...light.keyDirection);
   // Sand in the air dims the sun hard and stains all the light it scatters
   // brown; blowing snow dims it as hard, to a flat, shadowless cold grey.
-  sun.color.setRGB(...light.keyColor).lerp(dayColor.copy(SKY.sand.bottom).lerp(SKY.blizzard.bottom, snowDrift).multiplyScalar(1.3), haze * .5); sun.intensity = light.keyIntensity * (1 - .8 * cover) * (1 - .78 * haze);
+  sun.color.setRGB(...light.keyColor).lerp(dayColor.copy(SKY.sand.bottom).lerp(SKY.blizzard.bottom, snowDrift).multiplyScalar(1.3), haze * .5); sun.intensity = light.keyIntensity * (weather.sunlight = (1 - .9 * shade) * (1 - .78 * haze));
   // Under an overcast the whole grey sky is the light: the fill turns grey
   // and strengthens as the sun fades behind it, so shadows go soft.
-  // (By day; a rainy night keeps its old, dim fill.)
-  hemisphere.color.setRGB(...light.hemiSky).lerp(overcast.top, cover * (.5 + .35 * light.day)).lerp(duststorm.bottom, haze * .6);
-  hemisphere.intensity = light.hemiIntensity * (1 + cover * (.12 + 1.08 * light.day)) * (1 + .1 * haze);
+  // (By day; a rainy night keeps its old, dim fill. The overcast's colour is
+  // the sky's, without the sunset's exposure lift: the fill needs it back.)
+  hemisphere.color.setRGB(...light.hemiSky).lerp(cloudTint.copy(overcast.top).multiplyScalar(lift), grey * (.5 + .35 * light.day)).lerp(duststorm.bottom, haze * .6);
+  hemisphere.intensity = light.hemiIntensity * (1 + grey * (.12 + 1.3 * light.day)) * (1 + .1 * haze);
   // The light thrown back up from the ground takes its colour: bright and
   // neutral off snow, warm off sand, green-olive off meadows (weather.mjs's
   // regions under the car, rechecked twice a second and eased between).
@@ -580,10 +596,10 @@ function updateWeather(dt, immersion) {
   mist.here += (mist.target - mist.here) * (!started ? 1 : 1 - Math.exp(-dt / 4));
   bounce.color.lerp(bounce.target, !started ? 1 : 1 - Math.exp(-dt / 1.5));
   hemisphere.groundColor.setRGB(...light.hemiGround); if (!synthwave.on) hemisphere.groundColor.multiply(bounce.color);
-  surfaceLight.setRGB(...light.surfaceLight).multiplyScalar((1 - .25 * cover) * (1 - .3 * haze));
+  surfaceLight.setRGB(...light.surfaceLight).multiplyScalar((1 - .25 * grey) * (1 - .3 * haze));
   // And the land and the rain in it, from the whole sky at once.
   hemisphere.color.lerp(FLASH, flash); hemisphere.intensity += flash * 2.2; surfaceLight.lerp(FLASH, flash * .6);
-  waterSystem.setSky(skyTop, skyColor, (1 - .85 * veiled) * Math.min(1, light.keyIntensity / 2.5 + light.night * .3), sunDirection, sun.color, skyPalette.cloudLit, surfaceLight);
+  waterSystem.setSky(skyTop, skyColor, (1 - .85 * Math.max(shade, haze * .95)) * Math.min(1, light.keyIntensity / 2.5 + light.night * .3), sunDirection, sun.color, skyPalette.cloudLit, surfaceLight);
   // The sky's glow and clouds, the land around and rain and wind on the water.
   waterBank.copy(WATER_BANK.woods);
   for (const { region, color } of ownBanks) waterBank.lerp(color, presence(world, region, camera.position.x, camera.position.z));
@@ -3349,11 +3365,6 @@ function render(dt) {
   wheelSpinners.forEach((w, i) => w.rotation.x = pose.wheelAngle * (vehicle.kind === 'lightcycle' ? .604 / (i === 0 ? .594 : .614) : 1));
   wheelPivots.forEach(p => { if (p.name.startsWith('Wheel_F')) p.rotation.y = pose.steer * .4 * (1 - pose.transform) * (1 - pose.flight); });
   brakeMat.emissiveIntensity = throttle < -.05 || (input.brake && !wingsActive) ? 2 : .25;
-  // The room the paint and glass reflect is lit as a showroom is: out here
-  // it dims with the daylight (to a floor at night, so the paint isn't dead)
-  // and as rain, snow or blowing sand dim the sun (as of the last frame).
-  // Synthwave's own sky reflects in full.
-  shownAsset?.reflect(synthwave.on ? 1 : mix(.2, 1, dayLight.day) * mix(.55, 1, dayLight.keyIntensity > .01 ? Math.min(1, sun.intensity / dayLight.keyIntensity) : 1) / (dayLight.lift ?? 1)); // (not the sunset's exposure lift)
   car.visible = cameraMode !== 2 || !running || Boolean(rise);
   // The soft shadow lies on the ground's own slope, both ways (as the wheels
   // meet it): tilted only fore and aft, on a sideways slope half of it sank
@@ -3427,8 +3438,18 @@ function render(dt) {
   }
   const surface = vehicle.waterLevel ?? nearWater?.level ?? 0;
   waterSystem.setDive(pose, immersion, waterColor, { level: surface, above: camera.position.y - surface, color: belowColor, see: seeBelow, hazed: lensHaze > 0 });
+  // The room the paint and glass reflect is lit as a showroom is: out here
+  // it dims with the daylight (to a floor at night, so the paint isn't dead)
+  // and as cloud, rain, snow or blowing sand dim the sun. Synthwave's own sky
+  // reflects in full. Under water what surrounds the hull is the water, its
+  // colour and as dark (to a floor again), and the sun's glint on it goes as
+  // the shafts of sunlight do (underwater.mjs), scattered on the way down.
+  // (Synthwave's room is its sky, far dimmer than a showroom.)
+  const room = synthwave.on ? 1 : mix(.2, 1, dayLight.day) * mix(.55, 1, weather.sunlight);
+  around.setRGB(1, 1, 1); if (immersion) around.lerp(deepRoom.copy(waterColor).multiplyScalar(synthwave.on ? 6 : 1.5).addScalar(.035), immersion);
+  shownAsset?.reflect(mix(room, 1, immersion) / (dayLight.lift ?? 1), around, 1 - immersion * smoothstep(6, 46, surface - camera.position.y)); // (not the sunset's exposure lift)
   tendReef();
-  uSunlit.value = (1 - .85 * cover) * (.25 + .75 * dayLight.day);
+  uSunlit.value = (1 - .85 * Math.max(cover, weather.shade)) * (.25 + .75 * dayLight.day);
   // Under water the headlights are dive lights: aimed lower, and stronger the
   // darker it is, with their beam showing.
   const lens = surface - camera.position.y, dark = Math.max(smoothstep(16, 75, lens), 1 - dayLight.day);
@@ -3622,5 +3643,5 @@ if (testMode) window.__driveTest = { resetMetrics: () => profiler.reset(), sakur
   const natureInstances = {};
   for (const chunk of chunks.values()) if (chunk.group.visible) chunk.group.traverse(o => { if (o.isInstancedMesh && o.userData.natureKind) natureInstances[o.userData.natureKind] = (natureInstances[o.userData.natureKind] || 0) + o.count; });
   const impostorCount = [...farTiles.values()].reduce((n, t) => n + (t.userData.impostors?.meshes ?? []).reduce((m, mesh) => m + (mesh.isInstancedMesh ? mesh.count : 0), 0), 0);
-  return { reef: reef && { chunks: reef.chunks, counts: reef.counts, draws: drawStats.calls, triangles: drawStats.triangles }, clouds: { cloudiness: weather.clouds, drift: clouds.drift.toArray(), banks: clouds.count }, time: { hours: clock.hours, clock: clockLabel(clock.hours), day: dayLight.day, night: dayLight.night, sunHeight: dayLight.sun[1], key: sun.intensity, exposure: renderer.toneMappingExposure, headlights: lightsOn }, weather: { kind: weather.target.kind, region: weather.target.region, chance: weather.target.chance, rain: weather.rain, snow: weather.snow, sand: weather.sand, blizzard: weather.blizzard, haze: weather.haze, particles: weatherFx.counts, petals: petals.count, strikes: lightning.strikes, flash: lightning.flash, fogColor: '#' + scene.fog.color.getHexString(), sun: sun.intensity }, horizon: { ultraTiles: ultraTiles.size, impostors: impostorCount, impostorsVisible: impostorsEnabled, distantWater: waterSystem.distantCount, fogNear: scene.fog.near, fogFar: scene.fog.far, cameraNear: camera.near, cameraFar: camera.far, stormCulled: camera.far < CAMERA_FAR }, flight: { mode: vehicle.flightMode, progress: vehicle.flight, flying: vehicle.flying, simpleControls: simpleFlight, airspeed: vehicle.airspeed, power: vehicle.power, load: vehicle.load, buffet: vehicle.buffet, wind: [world.wind.x, world.wind.z, world.wind.turbulence], cameraBank, altitude: vehicle.y - world.surface(vehicle.x, vehicle.z), propeller: propellerAngle, turbine: turbineAngle, trail: cycleTrail.count, trailLit: cycleTrail.samples().at(-1)?.strength ?? 0, wingsVisible: car.getObjectByName('WingSeg1_L')?.visible ?? false, wingspan: car.getObjectByName('WingTip_L') ? car.getObjectByName('WingTip_L').getWorldPosition(new THREE.Vector3()).distanceTo(car.getObjectByName('WingTip_R').getWorldPosition(new THREE.Vector3())) : 0, clouds: clouds.count }, quality: { preset: settings.quality, level: levels[qualityLevel].name, pixelRatio: renderer.getPixelRatio(), shadow: sun.shadow.mapSize.x, farShadow: farSun.castShadow ? farSun.shadow.mapSize.x : 0, grassDensity: grass.density }, controls: { sensitivity: settings.sensitivity, tilt: settings.tilt, tiltActive: tiltActive(), pitchAxis: input.pitchAxis ?? null, steer: input.steer ?? null, throttle: throttleInput() }, water: { lakes: waterSystem.count, wakes: waterSystem.wakeCount }, natureAsset: { ready: Boolean(nature), error: natureError, assets: nature?.stats ?? [], instances: natureInstances }, grass: grassStats, metrics: profiler.snapshot(), draws: drawStats.calls, triangles: drawStats.triangles, motionBlur: settings.motionBlur, carMeshes, carDraws, carAsset: { ready: carReady, error: carError, kind: shownAsset?.kind ?? null, name: VEHICLE_SPECS[shownAsset?.kind]?.model ?? null, lean: bikeLean, trailPoints: cycleTrail.count, rider: Boolean(shownAsset?.model.getObjectByName('Rider')), plumes: plumes?.visible ?? 0, vapour: vapour.count, wingAngle: shownAsset?.wing?.rotation.x ?? null, animationDuration: transformation?.duration, hullSpan: car.getObjectByName('Hull_R')?.position.x - car.getObjectByName('Hull_L')?.position.x, triangles: carTriangles, wheelPivots: wheelPivots.map(p => p.parent.position.toArray()), wheelSteer: wheelPivots.map(p => p.rotation.y), wheelSpin: wheelSpinners.map(p => p.rotation.x), headlights: headMat.emissiveIntensity, brakes: brakeMat.emissiveIntensity }, chunks: chunks.size, farTiles: farTiles.size, loading, generation, streamError, pending: pending.size, stalePending: [...pending.values()].filter(job => job.generation !== generation).length, queued: jobs.length, carBatching: carBatching.map(({ before, after }) => ({ before, after })), vehicle: { ...vehicle }, renderPose: { ...vehiclePresentation.pose }, debris: debris.count, fallingTrees: treeBreakage?.count ?? 0, sound: audio ? { muted, played: audio.breaks.played, active: audio.breaks.active, effects: audio.vehicle.played, effectTypes: audio.vehicle.playedBy, gear: audio.vehicle.gear, masterGain: audio.master.gain.value, sfxGain: audio.sfx.gain.value, music: { track: audio.music.track?.id ?? null, playing: audio.music.playing, level: audio.music.level, started: audio.music.started, time: audio.music.time } } : null, brokenProps: world.brokenProps.size, hiddenProps, accumulator, cameraError: cameraPosition.distanceTo(desiredCamera) + cameraTarget.distanceTo(look), camera: cameraPosition.toArray(), target: cameraTarget.toArray(), garage: { open: garage.open, kind: showroom.kind, preview: showroom.previewing } };
+  return { reef: reef && { chunks: reef.chunks, counts: reef.counts, draws: drawStats.calls, triangles: drawStats.triangles }, clouds: { cloudiness: weather.clouds, across: weather.across, shade: weather.shade, grey: weather.grey, drift: clouds.drift.toArray(), banks: clouds.count }, time: { hours: clock.hours, clock: clockLabel(clock.hours), day: dayLight.day, night: dayLight.night, sunHeight: dayLight.sun[1], key: sun.intensity, exposure: renderer.toneMappingExposure, headlights: lightsOn }, weather: { kind: weather.target.kind, region: weather.target.region, chance: weather.target.chance, rain: weather.rain, snow: weather.snow, sand: weather.sand, blizzard: weather.blizzard, haze: weather.haze, particles: weatherFx.counts, petals: petals.count, strikes: lightning.strikes, flash: lightning.flash, fogColor: '#' + scene.fog.color.getHexString(), sun: sun.intensity }, horizon: { ultraTiles: ultraTiles.size, impostors: impostorCount, impostorsVisible: impostorsEnabled, distantWater: waterSystem.distantCount, fogNear: scene.fog.near, fogFar: scene.fog.far, cameraNear: camera.near, cameraFar: camera.far, stormCulled: camera.far < CAMERA_FAR }, flight: { mode: vehicle.flightMode, progress: vehicle.flight, flying: vehicle.flying, simpleControls: simpleFlight, airspeed: vehicle.airspeed, power: vehicle.power, load: vehicle.load, buffet: vehicle.buffet, wind: [world.wind.x, world.wind.z, world.wind.turbulence], cameraBank, altitude: vehicle.y - world.surface(vehicle.x, vehicle.z), propeller: propellerAngle, turbine: turbineAngle, trail: cycleTrail.count, trailLit: cycleTrail.samples().at(-1)?.strength ?? 0, wingsVisible: car.getObjectByName('WingSeg1_L')?.visible ?? false, wingspan: car.getObjectByName('WingTip_L') ? car.getObjectByName('WingTip_L').getWorldPosition(new THREE.Vector3()).distanceTo(car.getObjectByName('WingTip_R').getWorldPosition(new THREE.Vector3())) : 0, clouds: clouds.count }, quality: { preset: settings.quality, level: levels[qualityLevel].name, pixelRatio: renderer.getPixelRatio(), shadow: sun.shadow.mapSize.x, farShadow: farSun.castShadow ? farSun.shadow.mapSize.x : 0, grassDensity: grass.density }, controls: { sensitivity: settings.sensitivity, tilt: settings.tilt, tiltActive: tiltActive(), pitchAxis: input.pitchAxis ?? null, steer: input.steer ?? null, throttle: throttleInput() }, water: { lakes: waterSystem.count, wakes: waterSystem.wakeCount }, natureAsset: { ready: Boolean(nature), error: natureError, assets: nature?.stats ?? [], instances: natureInstances }, grass: grassStats, metrics: profiler.snapshot(), draws: drawStats.calls, triangles: drawStats.triangles, motionBlur: settings.motionBlur, carMeshes, carDraws, carAsset: { ready: carReady, error: carError, kind: shownAsset?.kind ?? null, name: VEHICLE_SPECS[shownAsset?.kind]?.model ?? null, lean: bikeLean, trailPoints: cycleTrail.count, rider: Boolean(shownAsset?.model.getObjectByName('Rider')), plumes: plumes?.visible ?? 0, vapour: vapour.count, wingAngle: shownAsset?.wing?.rotation.x ?? null, animationDuration: transformation?.duration, hullSpan: car.getObjectByName('Hull_R')?.position.x - car.getObjectByName('Hull_L')?.position.x, triangles: carTriangles, wheelPivots: wheelPivots.map(p => p.parent.position.toArray()), wheelSteer: wheelPivots.map(p => p.rotation.y), wheelSpin: wheelSpinners.map(p => p.rotation.x), headlights: headMat.emissiveIntensity, brakes: brakeMat.emissiveIntensity }, chunks: chunks.size, farTiles: farTiles.size, loading, generation, streamError, pending: pending.size, stalePending: [...pending.values()].filter(job => job.generation !== generation).length, queued: jobs.length, carBatching: carBatching.map(({ before, after }) => ({ before, after })), vehicle: { ...vehicle }, renderPose: { ...vehiclePresentation.pose }, debris: debris.count, fallingTrees: treeBreakage?.count ?? 0, sound: audio ? { muted, played: audio.breaks.played, active: audio.breaks.active, effects: audio.vehicle.played, effectTypes: audio.vehicle.playedBy, gear: audio.vehicle.gear, masterGain: audio.master.gain.value, sfxGain: audio.sfx.gain.value, music: { track: audio.music.track?.id ?? null, playing: audio.music.playing, level: audio.music.level, started: audio.music.started, time: audio.music.time } } : null, brokenProps: world.brokenProps.size, hiddenProps, accumulator, cameraError: cameraPosition.distanceTo(desiredCamera) + cameraTarget.distanceTo(look), camera: cameraPosition.toArray(), target: cameraTarget.toArray(), garage: { open: garage.open, kind: showroom.kind, preview: showroom.previewing } };
 } };
